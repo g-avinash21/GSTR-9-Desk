@@ -1,0 +1,206 @@
+;; GSTR-9 Desk : optional Tally add-on (TDL). Read-only: it only adds three display reports.
+;; You do NOT need this when the GSTR-9 Desk helper (Auto mode) is used: the helper sends the same
+;; definitions inside each request. Use this file when you prefer to export by hand.
+;;
+;; Load:   F1 Help > TDLs & Add-ons > F4 Manage Local TDLs > Load TDL on Startup: Yes > add the path of this file.
+;; Use:    Gateway of Tally > GSTR-9 Desk: ... > F2 set the period to the full year (1 April to 31 March)
+;;         > Alt+E Export > Current > File format: XML (Data Interchange) > save into the client's folder.
+;;         Do this for the three reports, then drop the folder in GSTR-9 Desk.
+;; Remove: F1 Help > TDLs & Add-ons > F4 > remove the line.
+;;
+;; Method adapted from tally-database-loader by Dhananjay Gokhale (MIT): one line per record, values tagged F01..Fnn.
+;; F01 says which report the line came from: L = voucher ledger line, I = voucher stock line, M = ledger master.
+
+[#Menu: Gateway of Tally]
+    Add: Item: At End: Blank
+    Add: Item: At End: "GSTR-9 Desk: Voucher lines" : Display : G9Desk Ledger Lines
+    Add: Item: At End: "GSTR-9 Desk: Stock lines"   : Display : G9Desk Stock Lines
+    Add: Item: At End: "GSTR-9 Desk: Ledger set-up" : Display : G9Desk Ledger Setup
+
+;; ---------- shared ----------
+[System: Formula]
+    G9DeskVch   : NOT $IsCancelled AND NOT $IsOptional AND ($$IsSales:$VoucherTypeName OR $$IsPurchase:$VoucherTypeName OR $$IsCreditNote:$VoucherTypeName OR $$IsDebitNote:$VoucherTypeName)
+    G9DeskKind  : if $$IsSales:$VoucherTypeName then "S" else if $$IsPurchase:$VoucherTypeName then "P" else if $$IsCreditNote:$VoucherTypeName then "C" else "D"
+
+[Collection: G9Desk Vouchers]
+    Type   : Voucher
+    Fetch  : Reference, ReferenceDate, PartyLedgerName, PartyGSTIN, AllLedgerEntries, AllInventoryEntries
+    Filter : G9DeskVch
+
+[Field: G9Desk Blank]
+    Use    : Name Field
+    Set as : ""
+
+;; ---------- 1. voucher ledger lines (one line per ledger entry, with its voucher) ----------
+[Report: G9Desk Ledger Lines]
+    Form    : G9Desk Ledger Lines
+    Title   : "GSTR-9 Desk: voucher lines"
+    Variable: SVFromDate, SVToDate
+
+[Form: G9Desk Ledger Lines]
+    Part    : G9Desk VL Vouchers
+    Width   : 100% Page
+    Height  : 100% Page
+
+[Part: G9Desk VL Vouchers]
+    Line    : G9Desk VL Voucher
+    Repeat  : G9Desk VL Voucher : G9Desk Vouchers
+    Scroll  : Vertical
+
+[Line: G9Desk VL Voucher]
+    Field   : G9Desk Blank
+    Explode : G9Desk VL Entries
+
+[Part: G9Desk VL Entries]
+    Line    : G9Desk VL Entry
+    Repeat  : G9Desk VL Entry : AllLedgerEntries
+
+[Line: G9Desk VL Entry]
+    Fields  : G9L01, G9L02, G9L03, G9L04, G9L05, G9L06, G9L07, G9L08, G9L09, G9L10, G9L11, G9L12, G9L13, G9L14
+
+[Field: G9L01]
+    Use: Name Field
+    Set as: "L"
+    XMLTag: "F01"
+[Field: G9L02]
+    Use: Name Field
+    Set as: $..Guid
+    XMLTag: "F02"
+[Field: G9L03]
+    Use: Name Field
+    Set as: $$PyrlYYYYMMDDFormat:$..Date:"-"
+    XMLTag: "F03"
+[Field: G9L04]
+    Use: Name Field
+    Set as: $..VoucherTypeName
+    XMLTag: "F04"
+[Field: G9L05]
+    Use: Name Field
+    Set as: $..VoucherNumber
+    XMLTag: "F05"
+[Field: G9L06]
+    Use: Name Field
+    Set as: $..Reference
+    XMLTag: "F06"
+[Field: G9L07]
+    Use: Name Field
+    Set as: if $$IsEmpty:$..ReferenceDate then "" else $$PyrlYYYYMMDDFormat:$..ReferenceDate:"-"
+    XMLTag: "F07"
+[Field: G9L08]
+    Use: Name Field
+    Set as: $..PartyLedgerName
+    XMLTag: "F08"
+[Field: G9L09]
+    Use: Name Field
+    Set as: if $$IsSales:$..VoucherTypeName then "S" else if $$IsPurchase:$..VoucherTypeName then "P" else if $$IsCreditNote:$..VoucherTypeName then "C" else "D"
+    XMLTag: "F09"
+[Field: G9L10]
+    Use: Name Field
+    Set as: $..PartyGSTIN
+    XMLTag: "F10"
+[Field: G9L11]
+    Use: Name Field
+    Set as: $LedgerName
+    XMLTag: "F11"
+[Field: G9L12]
+    Use: Name Field
+    Set as: $$StringFindAndReplace:(if $$IsDebit:$Amount then -$$NumValue:$Amount else $$NumValue:$Amount):"(-)":"-"
+    XMLTag: "F12"
+[Field: G9L13]
+    Use: Name Field
+    Set as: $GSTDutyHead:Ledger:$LedgerName
+    XMLTag: "F13"
+[Field: G9L14]
+    Use: Name Field
+    Set as: $Parent:Ledger:$LedgerName
+    XMLTag: "F14"
+
+;; ---------- 2. voucher stock lines ----------
+[Report: G9Desk Stock Lines]
+    Form    : G9Desk Stock Lines
+    Title   : "GSTR-9 Desk: stock lines"
+    Variable: SVFromDate, SVToDate
+
+[Form: G9Desk Stock Lines]
+    Part    : G9Desk SL Vouchers
+    Width   : 100% Page
+    Height  : 100% Page
+
+[Part: G9Desk SL Vouchers]
+    Line    : G9Desk SL Voucher
+    Repeat  : G9Desk SL Voucher : G9Desk Vouchers
+    Scroll  : Vertical
+
+[Line: G9Desk SL Voucher]
+    Field   : G9Desk Blank
+    Explode : G9Desk SL Entries
+
+[Part: G9Desk SL Entries]
+    Line    : G9Desk SL Entry
+    Repeat  : G9Desk SL Entry : AllInventoryEntries
+
+[Line: G9Desk SL Entry]
+    Fields  : G9I01, G9I02, G9I03, G9I04, G9I05, G9I06
+
+[Field: G9I01]
+    Use: Name Field
+    Set as: "I"
+    XMLTag: "F01"
+[Field: G9I02]
+    Use: Name Field
+    Set as: $..Guid
+    XMLTag: "F02"
+[Field: G9I03]
+    Use: Name Field
+    Set as: $StockItemName
+    XMLTag: "F03"
+[Field: G9I04]
+    Use: Name Field
+    Set as: $$StringFindAndReplace:(if $$IsDebit:$Amount then -$$NumValue:$Amount else $$NumValue:$Amount):"(-)":"-"
+    XMLTag: "F04"
+[Field: G9I05]
+    Use: Name Field
+    Set as: if $$IsEmpty:$ActualQty then 0 else $$Number:$$String:$ActualQty:"TailUnits"
+    XMLTag: "F05"
+[Field: G9I06]
+    Use: Name Field
+    Set as: $BaseUnits:StockItem:$StockItemName
+    XMLTag: "F06"
+
+;; ---------- 3. ledger set-up (primary group tells fixed assets, sales, purchases apart) ----------
+[Report: G9Desk Ledger Setup]
+    Form    : G9Desk Ledger Setup
+    Title   : "GSTR-9 Desk: ledger set-up"
+
+[Form: G9Desk Ledger Setup]
+    Part    : G9Desk LS Ledgers
+    Width   : 100% Page
+    Height  : 100% Page
+
+[Part: G9Desk LS Ledgers]
+    Line    : G9Desk LS Ledger
+    Repeat  : G9Desk LS Ledger : G9Desk Ledgers
+    Scroll  : Vertical
+
+[Collection: G9Desk Ledgers]
+    Type    : Ledger
+
+[Line: G9Desk LS Ledger]
+    Fields  : G9M01, G9M02, G9M03, G9M04
+
+[Field: G9M01]
+    Use: Name Field
+    Set as: "M"
+    XMLTag: "F01"
+[Field: G9M02]
+    Use: Name Field
+    Set as: $Name
+    XMLTag: "F02"
+[Field: G9M03]
+    Use: Name Field
+    Set as: $Parent
+    XMLTag: "F03"
+[Field: G9M04]
+    Use: Name Field
+    Set as: $_PrimaryGroup
+    XMLTag: "F04"

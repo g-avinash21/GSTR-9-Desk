@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -172,13 +172,13 @@ const VCH_TABLES = {
   vch: { route: 'Voucher', fetch: 'Reference,ReferenceDate,PartyLedgerName,PlaceOfSupply,PartyGSTIN', fields: [
     ['Guid', 'text'], ['Date', 'date'], ['VoucherTypeName', 'text'], ['VoucherNumber', 'text'], ['Reference', 'text'], ['ReferenceDate', 'date'], ['PartyLedgerName', 'text'],
     ['if $$IsSales:$VoucherTypeName then "S" else if $$IsPurchase:$VoucherTypeName then "P" else if $$IsCreditNote:$VoucherTypeName then "C" else "D"', 'expr'],
-    ['PartyGSTIN', 'text', 1], ['PlaceOfSupply', 'text', 1]] },
+    ['PartyGSTIN', 'text', 1], ['PlaceOfSupply', 'text', 1], ['$CmpGSTIN', 'expr', 2], ['$GSTRegistration', 'expr', 2]] },
   led: { route: 'Voucher.AllLedgerEntries', fetch: 'AllLedgerEntries', fields: [
     ['Guid', 'text'], ['LedgerName', 'text'], ['Amount', 'amount'],
-    ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 1], ['$Parent:Ledger:$LedgerName', 'expr', 1], ['$GSTHSNName', 'expr', 1]] },
+    ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 1], ['$Parent:Ledger:$LedgerName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
   inv: { route: 'Voucher.AllInventoryEntries', fetch: 'AllInventoryEntries', fields: [
     ['Guid', 'text'], ['StockItemName', 'text'], ['Amount', 'amount'], ['ActualQty', 'qty'],
-    ['$BaseUnits:StockItem:$StockItemName', 'expr', 1], ['$GSTHSNName', 'expr', 1]] }
+    ['$BaseUnits:StockItem:$StockItemName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] }
 };
 function tdlSet(f, type, drop) {
   if (drop) return '""';
@@ -195,7 +195,8 @@ function tdlReport(t, from, to, company, dropOpt) {
   routes.forEach((r, i) => { x += '<PART NAME="G9Part' + nn(i + 1) + '"><LINES>G9Line' + nn(i + 1) + '</LINES><REPEAT>G9Line' + nn(i + 1) + ' : ' + r + '</REPEAT><SCROLLED>Vertical</SCROLLED></PART>'; });
   for (let i = 0; i < routes.length - 1; i++) x += '<LINE NAME="G9Line' + nn(i + 1) + '"><FIELDS>G9Blank</FIELDS><EXPLODE>G9Part' + nn(i + 2) + '</EXPLODE></LINE>';
   x += '<LINE NAME="G9Line' + nn(routes.length) + '"><FIELDS>' + t.fields.map((f, i) => 'G9F' + nn(i + 1)).join(',') + '</FIELDS></LINE>';
-  t.fields.forEach(([f, type, opt], i) => { x += '<FIELD NAME="G9F' + nn(i + 1) + '"><SET>' + xesc(tdlSet(f, type, dropOpt && opt)) + '</SET><XMLTAG>F' + nn(i + 1) + '</XMLTAG></FIELD>'; });
+  // dropOpt: 0 keep all; 2 drop the fields that differ most between releases; 1 drop every optional field
+  t.fields.forEach(([f, type, opt], i) => { x += '<FIELD NAME="G9F' + nn(i + 1) + '"><SET>' + xesc(tdlSet(f, type, !!dropOpt && !!opt && opt >= dropOpt)) + '</SET><XMLTAG>F' + nn(i + 1) + '</XMLTAG></FIELD>'; });
   const FL = t.filters || VCH_FILTERS;
   x += '<FIELD NAME="G9Blank"><SET>""</SET></FIELD><COLLECTION NAME="G9Coll"><TYPE>' + coll + '</TYPE>' + (t.fetch ? '<FETCH>' + t.fetch + '</FETCH>' : '') + (FL.length ? '<FILTER>' + FL.map((f, i) => 'G9Flt' + nn(i + 1)).join(',') + '</FILTER>' : '') + '</COLLECTION>';
   FL.forEach((f, i) => { x += '<SYSTEM TYPE="Formulae" NAME="G9Flt' + nn(i + 1) + '">' + xesc(f) + '</SYSTEM>'; });
@@ -214,9 +215,9 @@ const tdlError = x => /<LINEERROR>|Could not|Unknown|not found/i.test(x) && !/<F
 async function tallyLedgerSetup(company) {
   const t = { route: 'Ledger', fetch: '', filters: [], fields: [['Name', 'text'], ['Parent', 'text'], ['$_PrimaryGroup', 'expr', 1], ['$GSTTypeOfSupply', 'expr', 1]] };
   const y = new Date().getFullYear();
-  let x = await tallyPost(tdlReport(t, y + '0401', y + '0401', company, false), 120000);
+  let x = await tallyPost(tdlReport(t, y + '0401', y + '0401', company, 0), 120000);
   let partial = false;
-  if (tdlError(x)) { partial = true; x = await tallyPost(tdlReport(t, y + '0401', y + '0401', company, true), 120000); }
+  if (tdlError(x)) { partial = true; x = await tallyPost(tdlReport(t, y + '0401', y + '0401', company, 1), 120000); }
   const rows = tdlRows(x, t.fields.length), out = {};
   rows.forEach(r => { out[r[0]] = { name: r[0], parent: r[1], primary: r[2] || '', supply: r[3] || '' }; });
   const sv = company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '';
@@ -242,20 +243,21 @@ async function tallyVouchers(company, fy) {
   for (const name of ['vch', 'led', 'inv']) {
     const t = VCH_TABLES[name];
     for (const [from, to] of months) {
-      let x = await tallyPost(tdlReport(t, from, to, company, dropped[name]), 180000);
-      if (tdlError(x) && !dropped[name]) { dropped[name] = true; log('vouchers: optional fields refused for', name, '- retrying without them'); x = await tallyPost(tdlReport(t, from, to, company, true), 180000); }
+      let x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 180000);
+      // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
+      for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 180000); }
       if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
       res[name].push(...tdlRows(x, t.fields.length));
     }
   }
   // stitch: one record per voucher with its ledger and stock lines
   const by = {}, vchs = [];
-  res.vch.forEach(r => { const v = { g: r[0], d: r[1], type: r[2], no: r[3], ref: r[4], rdt: r[5], party: r[6], k: r[7], gstin: (r[8] || '').toUpperCase(), pos: r[9], led: [], inv: [] }; by[v.g] = v; vchs.push(v); });
+  res.vch.forEach(r => { const v = { g: r[0], d: r[1], type: r[2], no: r[3], ref: r[4], rdt: r[5], party: r[6], k: r[7], gstin: (r[8] || '').toUpperCase(), pos: r[9], cmp: ((r[10] || '').toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [''])[0], reg: r[11] || '', led: [], inv: [] }; by[v.g] = v; vchs.push(v); });
   res.led.forEach(r => { const v = by[r[0]]; if (v) v.led.push({ n: r[1], a: +r[2] || 0, h: r[3] || '', grp: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   res.inv.forEach(r => { const v = by[r[0]]; if (v) v.inv.push({ i: r[1], a: +r[2] || 0, q: +r[3] || 0, u: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   const ledgers = await tallyLedgerSetup(company).catch(e => { log('ledger set-up not read', e.message); return { error: e.message, list: [] }; });
-  log('vouchers read', vchs.length, 'for', fy, Object.keys(dropped).length ? '(without optional fields: ' + Object.keys(dropped).join(', ') + ')' : '');
-  return { v: 1, count: vchs.length, partial: Object.keys(dropped), list: vchs, ledgers };
+  log('vouchers read', vchs.length, 'for', fy, Object.keys(dropped).length ? '(fields left out: ' + Object.entries(dropped).map(([k, l]) => k + ' level ' + l).join(', ') + ')' : '');
+  return { v: 2, count: vchs.length, partial: Object.keys(dropped), dropped, list: vchs, ledgers };
 }
 async function tallySync(q) {
   const company = q.company === CURRENT ? '' : (q.company || ''), fy = q.fy;
