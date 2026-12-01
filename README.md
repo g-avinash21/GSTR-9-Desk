@@ -17,6 +17,8 @@ Live page: open `index.html` from this repository's GitHub Pages link, or downlo
 - **Done from the books**: each ledger's GST set-up in Tally (fixed asset, service, ineligible for ITC, reverse charge, exempt / nil / non-GST) is read with the vouchers, so the year's credit split (6B), blocked credit (7E), reverse-charge purchases (4G) and exempt sales (5D–5F) are worked out from the books and set against the return. If a Tally release does not give a field, the reader carries on without it and says so.
 - **Optional Tally add-on** (`tally/GSTR9-Desk.tdl`): not needed with Auto mode, which sends the same read-only instructions to Tally by itself. For exporting by hand: load it in TallyPrime (F1 Help > TDLs & Add-ons), open the three *GSTR-9 Desk* reports on the Gateway, set 1 April to 31 March (F2), export each as XML (Alt+E) into the client's folder.
 - **Checks on what the books say about themselves**: a Tally company holding two GST registrations (only this GSTIN's vouchers are used, or a warning if Tally cannot tell them apart), months with no vouchers (split company or books not entered), vouchers dated outside the year.
+- **Rate on a date (22 September 2025)**: the HSN finder shows each code's notified rate before and from 22 September 2025; Table 17 lines at a rate the notification does not give are flagged; HSN suggestions prefer a code whose rate agrees. Rates are learned from the client's vouchers separately for each half of FY 2025-26, and bills still at 12% or 28% after the change are flagged (with the legitimate exceptions named).
+- **Machine learning on the client's own books, offline and explained**: fuzzy matching finds the same bill written two ways in the books and GSTR-2B; an Isolation Forest learns what a normal bill looks like for the client and lists the ones that stand out, each with the reason. Same books, same result every time.
 - **Learn while you file**: a plain note and ICAI page on every row; a step-by-step example (Bharat Traders) in the Handbook; the zero checks (6J, 8D by head, Table 9, 9C 5R/7G, 9R/12F) live with the client's own figures; the business profile read from the figures, with checks that fit it (e.g. Rule 42/43 when exempt sales exist).
 - **Export Excel**: *With notes* (for you) or *To share* (for a client or reviewer); both keep live formulas.
 
@@ -45,15 +47,11 @@ Tested on 46 real FY 2024-25 returns (client data not included here).
 ## Handbook and HSN finder
 
 - **Handbook** (tab, and `GSTR-9-Desk-Handbook.pdf`): GST basics and the logic of every GSTR-9 / 9C table in plain English, with black-and-white flowcharts and a worked example, for first-time preparers.
-- **HSN finder**: searches the official GSTN HSN / SAC master (21,790 goods and 681 service codes) on your PC. Type an item in trade words (atta, toor dal, rava, PVC pipe), choose the line of business, and it ranks the closest official descriptions. It can also check a client's Tally HSN summary line by line. It does not show GST rates: since 22 September 2025 the rate depends on the entry and its conditions in Notification 9/2025-CT(Rate), so check the notification. The optional assistant can pick among the codes found, but only from that official list.
+- **HSN finder**: searches the official GSTN HSN / SAC master (21,790 goods and 681 service codes) on your PC. Type an item in trade words (atta, toor dal, rava, PVC pipe), choose the line of business, and it ranks the closest official descriptions. It can also check a client's Tally HSN summary line by line. It does not show GST rates: since 22 September 2025 the rate depends on the entry and its conditions in Notification 9/2025-CT(Rate), so check the notification.
 
 ## A whole year at once
 
 Put one folder per client inside a year folder and click **Open a year folder**. You get every client with turnover, whether GSTR-9 / 9C apply, missing files and items to fix, exportable to Excel. In Chrome / Edge the folder is remembered: next time click **Re-read folder**.
-
-## Optional assistant
-
-A small AI model running on the same PC (llama.cpp) can draft GSTR-9C reasons and a client query list. It never changes a figure and never sees the GSTIN or name. Download the setup file from the Checks tab (`GSTR-9 Desk assistant.bat`); it is the same assistant ITC Desk uses. Everything works without it.
 
 ## Privacy
 

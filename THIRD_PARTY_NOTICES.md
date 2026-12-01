@@ -5,9 +5,10 @@ GSTR-9 Desk embeds these libraries inside index.html:
 - **xlsx-js-style 1.2.0** (Apache License 2.0), a fork of SheetJS Community Edition 0.18.5 (Apache License 2.0). Reads Tally Excel exports and writes the styled Excel working. https://github.com/gitbrent/xlsx-js-style · https://sheetjs.com
 - **PDF.js 3.11.174** (Apache License 2.0), Mozilla. Reads the text of GST portal PDFs. Loaded with `isEvalSupported: false` and font loading off, so PDFs are only read as text. https://github.com/mozilla/pdf.js
 
+- **GST rate history** (khata-standard `hsn-common`, CC-BY-4.0, Copyright (c) 2025 Chirag Patnaik and khata-standard contributors): HSN-wise rates before and from 22 September 2025, parsed from CBIC Notifications 9/2025 and 19/2025-CT(Rate). Used as a cross-check and guide; the client's invoices decide. https://github.com/NakliTechie/khata-standard
+- **fuzzball.js 2.2.6 lite** (MIT, nol13): fuzzy matching of invoice numbers between the books and GSTR-2B. https://github.com/nol13/fuzzball.js
+- **ml-isolation-forest 0.1.0** with ml-array-max, ml-array-min, is-any-array (MIT, mljs): the "Unusual bills" check, learned from the client's own vouchers on this PC. https://github.com/mljs/isolation-forest
 - **HSN / SAC master**: the GSTN HSN_SAC.xlsx as converted in mhdstk/gst-master-data (MIT License, Copyright (c) 2026 Shaheen TK). https://github.com/mhdstk/gst-master-data
-
-The optional assistant (not embedded) uses **llama.cpp** (MIT) and models from Hugging Face under their own licences: Qwen3-4B-Instruct-2507 and Qwen2.5-1.5B-Instruct (Apache 2.0), LFM2.5-1.2B and LFM2-350M (LFM Open License v1.0). Check each licence before use.
 
 - **Uiverse.io components** (MIT License, Copyright (c) 2023 Uiverse.io): ideas for the primary button (SelfMadeSystem), outlined icon buttons (vinodjangid07), save icon (ilkhoeri), switch (ICe1BotMaker), input focus (saidbl1), checkbox (lenin55) and the loader (musashi-13), adapted to the page's colour tokens. https://github.com/uiverse-io/galaxy
 
