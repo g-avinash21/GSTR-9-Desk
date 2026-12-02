@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.2.4';
+const VERSION = '1.2.5';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -52,8 +52,12 @@ function clientDir(name, gstin, fy) { const nm = safeName(name); const d = path.
    Two things keep that short: one request at a time (a queue, even if two pages ask at once), and a pause after each
    answer that grows with how long Tally took, so Tally can catch up on its own screen and keystrokes in between. */
 let TALLY_Q = Promise.resolve(), TALLY_LAST = 0;
+/* a Tally read runs in the background; the page asks how far it has got (GET /tally/sync) and can stop it between two requests */
+const SYNC = { running: false, stage: '', detail: '', step: 0, steps: 0, since: 0, at: 0, result: null, error: '', cancel: false };
+const prog = (stage, detail, step, steps) => { Object.assign(SYNC, { stage, detail: detail || '', at: Date.now() }); if (step !== undefined) { SYNC.step = step; SYNC.steps = steps; } };
 function tallyPost(xml, timeoutMs) {
   const run = TALLY_Q.then(async () => {
+    if (SYNC.running && SYNC.cancel) throw new Error('you stopped reading Tally');
     const t0 = Date.now();
     try { return await tallyPost1(xml, timeoutMs); }
     finally { TALLY_LAST = Date.now() - t0; await new Promise(r => setTimeout(r, Math.min(4000, Math.max(250, TALLY_LAST * 0.6)))); }
@@ -135,8 +139,19 @@ async function tallyAnnual(company, fy, gstin) {
     let x = '';
     // first as the report opens (the registration Tally shows), then naming the registration
     for (const sv of [base, base + (gstin ? '<SVGSTREGISTRATION>' + xesc(gstin) + '</SVGSTREGISTRATION>' : '')]) {
-      try { x = await tallyPost(env('Data', id, sv), 180000); } catch (e) { x = ''; tried.push(id + ': ' + e.message); break; }
-      if (/GSTRRETVIEWPARTICULARS/i.test(x) && /Input Tax Credit/i.test(x)) { try { fs.writeFileSync(path.join(LOGDIR, 'tally_annual_raw.xml'), x); } catch (e) {} return { id, xml: x }; }
+      prog('annual', 'Annual Computation: Tally works out the whole year first');
+      try { x = await tallyPost(env('Data', id, sv), 600000); }
+      catch (e) {
+        // still working after 10 minutes, or stopped: asking for another report now would only keep Tally frozen longer
+        if (/in time|Stopped|you stopped/.test(e.message)) throw new Error(/Stopped|you stopped/.test(e.message) ? e.message : 'Tally was still working out the Annual Computation after 10 minutes. Export it once by hand (Alt+E > Excel) instead.');
+        x = ''; tried.push(id + ': ' + e.message); break;
+      }
+      if (/GSTRRETVIEWPARTICULARS/i.test(x) && /Input Tax Credit/i.test(x)) {
+        try { fs.writeFileSync(path.join(LOGDIR, 'tally_annual_raw.xml'), x); } catch (e) {}
+        // remembered, so the next read asks for this report straight away (no trial of other names)
+        if (CFG.annualReportId !== id) { try { const f = path.join(HERE, 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {} c.annualReportId = id; fs.writeFileSync(f, JSON.stringify(c, null, 2)); CFG.annualReportId = id; } catch (e) {} }
+        return { id, xml: x };
+      }
       if (!gstin) break;
     }
     if (!x) continue;
@@ -257,7 +272,10 @@ async function tallyVouchers(company, fy) {
     const t = VCH_TABLES[name];
     // a month that keeps Tally busy for long is read in two halves from then on: shorter pauses in Tally's window
     let halves = false;
-    for (const [mf, mt] of months) for (const [from, to] of (halves ? [[mf, mf.slice(0, 6) + '15'], [mf.slice(0, 6) + '16', mt]] : [[mf, mt]])) {
+    const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines' }[name], ti = ['vch', 'led', 'inv'].indexOf(name);
+    let mi = 0;
+    for (const [mf, mt] of months) for (const [from, to] of (mi++, halves ? [[mf, mf.slice(0, 6) + '15'], [mf.slice(0, 6) + '16', mt]] : [[mf, mt]])) {
+      prog('vouchers', label + ', ' + new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) + (from.slice(6) === '16' ? ' (2nd half)' : ''), ti * 12 + mi, 36);
       let x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 180000);
       if (!halves && TALLY_LAST > 12000) { halves = true; log('vouchers: Tally took', Math.round(TALLY_LAST / 1000), 's for a month; reading half-months from now on'); }
       // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
@@ -278,6 +296,7 @@ async function tallyVouchers(company, fy) {
 async function tallySync(q) {
   const company = q.company === CURRENT ? '' : (q.company || ''), fy = q.fy;
   if (!/^\d{4}-\d{2}$/.test(fy || '')) throw new Error('FY (like 2025-26) is needed');
+  prog('gstin', 'Company and GSTIN');
   const gstins = await tallyGstins(company);
   let gstin = q.gstin || (gstins.length === 1 ? gstins[0] : '');
   if (q.gstin && gstins.length && !gstins.includes(q.gstin)) throw new Error('Tally company "' + (company || 'open in Tally') + '" has GSTIN ' + gstins.join(', ') + ', not ' + q.gstin + '. Open the right company in Tally.');
@@ -285,15 +304,19 @@ async function tallySync(q) {
   let ann;
   try { ann = await tallyAnnual(company, fy, gstin); }
   catch (e) {
+    if (/Stopped|you stopped/.test(e.message)) throw e;
     // this Tally release does not give the report over its port: the person exports it once (Alt+E) into the client folder,
     // and the helper picks the file up from there by itself
     const dir = clientDir(q.name || company || gstin, gstin, fy);
     log('annual not readable live; waiting for an export in', dir, e.message);
     return { ok: false, needExport: true, company: q.name || company, gstin, gstins, fy, dir, since: Date.now(), reason: e.message };
   }
+  prog('books', 'Trial balance figures');
   const books = await tallyBooks(company, fy).catch(() => ({}));
+  prog('sales', 'Sales ledgers and their GST rates');
   const sales = await tallySalesLedgers(company, fy).catch(e => { log('sales ledgers not read', e.message); return []; });
-  const vch = await tallyVouchers(company, fy).catch(e => { log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
+  const vch = await tallyVouchers(company, fy).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
+  prog('save', 'Saving');
   const r = fyRange(fy);
   const coName = company || q.name || gstin || 'Tally company';
   const doc = { app: 'GSTR-9 Desk Tally sync', v: 1, made: new Date().toISOString(), company: coName, gstin, gstins, fy, from: r.fromTxt, to: r.toTxt, report: ann.id, xml: ann.xml, books, sales, vch };
@@ -498,7 +521,7 @@ async function runPortal(q) {
     JOB.status = 'done';
   } catch (e) {
     log('job error', e.message);
-    JOB.status = /Stopped/.test(e.message) ? 'stopped' : 'failed'; JOB.error = e.message;
+    JOB.status = /Stopped|you stopped/.test(e.message) ? 'stopped' : 'failed'; JOB.error = e.message;
   } finally {
     JOB.finished = new Date().toISOString();
     if (!q.keepOpen) { const me = JOB; await sleep(1500); me.closing = ctx.close().catch(() => {}); await me.closing; await sleep(1000); }
@@ -540,7 +563,14 @@ function serve() {
         case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
         case '/doctor': return send(res, 200, await doctor());
         case '/tally/companies': return send(res, 200, { companies: await tallyCompanies() });
-        case '/tally/sync': return send(res, 200, await tallySync(body));
+        case '/tally/sync': {
+          if (req.method === 'GET') return send(res, 200, { running: SYNC.running, stage: SYNC.stage, detail: SYNC.detail, step: SYNC.step, steps: SYNC.steps, secs: SYNC.since ? Math.round((Date.now() - SYNC.since) / 1000) : 0, stageSecs: SYNC.at ? Math.round((Date.now() - SYNC.at) / 1000) : 0, result: SYNC.running ? null : SYNC.result, error: SYNC.running ? '' : SYNC.error });
+          if (SYNC.running) return send(res, 409, { error: 'Tally is already being read. Wait for it, or stop it first.' });
+          Object.assign(SYNC, { running: true, cancel: false, result: null, error: '', since: Date.now(), step: 0, steps: 0 }); prog('start', 'Starting');
+          tallySync(body).then(r => { SYNC.result = r; }).catch(e => { SYNC.error = e.message; log('tally sync', e.message); }).finally(() => { SYNC.running = false; });
+          return send(res, 200, { started: true });
+        }
+        case '/tally/sync/stop': SYNC.cancel = true; return send(res, 200, { stopping: SYNC.running });
         case '/tally/watch': {
           // newest Tally export (Excel / XML) saved into the client folder after "since"
           const dir = u.searchParams.get('dir') || '', since = +u.searchParams.get('since') || 0;
