@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.2.5';
+const VERSION = '1.2.6';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -60,7 +60,7 @@ function tallyPost(xml, timeoutMs) {
     if (SYNC.running && SYNC.cancel) throw new Error('you stopped reading Tally');
     const t0 = Date.now();
     try { return await tallyPost1(xml, timeoutMs); }
-    finally { TALLY_LAST = Date.now() - t0; await new Promise(r => setTimeout(r, Math.min(4000, Math.max(250, TALLY_LAST * 0.6)))); }
+    finally { TALLY_LAST = Date.now() - t0; await new Promise(r => setTimeout(r, Math.min(8000, Math.max(300, TALLY_LAST)))); }
   });
   TALLY_Q = run.catch(() => {});
   return run;
@@ -270,14 +270,17 @@ async function tallyVouchers(company, fy) {
   const res = { vch: [], led: [], inv: [] }, dropped = {};
   for (const name of ['vch', 'led', 'inv']) {
     const t = VCH_TABLES[name];
-    // a month that keeps Tally busy for long is read in two halves from then on: shorter pauses in Tally's window
-    let halves = false;
+    // a month that keeps Tally busy for long is read in smaller pieces from then on (halves, then quarters, then about 4 days):
+    // each answer is shorter, so Tally's window stops responding for a few seconds at a time instead of minutes
+    let parts = 1;
+    const cut = (mf, mt, n) => { if (n === 1) return [[mf, mt]]; const y0 = +mf.slice(0, 4), m0 = +mf.slice(4, 6) - 1, days = +mt.slice(6, 8), out = []; const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
+      for (let k = 0; k < n; k++) { const a = Math.floor(k * days / n) + 1, b = Math.floor((k + 1) * days / n); out.push([f(new Date(y0, m0, a)), f(new Date(y0, m0, b))]); } return out; };
     const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines' }[name], ti = ['vch', 'led', 'inv'].indexOf(name);
     let mi = 0;
-    for (const [mf, mt] of months) for (const [from, to] of (mi++, halves ? [[mf, mf.slice(0, 6) + '15'], [mf.slice(0, 6) + '16', mt]] : [[mf, mt]])) {
-      prog('vouchers', label + ', ' + new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) + (from.slice(6) === '16' ? ' (2nd half)' : ''), ti * 12 + mi, 36);
+    for (const [mf, mt] of months) for (const [from, to] of (mi++, cut(mf, mt, parts))) {
+      prog('vouchers', label + ', ' + new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) + (parts > 1 ? ' (from ' + +from.slice(6) + ')' : ''), ti * 12 + mi, 36);
       let x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 180000);
-      if (!halves && TALLY_LAST > 12000) { halves = true; log('vouchers: Tally took', Math.round(TALLY_LAST / 1000), 's for a month; reading half-months from now on'); }
+      if (TALLY_LAST > 8000 && parts < 8) { parts *= 2; log('vouchers: Tally took', Math.round(TALLY_LAST / 1000), 's; reading each month in', parts, 'pieces from now on'); }
       // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
       for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 180000); }
       if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
