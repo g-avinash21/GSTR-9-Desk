@@ -10,7 +10,10 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.3.1';
+const VERSION = '1.4.0'
+// what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
+// small helper change, so the office does not keep downloading it.
+const PROTO = 4;
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -138,8 +141,8 @@ function binOldKits() {
   if (process.platform !== 'win32' || !/\\GSTR-9 Desk Auto\\app$/i.test(HERE)) return;
   let items = []; try { items = fs.readdirSync(DL_DIR); } catch (e) { return; }
   const pick = items.filter(n => { const f = path.join(DL_DIR, n);
-    if (/^GSTR-9 Desk Auto( \(\d+\))?\.zip$/i.test(n)) return true;
-    if (/^GSTR-9 Desk Auto( \(\d+\))?$/i.test(n)) { try { return fs.statSync(f).isDirectory() && fs.existsSync(path.join(f, 'auto.cjs')) || fs.existsSync(path.join(f, 'GSTR-9 Desk Auto', 'auto.cjs')); } catch (e) { return false; } }
+    if (/^GSTR-9 Desk Auto ?(\(\d+\))?\.(zip|bat)$/i.test(n)) return true; // the zip, and a .bat saved on its own
+    if (/^GSTR-9 Desk Auto ?(\(\d+\))?$/i.test(n)) { try { return fs.statSync(f).isDirectory() && fs.existsSync(path.join(f, 'auto.cjs')) || fs.existsSync(path.join(f, 'GSTR-9 Desk Auto', 'auto.cjs')); } catch (e) { return false; } }
     return false; }).map(n => path.join(DL_DIR, n));
   if (!pick.length) return;
   const ps = 'Add-Type -AssemblyName Microsoft.VisualBasic; ' + pick.map(f => { const q = f.replace(/'/g, "''"); return 'try { ' + (fs.statSync(f).isDirectory() ? "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('" + q + "','OnlyErrorDialogs','SendToRecycleBin','DoNothing')" : "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('" + q + "','OnlyErrorDialogs','SendToRecycleBin','DoNothing')") + ' } catch {}'; }).join('; ');
@@ -687,7 +690,7 @@ function serve() {
     if (req.method === 'POST') { body = await new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > 1e6) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch (e) { r({}); } }); }); }
     try {
       switch (u.pathname) {
-        case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
+        case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, proto: PROTO, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
         case '/doctor': return send(res, 200, await doctor());
         case '/tally/companies': {
           const cos = await tallyCompanies();

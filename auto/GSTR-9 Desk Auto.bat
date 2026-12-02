@@ -75,20 +75,44 @@ rem    a small starter that runs the helper with no window at all
 rem    an older copy still running is asked to close first, so the new one takes its place
 curl.exe -s -m 2 -o nul -X POST -H "Content-Type: application/json" -d "{}" http://127.0.0.1:8765/quit >nul 2>nul && timeout /t 2 >nul
 wscript.exe "%APP%\start-hidden.vbs"
-rem    the Startup entry, if there is one, is pointed at the new place
-if exist "%LNK%" ( del "%LNK%" >nul 2>nul & call :mklnk )
+rem    starts with Windows, silently, unless it was switched off here before (W): after a restart it is simply there,
+rem    so nobody downloads it again
+if exist "%LNK%" del "%LNK%" >nul 2>nul
+if not exist "%DEPS%\no-startup" call :mklnk
 if exist "%LNK%" ( set "SU=on" ) else ( set "SU=off" )
+rem    the page itself is kept with the helper (the GSTR9_Desk.html beside this file, else the newest one in Downloads), and a
+rem    GSTR-9 Desk icon on the Desktop starts the helper and opens that page: staff use the icon, nothing is downloaded again
+set "PAGE="
+for %%H in ("%BASE%GSTR9_Desk*.html" "%BASE%index.html") do if exist "%%~H" if not defined PAGE set "PAGE=%%~H"
+if not defined PAGE for /f "delims=" %%H in ('dir /b /o-d "%USERPROFILE%\Downloads\GSTR9_Desk*.html" 2^>nul') do if not defined PAGE set "PAGE=%USERPROFILE%\Downloads\%%H"
+if defined PAGE copy /y "%PAGE%" "%APP%\GSTR9_Desk.html" >nul
+> "%APP%\open-desk.vbs" echo Set sh = CreateObject("WScript.Shell")
+>> "%APP%\open-desk.vbs" echo sh.Run "wscript.exe ""%APP%\start-hidden.vbs""", 0, False
+>> "%APP%\open-desk.vbs" echo If CreateObject("Scripting.FileSystemObject").FileExists("%APP%\GSTR9_Desk.html") Then sh.Run """%APP%\GSTR9_Desk.html""" Else sh.Run "https://g-avinash21.github.io/GSTR-9-Desk/"
+set "DESK=%USERPROFILE%\Desktop\GSTR-9 Desk.lnk"
+for /f "tokens=2,*" %%A in ('reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders" /v Desktop 2^>nul ^| find "Desktop"') do set "DESK=%%B\GSTR-9 Desk.lnk"
+powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DESK); $s.TargetPath = 'wscript.exe'; $s.Arguments = '\"' + $env:APP + '\open-desk.vbs\"'; $s.WorkingDirectory = $env:APP; $s.IconLocation = $env:APP + '\icon.ico'; $s.Description = 'GSTR-9 Desk'; $s.Save()" >nul 2>nul
+rem    copies downloaded before (GSTR-9 Desk Auto (4).zip, GSTR-9 Desk Auto (5).bat, their folders) go to the Recycle Bin now;
+rem    the folder this file runs from follows a minute later, done by the helper
+powershell -NoProfile -Command "Add-Type -AssemblyName Microsoft.VisualBasic; $d = Join-Path $env:USERPROFILE 'Downloads'; $me = $env:BASE.TrimEnd('\'); Get-ChildItem -LiteralPath $d -Force | Where-Object { $_.Name -match '^GSTR-9 Desk Auto ?(\(\d+\))?(\.zip|\.bat)?$' -and $_.FullName -ne $me -and -not $me.StartsWith($_.FullName + '\') } | ForEach-Object { try { if ($_.PSIsContainer) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($_.FullName,'OnlyErrorDialogs','SendToRecycleBin','DoNothing') } else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($_.FullName,'OnlyErrorDialogs','SendToRecycleBin','DoNothing') } } catch {} }" >nul 2>nul
+rem    a "gstr9desk:" link that starts the installed helper: the page's Start button uses it when the helper is not running
+reg add "HKCU\Software\Classes\gstr9desk" /ve /d "URL:GSTR-9 Desk Auto" /f >nul 2>nul
+reg add "HKCU\Software\Classes\gstr9desk" /v "URL Protocol" /d "" /f >nul 2>nul
+reg add "HKCU\Software\Classes\gstr9desk\DefaultIcon" /ve /d "%APP%\icon.ico" /f >nul 2>nul
+reg add "HKCU\Software\Classes\gstr9desk\shell\open\command" /ve /d "wscript.exe \"%APP%\start-hidden.vbs\"" /f >nul 2>nul
 echo  [3/3] Installed and running in the background ^(no window^). GSTR9_Desk.html connects by itself.
-echo        To stop it: the Stop link in GSTR-9 Desk ^(Auto mode^). The downloaded zip and this folder can go;
-echo        the helper moves them to the Recycle Bin by itself.
+echo        From now on use the GSTR-9 Desk icon on the Desktop. Do not download the helper again.
+echo        It starts by itself with Windows, with no window. Old copies in Downloads go to the Recycle Bin.
 echo.
 echo        Start with Windows: %SU%.  Press W to switch it, or wait 5 seconds.
 choice /c SW /n /t 5 /d S >nul
 if errorlevel 2 call :startup
 if exist "%LNK%" (
   del "%LNK%" >nul 2>nul
+  type nul > "%DEPS%\no-startup"
   echo        Start with Windows: now off.
 ) else (
+  del "%DEPS%\no-startup" >nul 2>nul
   call :mklnk
   if exist "%LNK%" ( echo        Start with Windows: now on ^(it starts in the background, no window^). ) else ( echo        Could not make the Startup entry. The helper still runs now. )
 )

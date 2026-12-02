@@ -25,6 +25,15 @@ Every day
   Start with Windows: while the .bat shows its ready lines, press W to switch it on (or off again).
   Then the helper starts minimised at every logon and there is nothing to double-click.
 
+Install once, then forget it
+  Double-click "GSTR-9 Desk Auto.bat" once. It
+    - installs the helper in your profile (%LOCALAPPDATA%\GSTR-9 Desk Auto\app) and runs it with no window;
+    - starts it with Windows, silently (press W while it shows its ready lines to switch that off or on);
+    - puts a "GSTR-9 Desk" icon on the Desktop: it starts the helper and opens GSTR9_Desk.html;
+    - sends older downloaded copies (GSTR-9 Desk Auto (4).zip, (5).bat and their folders) to the Recycle Bin.
+  Do not download the helper again. If it is not running, use the Desktop icon or "Start the helper" in the page.
+  The page asks for a new helper only when it really needs one.
+
 Where the files go (no setting needed, on any PC)
   Every GST portal file you download in Edge is moved by the helper from your Downloads folder into
     Downloads\FY25-26\GSTR-9\<Client name>      (GSTR-1, GSTR-3B, GSTR-9, Table 8A, HSN ...)
