@@ -24124,7 +24124,7 @@ function parseG3(rows) {
   if (!out.v['4A'] && out.v['4A1']) { const o = {}; t4.forEach(h => o[h] = N(['4A1', '4A2', '4A3', '4A4', '4A5'].reduce((s, k) => s + ((out.v[k] || {})[h] || 0), 0))); out.v['4A'] = o; }
   // 6.1 Payment of tax: 8 columns in the annual summary, 10 in a monthly return (adjustment of negative liability, net payable)
   const pr = (grp['61'] || []).filter(r => r.nums.length);
-  const isAnnual = /Summary Annual|System Generated Summary/i.test(rows.slice(0, 12).map(r => r.text).join(' '));
+  const isAnnual = /Summary Annual|System Generated Summary|System Generated\s+Annual/i.test(rows.slice(0, 12).map(r => r.text).join(' '));
   const names61 = !isAnnual ? ['payable0', 'adj', 'payable', 'igst', 'cgst', 'sgst', 'cess', 'cash', 'int', 'lf'] : ['payable', 'igst', 'cgst', 'sgst', 'cess', 'cash', 'int', 'lf'];
   // column right edges from the rows that carry every column; other rows by nearest edge
   { const byPage = {}; pr.forEach(r => (byPage[r.p] = byPage[r.p] || []).push(r)); Object.values(byPage).forEach(list => columnize(list, names61.length)); }
@@ -24141,7 +24141,7 @@ function parseG3(rows) {
     }
   });
   const t = rows.slice(0, 12).map(r => r.text).join(' ');
-  out.annual = /Summary Annual|System Generated Summary/i.test(t);
+  out.annual = /Summary Annual|System Generated Summary|System Generated\s+Annual/i.test(t);
   out.month = out.head.period || '';
   return out;
 }
@@ -24328,6 +24328,14 @@ function parseG9(rows) {
       }
     }
   }
+  // the FY 2025-26 system computed summary prints "-" for every sub-total (4H, 4M, 4N, 5G, 5L, 5M, 5N, 6I, 6J, 6N, 6O):
+  // they are added up here from the printed rows, the same way the form defines them
+  { const v = out.v, H = ['val', 'cgst', 'sgst', 'igst', 'cess'], has = k => v[k] && H.some(h => typeof v[k][h] === 'number');
+    const sum = (plus, minus) => { const o = {}; let any = false; H.forEach(h => { let s = 0; (plus || []).forEach(k => { if (v[k] && typeof v[k][h] === 'number') { s += v[k][h]; any = true; } }); (minus || []).forEach(k => { if (v[k] && typeof v[k][h] === 'number') { s -= v[k][h]; any = true; } }); o[h] = N(s); }); return any ? o : null; };
+    const fill = (k, plus, minus) => { if (!has(k)) { const o = sum(plus, minus); if (o) { v[k] = o; (out.derived = out.derived || []).push(k); } } };
+    fill('4H', ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4G1']); fill('4M', ['4J', '4K'], ['4I', '4L']); fill('4N', ['4H', '4M']);
+    fill('5G', ['5A', '5B', '5C', '5C1', '5D', '5E', '5F']); fill('5L', ['5I', '5J'], ['5H', '5K']); fill('5M', ['5G', '5L']); fill('5N', ['4N', '5M'], ['4G', '4G1']);
+    fill('6I', ['6B_i', '6B_c', '6B_s', '6C_i', '6C_c', '6C_s', '6D_i', '6D_c', '6D_s', '6E_i', '6E_c', '6F', '6G', '6H']); fill('6J', ['6I'], ['6A2']); fill('6N', ['6K', '6L', '6M']); fill('6O', ['6I', '6N']); }
   return out;
 }
 
