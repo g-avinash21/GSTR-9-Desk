@@ -9,7 +9,12 @@ Drop a client's folder. The tool reads the PDFs and Excel files by what is insid
 - a **portal entry list**: only the cells to change on the portal,
 - an A4 **working paper** to print or save as PDF.
 
-Live page: open `index.html` from this repository's GitHub Pages link, or download it and double-click.
+## Open the tool
+
+- **Online:** https://g-avinash21.github.io/GSTR-9-Desk/ (runs in your browser; client files never leave your PC).
+- **Offline:** [download `index.html`](https://github.com/g-avinash21/GSTR-9-Desk/raw/main/index.html) (or Code > Download ZIP), save it anywhere, double-click to open in Chrome or Edge.
+
+Clicking `index.html` in the file list above only shows its source code: GitHub does not run pages from the file view.
 
 ## New in this version (December 2026)
 - **ICAI Technical Guides, November 2026** (GSTR-9 4th edition, GSTR-9C 3rd edition): every page reference remapped; checked chapter by chapter. Table 17 is mandatory (only 18 is optional); 5F stays separate; 7H not used for all reversals together; section 44(2) time bar; section 17(5)(d) amendment; Circular 251/08/2025 on post-sale discounts.

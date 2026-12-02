@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -501,7 +501,8 @@ async function doctor() {
 /* ======================= loopback server for GSTR9_Desk.html ======================= */
 // who may call the helper: the page opened from a file (Origin: null), a page on this PC, or a local tool (no Origin).
 // Any website is refused, so an open web page cannot read Tally data or cancel vouchers through the browser.
-const okOrigin = o => !o || o === 'null' || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(o);
+// plus the tool's own GitHub Pages address, so the online copy can reach the helper on this PC
+const okOrigin = o => !o || o === 'null' || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(o) || /^https:\/\/g-avinash21\.github\.io$/i.test(o);
 function send(res, code, obj) {
   const o = res.req && res.req.headers && res.req.headers.origin;
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': okOrigin(o) ? (o || 'null') : 'null', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Private-Network': 'true', 'Cache-Control': 'no-store' });
