@@ -655,7 +655,7 @@ function serve() {
         case '/doctor': return send(res, 200, await doctor());
         case '/tally/companies': {
           const cos = await tallyCompanies();
-          // Tally company names carry the year and odd spellings ("Amar Electrical and Hardware 2025-2026"): show the trade name on the
+          // Tally company names carry the year and odd spellings ("Sharma Traders 2025-2026"): show the trade name on the
           // returns when it is known for that GSTIN, else the Tally name without the year
           cos.forEach(c => { const g = (c.gstins || [])[0]; if ((c.gstins || []).length === 1) learnName(g, c.label || c.name, false);
             const now = /^The company open in Tally now/i.test(c.label || ''), nice = (g && NAMES[g] && !NAMES[g].weak && NAMES[g].name) || cleanCo(c.label || c.name);
