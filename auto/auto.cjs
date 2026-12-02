@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -131,6 +131,23 @@ function sortDownloads() {
   }
   return moved;
 }
+/* the helper now lives in %LOCALAPPDATA%\GSTR-9 Desk Auto\app. Copies of its zip and the folders unzipped from them pile up in
+   Downloads ("GSTR-9 Desk Auto (4).zip", "GSTR-9 Desk Auto (3)"): they go to the Recycle Bin (recoverable), never deleted outright.
+   Only items with exactly that name and, for folders, the helper's own files inside are touched. */
+function binOldKits() {
+  if (process.platform !== 'win32' || !/\\GSTR-9 Desk Auto\\app$/i.test(HERE)) return;
+  let items = []; try { items = fs.readdirSync(DL_DIR); } catch (e) { return; }
+  const pick = items.filter(n => { const f = path.join(DL_DIR, n);
+    if (/^GSTR-9 Desk Auto( \(\d+\))?\.zip$/i.test(n)) return true;
+    if (/^GSTR-9 Desk Auto( \(\d+\))?$/i.test(n)) { try { return fs.statSync(f).isDirectory() && fs.existsSync(path.join(f, 'auto.cjs')) || fs.existsSync(path.join(f, 'GSTR-9 Desk Auto', 'auto.cjs')); } catch (e) { return false; } }
+    return false; }).map(n => path.join(DL_DIR, n));
+  if (!pick.length) return;
+  const ps = 'Add-Type -AssemblyName Microsoft.VisualBasic; ' + pick.map(f => { const q = f.replace(/'/g, "''"); return 'try { ' + (fs.statSync(f).isDirectory() ? "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('" + q + "','OnlyErrorDialogs','SendToRecycleBin','DoNothing')" : "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('" + q + "','OnlyErrorDialogs','SendToRecycleBin','DoNothing')") + ' } catch {}'; }).join('; ');
+  require('child_process').execFile('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 60000 }, e => log(e ? 'old helper copies: ' + e.message : 'old helper copies moved to the Recycle Bin: ' + pick.map(f => path.basename(f)).join(', ')));
+}
+// a minute after start (the installer window has closed by then), and again every half hour
+setTimeout(() => { try { binOldKits(); } catch (e) {} }, 60000).unref();
+setInterval(() => { try { binOldKits(); } catch (e) {} }, 30 * 60000).unref();
 const ACTIVE_FY = {}; // the year of the run in progress for a GSTIN: files whose name carries no period (the 8A zip) go there
 setInterval(() => { try { sortDownloads(); } catch (e) {} }, 3000).unref();
 
@@ -357,21 +374,40 @@ async function tallyVouchers(company, fy) {
   const res = { vch: [], led: [], inv: [] }, dropped = {};
   for (const name of ['vch', 'led', 'inv']) {
     const t = VCH_TABLES[name];
-    // a month that keeps Tally busy for long is read in smaller pieces from then on (halves, then quarters, then about 4 days):
-    // each answer is shorter, so Tally's window stops responding for a few seconds at a time instead of minutes
-    let parts = 1;
-    const cut = (mf, mt, n) => { if (n === 1) return [[mf, mt]]; const y0 = +mf.slice(0, 4), m0 = +mf.slice(4, 6) - 1, days = +mt.slice(6, 8), out = []; const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
-      for (let k = 0; k < n; k++) { const a = Math.floor(k * days / n) + 1, b = Math.floor((k + 1) * days / n); out.push([f(new Date(y0, m0, a)), f(new Date(y0, m0, b))]); } return out; };
+    // each month is read in pieces sized to how fast this Tally answers: it starts with weeks, goes to halves or whole months
+    // when the answers come back quickly, and down to two days when they are slow. A piece that gets no answer in two
+    // minutes is read again in smaller pieces instead of being given up. Each answer is short, so Tally's window stops
+    // responding for seconds at a time, not minutes.
+    let parts = 4;
+    const f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
+    const cut = (mf, mt, n) => { const y0 = +mf.slice(0, 4), m0 = +mf.slice(4, 6) - 1, days = +mt.slice(6, 8), out = []; for (let k = 0; k < n; k++) { const a = Math.floor(k * days / n) + 1, b = Math.floor((k + 1) * days / n); if (b >= a) out.push([f8(new Date(y0, m0, a)), f8(new Date(y0, m0, b))]); } return out; };
     const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines' }[name], ti = ['vch', 'led', 'inv'].indexOf(name);
+    const mname = mf => new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' });
     let mi = 0;
-    for (const [mf, mt] of months) for (const [from, to] of (mi++, cut(mf, mt, parts))) {
-      prog('vouchers', label + ', ' + new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) + (parts > 1 ? ' (from ' + +from.slice(6) + ')' : ''), ti * 12 + mi, 36);
-      let x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 180000);
-      if (TALLY_LAST > 8000 && parts < 8) { parts *= 2; log('vouchers: Tally took', Math.round(TALLY_LAST / 1000), 's; reading each month in', parts, 'pieces from now on'); }
-      // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
-      for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 180000); }
-      if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
-      res[name].push(...tdlRows(x, t.fields.length));
+    for (const [mf, mt] of months) {
+      mi++;
+      const queue = cut(mf, mt, parts); let done = 0;
+      while (queue.length) {
+        const [from, to] = queue.shift(), total = done + queue.length + 1;
+        prog('vouchers', label + ', ' + mname(mf) + ' · ' + (+from.slice(6)) + '–' + (+to.slice(6)) + (total > 1 ? ' (piece ' + (done + 1) + ' of ' + total + ')' : ''), ti * 12 + (mi - 1) + done / total, 36);
+        let x;
+        try { x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 120000); }
+        catch (e) {
+          if (!/in time/.test(e.message) || from === to) throw e;
+          // no answer in two minutes: Tally is still working on it. Ask for this stretch again in two smaller pieces.
+          const days = Math.round((new Date(+to.slice(0, 4), +to.slice(4, 6) - 1, +to.slice(6)) - new Date(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6))) / 864e5) + 1, h = Math.floor(days / 2);
+          const mid = new Date(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6) + h - 1);
+          queue.unshift([from, f8(mid)], [f8(new Date(mid.getTime() + 864e5)), to]);
+          parts = Math.min(16, parts * 2); log('vouchers: no answer in 2 minutes for', from, '-', to, '; reading it in smaller pieces'); continue;
+        }
+        done++;
+        // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
+        for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 120000); }
+        if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
+        res[name].push(...tdlRows(x, t.fields.length));
+        // the size of the next pieces follows this answer's time
+        if (TALLY_LAST > 8000 && parts < 16) parts *= 2; else if (TALLY_LAST < 1500 && parts > 1) parts = Math.max(1, parts / 2);
+      }
     }
   }
   // stitch: one record per voucher with its ledger and stock lines
@@ -730,6 +766,7 @@ function serve() {
           if (JOB && JOB.status === 'running') return send(res, 409, { error: 'A portal run is already going', job: jobView() });
           runPortal(body).catch(e => { log('portal', e.message); if (JOB) { JOB.status = 'failed'; JOB.error = e.message; } });
           await sleep(300); return send(res, 200, { started: true, job: jobView() });
+        case '/quit': send(res, 200, { ok: true }); log('closing: asked to stop'); setTimeout(() => process.exit(0), 300); return;
         case '/portal/job': return send(res, 200, { job: jobView() });
         case '/portal/skip': if (JOB) JOB.skip = body.step || JOB.waiting; return send(res, 200, { job: jobView() });
         case '/portal/stop': if (JOB) { JOB.cancel = true; if (JOB.ctx) JOB.ctx.close().catch(() => {}); } return send(res, 200, { job: jobView() });

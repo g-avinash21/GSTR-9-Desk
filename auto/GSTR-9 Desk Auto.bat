@@ -59,55 +59,44 @@ if not exist "%DEPS%\node_modules\playwright-core\package.json" (
 echo  [2/3] Edge driver ............ ready
 set "G9_DEPS=%DEPS%"
 if /i "%~1"=="doctor" ( "%NODE%" "%BASE%auto.cjs" doctor & pause & exit /b 0 )
-rem ---- 3. already running? then nothing to start ----
-curl.exe -s -m 2 -o nul http://127.0.0.1:8765/status >nul 2>nul && (
-  echo  [3/3] The helper is already running ^(see the taskbar^). GSTR9_Desk.html is connected to it.
-  timeout /t 5 >nul
-  exit /b 0
+rem ---- 3. install in one fixed place (%LOCALAPPDATA%\GSTR-9 Desk Auto\app) and run there without a window ----
+rem    From then on the downloaded zip and its folder are not needed: the helper puts them in the Recycle Bin by itself.
+set "APP=%DEPS%\app"
+if not exist "%APP%" mkdir "%APP%"
+if /i not "%BASE%"=="%APP%\" (
+  for %%F in ("auto.cjs" "README.txt" "config.sample.json" "GSTR-9 Desk Auto.bat" "icon.ico") do if exist "%BASE%%%~F" copy /y "%BASE%%%~F" "%APP%\" >nul
+  if exist "%BASE%config.json" if not exist "%APP%\config.json" copy /y "%BASE%config.json" "%APP%\" >nul
 )
+rem    a small starter that runs the helper with no window at all
+> "%APP%\start-hidden.vbs" echo Set sh = CreateObject("WScript.Shell")
+>> "%APP%\start-hidden.vbs" echo sh.Environment("Process")("G9_DEPS") = "%DEPS%"
+>> "%APP%\start-hidden.vbs" echo sh.CurrentDirectory = "%APP%"
+>> "%APP%\start-hidden.vbs" echo sh.Run """%NODE%"" ""%APP%\auto.cjs"" serve", 0, False
+rem    an older copy still running is asked to close first, so the new one takes its place
+curl.exe -s -m 2 -o nul -X POST -H "Content-Type: application/json" -d "{}" http://127.0.0.1:8765/quit >nul 2>nul && timeout /t 2 >nul
+wscript.exe "%APP%\start-hidden.vbs"
+rem    the Startup entry, if there is one, is pointed at the new place
+if exist "%LNK%" ( del "%LNK%" >nul 2>nul & call :mklnk )
 if exist "%LNK%" ( set "SU=on" ) else ( set "SU=off" )
-echo  [3/3] Starting the helper. It sits minimised on the taskbar; GSTR9_Desk.html connects by itself.
-echo        To stop it, close "GSTR-9 Desk Auto" on the taskbar.
+echo  [3/3] Installed and running in the background ^(no window^). GSTR9_Desk.html connects by itself.
+echo        To stop it: the Stop link in GSTR-9 Desk ^(Auto mode^). The downloaded zip and this folder can go;
+echo        the helper moves them to the Recycle Bin by itself.
 echo.
 echo        Start with Windows: %SU%.  Press W to switch it, or wait 5 seconds.
 choice /c SW /n /t 5 /d S >nul
 if errorlevel 2 call :startup
-start "GSTR-9 Desk Auto" /min "%ComSpec%" /c ""%SELF%" min"
-exit /b 0
-
-rem ---- serving, minimised ----
-:quiet
-call :findnode
-if not defined NODE goto :setup
-if %NODEMAJ% LSS 18 goto :setup
-if not exist "%DEPS%\node_modules\playwright-core\package.json" goto :setup
-for %%D in ("%NODE%") do set "NODEDIR=%%~dpD"
-set "PATH=%NODEDIR%;%PATH%"
-set "G9_DEPS=%DEPS%"
-title GSTR-9 Desk Auto - running
-echo.
-echo   GSTR-9 Desk Auto is running. Open GSTR9_Desk.html in Edge: Auto mode connects by itself.
-echo   Leave this window on the taskbar. Close it to stop.
-echo.
-"%NODE%" "%BASE%auto.cjs" serve
-rem a clean exit closes the window; a problem keeps it open so the message can be read
-if errorlevel 1 pause
-exit /b 0
-:setup
-rem something is missing (first run at logon, or the cache was cleared): do the visible setup instead
-start "GSTR-9 Desk Auto" "%ComSpec%" /c ""%SELF%""
-exit /b 0
-
-rem ---- start with Windows: a shortcut in the Startup folder, switched on or off here ----
-:startup
 if exist "%LNK%" (
   del "%LNK%" >nul 2>nul
   echo        Start with Windows: now off.
 ) else (
-  powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $s.TargetPath = $env:SELF; $s.Arguments = 'min'; $s.WorkingDirectory = $env:BASE; $s.WindowStyle = 7; $s.Description = 'GSTR-9 Desk Auto helper'; $s.Save()" >nul 2>nul
-  if exist "%LNK%" ( echo        Start with Windows: now on. If you move this folder, run this file again and press W twice. ) else ( echo        Could not make the Startup shortcut. The helper still starts now. )
+  call :mklnk
+  if exist "%LNK%" ( echo        Start with Windows: now on ^(it starts in the background, no window^). ) else ( echo        Could not make the Startup entry. The helper still runs now. )
 )
 timeout /t 3 >nul
+goto :eof
+:mklnk
+set "VBS=%DEPS%\app\start-hidden.vbs"
+powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $s.TargetPath = 'wscript.exe'; $s.Arguments = '\"' + $env:VBS + '\"'; $s.WorkingDirectory = (Split-Path $env:VBS); $s.Description = 'GSTR-9 Desk Auto helper'; $i = Join-Path (Split-Path $env:VBS) 'icon.ico'; if (Test-Path $i) { $s.IconLocation = $i }; $s.Save()" >nul 2>nul
 goto :eof
 
 rem ---- which Node.js: the private copy first, then one on the PC ----
