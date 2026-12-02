@@ -404,25 +404,31 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; margi
 .auto-log { font-size: 12px; color: var(--mut); margin-top: 8px; display: grid; gap: 3px; }
 .auto-log .ok { color: var(--ok); } .auto-log .bad { color: var(--bad); } .auto-log .warn { color: var(--warn); }
 @media print { .auto-card { display: none !important; } }
-/* run stepper (Auto mode): three real stages on one track, in the tool's blue */
-.rs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); max-width: 520px; margin: 18px 0 10px; }
-.rs-track { position: absolute; left: 16.66%; right: 16.66%; top: 15px; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.rs-fill { height: 100%; background: linear-gradient(90deg, var(--acc-hi), var(--acc)); border-radius: 4px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
-.rs-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; z-index: 1; }
-.rs-dot { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 2px solid var(--line); color: var(--mut); font-size: 13px; transition: background .3s, border-color .3s, color .3s, transform .3s; }
-.rs-dot svg { width: 17px; height: 17px; }
-.rs-name { font-size: 12.5px; color: var(--mut); font-weight: 550; }
-.rs-done .rs-dot { background: var(--acc); border-color: var(--acc); color: #fff; animation: rsPop .35s ease-out; }
-.rs-done .rs-name { color: var(--ink); }
-.rs-now .rs-dot { border-color: var(--acc); color: var(--acc); background: var(--acc-bg); }
-.rs-now .rs-dot::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--acc); border-right-color: var(--acc); animation: rsTurn 1s linear infinite; }
-.rs-now .rs-name { color: var(--acc); font-weight: 650; }
-.rs-stop .rs-dot { background: var(--bad); border-color: var(--bad); color: #fff; }
-.rs-stop .rs-name { color: var(--bad); font-weight: 650; }
-@keyframes rsTurn { to { transform: rotate(360deg); } }
-@keyframes rsPop { 0% { transform: scale(.7); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .rs-now .rs-dot::after { animation-duration: 3s; } .rs-done .rs-dot { animation: none; } .rs-fill { transition: none; } }
-.auto-card .wl-card.wl-flat { margin: 2px 0 6px; }
+/* From Uiverse.io by dexter-st - https://uiverse.io/dexter-st/honest-husky-81
+   MIT License, Copyright (c) dexter-st
+   Scoped as .ap-* ("Auto progress"). The lights keep their glow, dotted rim and pulse; the timed show is replaced by the
+   real state of the run, and the colours are the page's own: blue at work, amber waiting for you, green done, red stopped. */
+.ap { position: relative; display: grid; gap: 1.1rem; margin: 18px 0 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); max-width: 620px; }
+.ap-row { --dcolor: 148, 163, 184; position: relative; display: flex; align-items: flex-start; justify-content: start; gap: 1.1rem; }
+.ap-light { flex: none; margin-top: 3px; width: 16px; height: 16px; color: rgba(var(--dcolor), 0); background-color: currentColor; background-image: radial-gradient(circle at 50% 40%, #fff6 1px, currentColor); border-radius: 50%; border: 3px dotted #fff5; outline: 3px solid #0001; transition: background-color 400ms ease, color 400ms ease;
+  box-shadow: 1px 1px 2px 1px #0003 inset, -1px -1px 2px 1px #0003 inset, 0 0 2px 1px currentColor, 0 0 16px 0px currentColor, 0 0 24px 3px currentColor, 0 4px 8px 1px #0002;
+  filter: drop-shadow(2px 0 0px #0002) drop-shadow(3px 6px 1px #0002) contrast(1.1) brightness(1.15); }
+.ap-todo .ap-light { background-color: var(--line); background-image: none; box-shadow: 1px 1px 2px 1px #0002 inset; border-color: #fff8; }
+.ap-run { --dcolor: 29, 78, 216; } .ap-you { --dcolor: 217, 119, 6; } .ap-done, .ap-ok { --dcolor: 22, 163, 74; } .ap-bad { --dcolor: 220, 38, 38; }
+[data-theme="dark"] .ap-run { --dcolor: 127, 176, 255; }
+.ap-run .ap-light, .ap-you .ap-light { animation: apLight 1.6s ease infinite both; }
+.ap-done .ap-light, .ap-ok .ap-light, .ap-bad .ap-light { color: rgba(var(--dcolor), 1); }
+.ap-done .ap-light { box-shadow: 1px 1px 2px 1px #0003 inset, -1px -1px 2px 1px #0003 inset, 0 0 2px 1px currentColor, 0 0 8px 0 currentColor; }
+.ap-body { min-width: 0; display: grid; gap: 2px; }
+.ap-txt { font-size: 15px; font-weight: 650; color: var(--ink); line-height: 22px; user-select: none; transition: opacity .4s ease; }
+.ap-todo .ap-txt { opacity: .35; } .ap-done .ap-txt { opacity: .75; }
+.ap-msg { font-size: 12.5px; color: var(--mut); }
+.ap-you .ap-msg { color: var(--warn); font-weight: 600; } .ap-bad .ap-msg { color: var(--bad); font-weight: 600; } .ap-ok .ap-msg { color: var(--ok); font-weight: 600; }
+.ap-row .wl-card.wl-flat { padding: 0; margin: 0; }
+.ap-row .wl { font-size: 13.5px; height: 20px; line-height: 20px; padding: 0; }
+@keyframes apLight { 0%, 100% { color: rgba(var(--dcolor), .15); } 50% { color: rgba(var(--dcolor), 1); } }
+@media (prefers-reduced-motion: reduce) { .ap-run .ap-light, .ap-you .ap-light { animation: none; color: rgba(var(--dcolor), 1); } }
+@media print { .ap { display: none; } }
 /* Auto mode: files come from Tally and the portal, so the drop area is hidden; Manual brings it back */
 body.mode-auto .files-grid .dropwrap { display: none; }
 body.mode-auto .files-grid { grid-template-columns: 1fr; }
@@ -479,7 +485,7 @@ table.g9.hb-t { table-layout: auto; }
    Design layer (Dec 2026): a calm, professional blue system.
    Component ideas adapted from Uiverse.io (MIT): primary button by SelfMadeSystem,
    outlined icon buttons (print / open file) by vinodjangid07, save icon by ilkhoeri,
-   switch by ICe1BotMaker, input focus by saidbl1, checkbox by lenin55. Word loader by kennyotsu.
+   switch by ICe1BotMaker, input focus by saidbl1, checkbox by lenin55. Word loader by kennyotsu, run lights by dexter-st.
    ===================================================================== */
 :root {
   --acc: #1D4ED8; --acc-hover: #1E40AF; --acc-edge: #1E3A8A; --acc-bg: #EEF4FF; --acc-border: #BFD3FE; --acc-hi: #3B6CF0;
@@ -27242,19 +27248,30 @@ async function autoPoll() {
 async function autoSkip() { try { await autoFetch('/portal/skip', {}); } catch (e) {} }
 async function autoStop() { try { await autoFetch('/portal/stop', {}); } catch (e) {} }
 
-/* run stepper: three stages that follow the real run (not a timed animation). Done = filled with a tick, the stage
-   at work = a turning ring with the Uiverse word loader under it naming what is being read, a stage that stopped = red. */
-const UV_TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const UV_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+/* run lights: one row per stage of the real run (not a timed show). The stage at work glows and its words roll
+   (the word loader) to say what is being read; a stage waiting for you glows amber; finished stages stay lit green;
+   a stage that stopped turns red. Lights by dexter-st and words by kennyotsu, both from Uiverse.io (MIT). */
 const RUN_STAGE = { tally: 0, export: 0, portal: 1, assist: 1, reading: 2, done: 3 };
-function runStepper(r) {
+function runLights(r) {
   if (r.step !== 'failed') r.lastStep = r.step;
   const at = RUN_STAGE[r.lastStep] != null ? RUN_STAGE[r.lastStep] : 0, failed = r.step === 'failed', done = r.step === 'done';
-  const names = ['Tally', 'GST portal', 'Read & check'];
-  const st = i => i < at || done ? 'done' : i === at ? (failed ? 'stop' : 'now') : 'todo';
-  const word = failed ? 'Stopped at ' + names[at] : done ? 'All three done' : 'Now: ' + names[at];
-  return '<div class="rs" role="group" aria-label="Run progress. ' + esc(word) + '"><div class="rs-track"><div class="rs-fill" style="width:' + (done ? 100 : at * 50) + '%"></div></div>' +
-    names.map((n, i) => '<div class="rs-step rs-' + st(i) + '"><span class="rs-dot">' + (st(i) === 'done' ? UV_TICK : st(i) === 'stop' ? UV_X : '<b>' + (i + 1) + '</b>') + '</span><span class="rs-name">' + esc(n) + '</span></div>').join('') + '</div>';
+  const j = r.job, login = j && j.steps && j.steps.some(x => x.id === 'login' && x.status === 'needs_you');
+  const rows = [
+    ['Tally', r.step === 'export' ? ['you', 'Waiting for your Alt+E export of the Annual Computation'] : ['run', wordLoader('Reading', ['vouchers', 'ledgers', 'stock items', 'GST set-up'], { flat: true, note: 'Tally may pause for a few seconds at a time. Leave it alone until this turns green.' })]],
+    ['GST portal', r.step === 'assist' ? ['you', 'Your turn in Edge: the files are picked up as you download them'] : login ? ['you', 'Waiting for you to log in (captcha, OTP)'] : ['run', wordLoader('Fetching', ['GSTR-9 summary', 'GSTR-1', 'GSTR-3B', 'Table 8A'], { flat: true })]],
+    ['Read & check', ['run', wordLoader('Working out', ['Table 4', 'Table 6', 'Table 8', 'Table 9'], { flat: true })]],
+    ['Ready to review', ['ok', 'Opening the Checks tab']]
+  ];
+  const say = failed ? 'Stopped at ' + rows[at][0] : done ? 'All done' : 'Now: ' + rows[at][0];
+  return '<div class="ap" role="group" aria-label="Run progress. ' + esc(say) + '">' + rows.map(([n, cur], i) => {
+    let st, msg = '';
+    if (done) { st = i === 3 ? 'ok' : 'done'; msg = i === 3 ? cur[1] : 'Done'; }
+    else if (i < at) { st = 'done'; msg = 'Done'; }
+    else if (i === at) { if (failed) { st = 'bad'; msg = 'Stopped. See the log below.'; } else { st = cur[0]; msg = cur[1]; } }
+    else st = 'todo';
+    const html = /^<div/.test(msg) ? msg : (msg ? '<span class="ap-msg">' + esc(msg) + '</span>' : '');
+    return '<div class="ap-row ap-' + st + '"><div class="ap-light" aria-hidden="true"></div><div class="ap-body"><div class="ap-txt">' + esc(n) + '</div>' + html + '</div></div>';
+  }).join('') + '</div>';
 }
 /* the helper ships inside this page: one click saves it as a zip (unzip anywhere, double-click the .bat) */
 function downloadAutoKit() {
@@ -27268,11 +27285,18 @@ function downloadAutoKit() {
 /* the run screen is drawn again every 2 seconds while the portal job runs. Parts that have not changed are kept as they
    are, so the two loaders keep moving instead of starting over, and a dropdown the person has open stays open. */
 function patchHtml(box, html) {
-  const t = document.createElement('div'); t.innerHTML = html;
+  const t = document.createElement('div'); t.innerHTML = html; patchKids(box, t);
+}
+function patchKids(box, t) {
   const nw = Array.from(t.childNodes); let i = 0;
   for (const n of nw) {
     const cur = box.childNodes[i];
     if (cur && cur.isEqualNode(n)) { i++; continue; }
+    // same kind of element in the same place (e.g. the run lights): patch inside it, so lights that did not change keep glowing
+    if (cur && n.nodeType === 1 && cur.nodeType === 1 && cur.tagName === n.tagName && cur.className === n.className && /^(ap|ap-row|ap-body)\b/.test(n.className)) {
+      Array.from(n.attributes).forEach(a => { if (cur.getAttribute(a.name) !== a.value) cur.setAttribute(a.name, a.value); });
+      patchKids(cur, n); i++; continue;
+    }
     let j = i + 1; while (j < box.childNodes.length && !box.childNodes[j].isEqualNode(n)) j++;
     if (j < box.childNodes.length) { while (j-- > i) box.removeChild(box.childNodes[i]); i++; continue; }
     box.insertBefore(n, cur || null); i++;
@@ -27328,9 +27352,7 @@ function renderAuto() {
     '<details class="match" style="margin-top:10px"><summary>Skip this step for good: give the report\'s name in Tally</summary><div class="hint" style="margin:6px 0">Tally needs the report\'s internal name to hand it over. To see it once: close TallyPrime, start it with <b>/DevMode</b> (right-click the TallyPrime icon &gt; Properties &gt; Target: add <code>/DevMode</code> after tally.exe), open Annual Computation and rest the mouse on an empty part of the report: the tooltip shows the Report name. Type it here; it is remembered.</div><div class="row"><input id="autoRepName" placeholder="Report name as in the tooltip" style="min-width:280px"><button id="autoRepSave" class="p">Save and try again</button></div></details>';
   if (r) {
     const j = r.job;
-    h += runStepper(r);
-    const WL = { tally: ['Reading Tally', ['vouchers', 'ledgers', 'stock items', 'GST set-up']], portal: ['Fetching', ['GSTR-9 summary', 'GSTR-1', 'GSTR-3B', 'Table 8A']], export: ['Waiting for', ['the Tally export', 'Annual Computation', 'the Excel file', 'the Tally export']], assist: ['Watching for', ['GSTR-9 PDF', 'GSTR-1 PDF', 'GSTR-3B PDF', 'Table 8A Excel']], reading: ['Working out', ['Table 4', 'Table 6', 'Table 8', 'Table 9']] };
-    if (WL[r.step]) h += wordLoader(WL[r.step][0], WL[r.step][1], { flat: true, note: r.step === 'tally' ? 'Tally may pause for a few seconds at a time while it answers. Leave it alone until this step is ticked.' : '' });
+    h += runLights(r);
     h += '<ol class="auto-steps">' + (j ? j.steps.map(s => '<li class="st-' + s.status + '"><span class="i">' + (ICON[s.status] || '○') + '</span><span>' + esc(s.label) + (s.msg ? '<small>' + esc(s.msg) + '</small>' : '') + '</span>' + (s.status === 'needs_you' && s.id !== 'login' ? '<button class="mini" data-skip="1">Skip</button>' : '') + '</li>').join('') : '') + '</ol>';
     if (j && j.status === 'running') h += '<button id="autoStop">Stop the portal run</button>';
     h += '<div class="auto-log">' + r.log.slice(-8).map(x => '<div class="' + x.cls + '">' + esc(x.at) + ' · ' + esc(x.t) + '</div>').join('') + '</div>';
