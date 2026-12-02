@@ -24305,6 +24305,7 @@ function parsePortalHSN(rows, sheetName) {
   const H = rows[hi].map(c => String(c).replace(/\s+/g, ' ').trim().toLowerCase());
   const col = re => H.findIndex(x => re.test(x));
   const C = { hsn: col(/^hsn/), desc: col(/desc/), uqc: col(/^uqc|unit/), qty: col(/quantity|qty/), val: col(/taxable/), rate: col(/rate/), ig: col(/integrated|igst/), cg: col(/central|cgst/), sg: col(/state|sgst|ut tax/), cs: col(/cess/) };
+  if (C.desc < 0 && C.uqc < 0) return null; // the portal's download always has both; a home-made sheet is read by parseHsnWorking
   const list = [];
   for (let i = hi + 1; i < rows.length; i++) {
     const r = rows[i]; const code = String(r[C.hsn] == null ? '' : r[C.hsn]).replace(/\s+/g, '');
@@ -24313,6 +24314,33 @@ function parsePortalHSN(rows, sheetName) {
     list.push({ hsn: code, desc: C.desc >= 0 ? String(r[C.desc] || '').trim() : '', uqc: C.uqc >= 0 ? String(r[C.uqc] || '').trim() : '', qty: n('qty'), rate: n('rate'), val: n('val'), igst: n('ig'), cgst: n('cg'), sgst: n('sg'), cess: n('cs') });
   }
   return list.length ? { kind: 'HSN', via: 'portal', sheet: sheetName, head: {}, list } : null;
+}
+
+/* a home-made HSN working (Excel kept by the office): any sheet with an HSN column, a rate column and a value column.
+   Rates may be typed as 5, 0.05, "IGST 5%", "igst exe" or "EXE"; values may be headed Taxable, Basic, Value or Amount.
+   Used as a pattern for the HSN split of another year, never as this year's figures. */
+function parseHsnWorking(rows) {
+  const hi = rows.findIndex(r => r.some(c => /^hsn/i.test(String(c).trim())) && r.some(c => /rate|%/i.test(String(c))) && r.some(c => /taxable|basic|value|amount|turnover/i.test(String(c))));
+  if (hi < 0) return null;
+  const H = rows[hi].map(c => String(c).replace(/\s+/g, ' ').trim().toLowerCase());
+  const col = re => H.findIndex(x => re.test(x));
+  const C = { hsn: col(/^hsn/), rate: col(/rate|%/), val: col(/taxable|basic|value|amount|turnover/), qty: col(/qty|quantity/), uqc: col(/^uqc|unit/), desc: col(/desc|item|product|particular|name/) };
+  if (C.val === C.rate) return null;
+  const rateOf = v => { if (typeof v === 'number') return v > 0 && v < 1 ? +(v * 100).toFixed(2) : v; const s = String(v || '').toLowerCase(); if (/ex|nil|free|^0/.test(s) && !/\d*[1-9]/.test(s.replace(/^0+/, ''))) return 0; const m = s.match(/(\d+(\.\d+)?)/); return m ? +m[1] : null; };
+  const by = {};
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i], code = String(r[C.hsn] == null ? '' : r[C.hsn]).replace(/\s+/g, '').replace(/\.0+$/, '');
+    if (!/^\d{2,8}$/.test(code)) continue;
+    const rate = rateOf(r[C.rate]), val = num(r[C.val]);
+    if (rate === null || !(val > 0)) continue;
+    const hsn = code.length % 2 ? '0' + code : code, k = hsn + '|' + rate;
+    const x = by[k] = by[k] || { hsn, rate, val: 0, qty: 0, uqc: '', desc: '' };
+    x.val += val; x.qty += C.qty >= 0 ? num(r[C.qty]) : 0;
+    if (!x.uqc && C.uqc >= 0 && r[C.uqc]) x.uqc = String(r[C.uqc]).trim().split(/[-\s]/)[0].toUpperCase();
+    if (!x.desc && C.desc >= 0 && r[C.desc] && C.desc !== C.hsn) x.desc = String(r[C.desc]).trim();
+  }
+  const list = Object.values(by);
+  return list.length >= 4 ? { kind: 'HSNW', list } : null; // fewer lines is a note on a reconciliation sheet, not an HSN working
 }
 
 /* GSTR-2B (portal Excel, B2B sheet) or GSTR-9 "Table 8A document details" Excel: invoice-wise supplier data */
@@ -24534,7 +24562,7 @@ function parse9Json(j) {
   return { kind: 'G9', json: true, filed: false, head: { gstin: j.gstin, fy, legal: '', trade: '' }, v, hsn, g1: { kind: 'G1', fromJson: true, head: { gstin: j.gstin, fy, legal: '', trade: '' }, s: g1s } };
 }
 
-const API = { parseG9TdlExport, parseTallySalesGroup, parsePortalHSN, isoDate, normDoc, normParty, parseTallyUncertain, parse2B, parseTallyAnnualXML, parse3CD, parse3CDpdf, parseTallyAnnual, parseTallyReturn, parse9Json, sumG1, pdfRows, detect, header, parseG3, sumG3, parseG1, parseG9, parseG9C, parse9CJson, sheetRows, tallyHead, parseTallyHSN, parseTallyBooks, parseFinancials, num, N };
+const API = { parseHsnWorking, parseG9TdlExport, parseTallySalesGroup, parsePortalHSN, isoDate, normDoc, normParty, parseTallyUncertain, parse2B, parseTallyAnnualXML, parse3CD, parse3CDpdf, parseTallyAnnual, parseTallyReturn, parse9Json, sumG1, pdfRows, detect, header, parseG3, sumG3, parseG1, parseG9, parseG9C, parse9CJson, sheetRows, tallyHead, parseTallyHSN, parseTallyBooks, parseFinancials, num, N };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GP = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -25386,6 +25414,10 @@ async function readOne(file, path) {
         const b = GP.parseTallyBooks(rows);
         if (b) { rec.data = b; rec.kind = 'BOOKS'; rec.label = 'Tally ' + (b.kind === 'TTB' ? 'Trial Balance' : 'Profit & Loss') + ', ' + b.lines.length + ' lines'; rec.gstin = b.head.gstin; rec.fy = tallyFY(b.head); break; }
       }
+      if (!rec.kind) for (const sn of wb.SheetNames) {
+        const w = GP.parseHsnWorking(GP.sheetRows(wb.Sheets[sn], XLSX));
+        if (w) { rec.data = w; rec.kind = 'HSNW'; rec.label = 'HSN working kept by the office (' + w.list.length + ' HSN/rate lines): the pattern for the HSN split'; break; }
+      }
       if (!rec.kind) { rec.kind = 'skip'; rec.note = 'Not a Tally HSN summary, Trial Balance or Profit & Loss export'; }
     } else if (ext === 'zip') {
       // the portal's PREPARE OFFLINE download comes as a zip holding one JSON
@@ -25493,7 +25525,15 @@ function buildClient(recs, folderName) {
         } else if (prevFY) { C.PREV9 = r.data; f.used = 'used'; f.label = 'Last year\'s GSTR-9 (' + r.fy + ')'; } else wrongYear(); break;
       case 'G9C': if (prevFY) { C.PREV9C = r.data; f.used = 'used'; f.label = 'Last year\'s GSTR-9C'; } else { f.used = 'ref'; f.note = 'For reference only'; C.G9Cfiled = r.data; } break;
       case 'J9C': if (prevFY) { C.J9C = r.data; f.used = 'used'; f.label = 'Last year\'s GSTR-9C JSON'; } else { f.used = 'ref'; f.note = 'For reference only'; } break;
-      case 'HSN': if (!r.fy || sameFY) { C.HSN = r.data; f.used = 'used'; } else { f.used = 'other'; f.note = 'Period is year ' + r.fy + '. Not used.'; issue('check', 'Tally HSN summary is for FY ' + r.fy, 'Export it again for 1-Apr to 31-Mar of FY ' + fy + '.'); } break;
+      case 'HSN': if (!r.fy || sameFY) { C.HSN = r.data; f.used = 'used'; }
+        else if (+String(r.fy).slice(0, 4) < +String(fy).slice(0, 4)) { addHsnPattern(C, r.data.list, 'HSN summary of FY ' + r.fy); f.used = 'used'; f.label = 'Earlier year\'s HSN summary (FY ' + r.fy + ')'; f.note = 'Not this year\'s figures: its HSN mix is the pattern for this year\'s HSN split (Table 17)'; }
+        else { f.used = 'other'; f.note = 'Period is year ' + r.fy + '. Not used.'; issue('check', 'Tally HSN summary is for FY ' + r.fy, 'Export it again for 1-Apr to 31-Mar of FY ' + fy + '.'); } break;
+      case 'HSNW': {
+        const prev = C.files.find(x => x.kind === 'HSNW' && x.used === 'used');
+        if (addHsnPattern(C, r.data.list, r.name) === false) { f.used = 'ref'; f.note = 'Another HSN working with more lines is the pattern'; break; }
+        if (prev) { prev.used = 'ref'; prev.note = 'Another HSN working with more lines is the pattern'; }
+        f.used = 'used'; f.note = 'Its HSN mix is the pattern for this year\'s HSN split (Table 17). Its amounts are not used.'; break;
+      }
       case 'HSNIN': if (!r.fy || sameFY) { C.HSNIN = r.data; f.used = 'used'; } else { f.used = 'other'; f.note = 'Period is year ' + r.fy; } break;
       case 'BOOKS': C.BOOKS = r.data; f.used = 'used'; break;
       case 'TANN': {
@@ -25605,7 +25645,7 @@ function userKey(C) { return 'g9desk:' + (C.gstin || C.folder) + ':' + C.fy; }
 function loadUser(C) { const u = LS.get(userKey(C), {}); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
 function saveUser(C) { const u = {}; USER_KEYS.forEach(k => u[k] = C[k]); LS.set(userKey(C), u); }
 function applyBackup(C, b) {
-  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
+  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
   USER_KEYS.forEach(k => { if (b.user && b.user[k] !== undefined) C[k] = b.user[k]; });
   if (!C.gstin) C.gstin = b.gstin; if (!C.fy) C.fy = b.fy; if (!C.name) C.name = b.name; if (!C.legal) C.legal = b.legal;
 }
@@ -25677,6 +25717,16 @@ async function intake(list, opts) {
   if (!built.length) { importMsg('bad', '<b>Nothing imported.</b> No GST reports were found in these folders.'); return; }
   if (many || split) { built.sort((a, b) => String(a.name || a.folder).localeCompare(String(b.name || b.folder))); APP.year = built.map(c => c.key); renderYear(); importMsg(split ? 'bad' : 'ok', split ? '<b>These files belong to ' + built.length + ' different GSTINs.</b> They were kept apart as ' + built.length + ' clients (listed below) so that no figure is mixed. Move each file to its own client folder.' : 'Read ' + built.length + ' clients. Click a client to open it.'); if (!APP.cur) openClient(built[0].key, true); }
   else { APP.year = []; renderYear(); openClient(built[0].key); const C = built[0]; const sk = C.files.filter(f => f.used !== 'used'); importMsg(C.G1 || C.G3 ? 'ok' : 'warn', 'Read ' + C.files.length + ' file' + (C.files.length > 1 ? 's' : '') + ' for <b>' + esc(C.name || C.gstin) + '</b>, FY ' + esc(C.fy || '?') + '.' + (sk.length ? ' ' + sk.length + ' not used (see the list below).' : '')); }
+}
+/* HSN pattern: HSN + rate + share of value, from an earlier year's HSN summary or the office's own HSN working */
+function addHsnPattern(C, list, from) {
+  // one pattern only: two workings of the same year would count the mix twice. The fuller one is kept.
+  const n = (list || []).filter(x => +x.val > 0).length;
+  if (C.HSNP && C.HSNP.n >= n) return false;
+  const P = C.HSNP = { from: [from], list: [], n };
+  (list || []).forEach(x => { const hsn = String(x.hsn || '').replace(/\D/g, ''), rate = +x.rate || 0, val = +x.val || 0; if (!hsn || !(val > 0)) return;
+    const y = P.list.find(z => z.hsn === hsn && z.rate === rate);
+    if (y) { y.val += val; y.qty += +x.qty || 0; } else P.list.push({ hsn, rate, val, qty: +x.qty || 0, uqc: x.uqc || '', desc: x.desc || '' }); });
 }
 function importMsg(cls, html) { $('importMsg').innerHTML = html ? '<div class="alert ' + (cls || '') + '">' + html + '</div>' : ''; }
 
@@ -26666,7 +26716,7 @@ function downloadJson9() {
 function saveBackup() {
   const C = APP.clients[APP.cur]; if (!C) return;
   const b = { app: 'GSTR-9 Desk', v: 1, saved: new Date().toISOString(), gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, src: {}, user: {} };
-  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B'].forEach(k => { if (C[k]) b.src[k] = C[k]; });
+  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP'].forEach(k => { if (C[k]) b.src[k] = C[k]; });
   USER_KEYS.forEach(k => b.user[k] = C[k]);
   download('GSTR-9_Desk_' + safeName(C.name) + '_FY' + C.fy + '.json', new Blob([JSON.stringify(b)], { type: 'application/json' }));
 }
@@ -27577,7 +27627,7 @@ function hbHtml() {
   const B = C.hsnb || { lines: [] }, need6 = hbNeed6(R), b = hbBase(R);
   const led = hbLedgers(C);
   h += '<p class="hint">' + (B.how ? esc(B.how) + ' ' : '') + 'Type the item each line covers; the HSN is suggested from the GSTN HSN master (' + (need6 ? '6 digits: turnover above ₹5 crore' : '4 digits: turnover up to ₹5 crore') + '). Split a line with <b>+ Line</b> when one rate covers several items. ' +
-    (led.length ? '' : 'For a better split, sync from Tally in Auto mode (the sales ledgers come with it) or drop Tally <b>Display More Reports > Account Books > Group Summary > Sales Accounts</b> (Alt+E > Excel) for the year. ') + refLink({ tg: '9', p: 101 }) + '</p>';
+    (C.HSNP ? '' : '<b>Have last year\'s HSN working or HSN summary?</b> Drop it with this year\'s files: its HSN mix becomes the pattern, and every rate\'s sales are shared over the same codes in the same proportion. ') + (led.length ? '' : 'For a better split, sync from Tally in Auto mode (the sales ledgers come with it) or drop Tally <b>Display More Reports > Account Books > Group Summary > Sales Accounts</b> (Alt+E > Excel) for the year. ') + refLink({ tg: '9', p: 101 }) + '</p>';
   h += '<div class="scroll"><table class="g9 hb-t"><thead><tr><th>Rate %</th><th>Taxable value</th><th style="text-align:left">Item (your words)</th><th>HSN / SAC</th><th>UQC</th><th>Qty</th><th>Tax at rate</th><th></th></tr></thead><tbody>' +
     B.lines.map((l, i) => '<tr data-hb="' + i + '"><td><input type="number" step="0.01" data-f="rate" value="' + esc(l.rate) + '" style="width:70px"></td><td><input type="number" step="0.01" data-f="val" value="' + esc(l.val) + '"></td>' +
       '<td class="nm"><input type="text" data-f="item" value="' + esc(l.item || '') + '" placeholder="e.g. rice, cement, repair service"><small class="why-in">' + esc(l.src || 'typed') + '</small></td>' +
@@ -27617,6 +27667,59 @@ renderHsn = function () {
   hbWire(box);
   if (typeof a11yPass === 'function') a11yPass(box);
 };
+
+/* ---------- the HSN split from a pattern (an earlier year's HSN summary, or the office's own HSN working) ----------
+   For books kept in accounting mode there is no item detail at all. What a person did by hand last year was to spread
+   each rate's sales over the HSN codes the client deals in. This does the same, but not at random: every rate's value is
+   shared over that rate's codes in the proportion they had in the pattern, and quantities move with the value. The same
+   files always give the same answer, and each line can be shown to come from last year's mix.
+   - Rates come from this year's data (Tally vouchers or ledgers). When only Table 4 is known, the pattern's own rate mix
+     is tilted just enough for the tax to agree with Table 4 to the rupee.
+   - For FY 2025-26 each code is placed at the rate notified for it on the line's half of the year (22 September 2025). */
+function hbTilt(P, val, tax) {
+  // rate shares from the pattern (taxable rates only), tilted by exp(k*rate) until the average rate equals tax/val
+  const by = {}; P.forEach(x => { if (x.rate > 0) by[x.rate] = (by[x.rate] || 0) + x.val; });
+  const rates = Object.keys(by).map(Number); if (!rates.length || !(val > 0)) return null;
+  const tot = rates.reduce((s, r) => s + by[r], 0), want = tax / val * 100;
+  if (want < Math.min(...rates) - 0.01 || want > Math.max(...rates) + 0.01) return null;
+  const avg = k => { let w = 0, a = 0; rates.forEach(r => { const q = by[r] / tot * Math.exp(k * (r - 12) / 10); w += q; a += q * r; }); return a / w; };
+  let lo = -60, hi = 60; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (avg(m) < want) lo = m; else hi = m; }
+  const k = (lo + hi) / 2; let w = 0; const sh = {}; rates.forEach(r => { sh[r] = by[r] / tot * Math.exp(k * (r - 12) / 10); w += sh[r]; });
+  return rates.map(r => ({ rate: r, val: R2(val * sh[r] / w) }));
+}
+function hbPatternRate(x, date) {
+  if (typeof rateOn !== 'function' || !date) return x.rate;
+  const q = rateOn(x.hsn, date);
+  if (!q || q.rate == null) return x.rate;
+  const cand = q.cand && q.cand.length ? q.cand : [q.rate];
+  return cand.includes(x.rate) ? x.rate : (cand.length === 1 ? q.rate : x.rate);
+}
+function hbFromPattern(s, C, R) {
+  const P = C.HSNP && C.HSNP.list; if (!P || !P.length) return s;
+  const b = hbBase(R);
+  let lines = s.lines.slice(), tilted = false;
+  // only Table 4 to go on (one rate, or a two-rate split of the average): take the pattern's rate mix instead
+  if (!lines.length || lines.every(l => /^(split of Table 4|Table 4 at|Table 5D)/.test(l.src || ''))) {
+    const t = hbTilt(P, b.val, b.tax);
+    if (t) { lines = t.map(x => ({ rate: x.rate, val: x.val, item: '', hsn: '', src: 'Table 4, rate mix from the pattern' })); tilted = true; if (b.zero > 0) lines.push({ rate: 0, val: b.zero, item: '', hsn: '', src: 'Table 5D + 5E' }); }
+  }
+  const out = []; let used = 0;
+  lines.forEach(l => {
+    if (/HSN share estimated/.test(l.src || '')) { out.push(l); return; } // codes seen on this year's own vouchers stay; name-based guesses give way to the pattern
+    const date = C.fy === '2025-26' ? hbDate(l, C) : '';
+    const pool = P.filter(x => hbPatternRate(x, date) === +l.rate), tot = pool.reduce((t, x) => t + x.val, 0);
+    if (!pool.length || !(tot > 0) || !(+l.val > 0)) { out.push(l); return; }
+    used++;
+    let left = R2(+l.val);
+    pool.sort((a, c) => c.val - a.val).forEach((x, i) => {
+      const v = i === pool.length - 1 ? left : R2(+l.val * x.val / tot); left = R2(left - v);
+      out.push({ rate: +l.rate, val: v, item: x.desc || l.item || '', hsn: x.hsn, uqc: x.uqc || hbUqc(x.hsn), qty: x.qty ? Math.max(1, Math.round(x.qty * v / x.val)) : 0, src: (l.src ? l.src + ' · ' : '') + Math.round(x.val / tot * 100) + '% of this rate in the pattern' });
+    });
+  });
+  if (!used) return s;
+  return { lines: out, auto: true, how: (tilted ? 'Only Table 4 is known for the rates (no rate-wise sales in the data).' : s.how || '') + ' HSN split from the pattern in ' + C.HSNP.from.join(', ') + ': each rate\'s value is shared over that rate\'s codes in the same proportion as there' + (tilted ? '; the rate mix is the pattern\'s, tilted so the tax agrees with Table 4' : '') + (C.fy === '2025-26' ? '; codes sit at the rate notified for them before / from 22 September 2025' : '') + '. Quantities move with the value. Check the codes the client no longer deals in.' };
+}
+(function () { const seed = hbSeed; hbSeed = function (C, R) { const s = seed(C, R); return s && !/sales vouchers in Tally: \d+% of the sales value carries an HSN/.test(s.how || '') ? hbFromPattern(s, C, R) : s; }; })();
 
 /* GSTR-9 Desk — the books, voucher by voucher (read from Tally by the helper; nothing is written to Tally here).
    1. Purchases in the books matched against GSTR-2B / Table 8A, invoice by invoice, for the whole year.
