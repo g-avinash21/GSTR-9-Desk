@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */

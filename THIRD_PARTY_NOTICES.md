@@ -10,7 +10,7 @@ GSTR-9 Desk embeds these libraries inside index.html:
 - **ml-isolation-forest 0.1.0** with ml-array-max, ml-array-min, is-any-array (MIT, mljs): the "Unusual bills" check, learned from the client's own vouchers on this PC. https://github.com/mljs/isolation-forest
 - **HSN / SAC master**: the GSTN HSN_SAC.xlsx as converted in mhdstk/gst-master-data (MIT License, Copyright (c) 2026 Shaheen TK). https://github.com/mhdstk/gst-master-data
 
-- **Uiverse.io components** (MIT License, Copyright (c) 2023 Uiverse.io): ideas for the primary button (SelfMadeSystem), outlined icon buttons (vinodjangid07), save icon (ilkhoeri), switch (ICe1BotMaker), input focus (saidbl1), checkbox (lenin55) and the loader (musashi-13), adapted to the page's colour tokens. https://github.com/uiverse-io/galaxy
+- **Uiverse.io components** (MIT License, Copyright (c) 2023 Uiverse.io): ideas for the primary button (SelfMadeSystem), outlined icon buttons (vinodjangid07), save icon (ilkhoeri), switch (ICe1BotMaker), input focus (saidbl1), checkbox (lenin55) and the word loader (kennyotsu, fresh-lizard-20, MIT, Copyright (c) kennyotsu (kotsu)), adapted to the page's colour tokens. https://github.com/uiverse-io/galaxy
 
 Page references are to publications of the GST & Indirect Taxes Committee of the Institute of Chartered Accountants of India (ICAI); their text is not included.
 

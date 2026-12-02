@@ -14,13 +14,16 @@ First time (needs internet once)
   Unzip first: right-click the downloaded zip > Properties > tick Unblock > OK, then right-click >
   Extract All. (Copying files straight out of the zip window makes Windows say "potentially harmful".)
   Never double-click auto.cjs itself; the .bat runs it.
-  Double-click "GSTR-9 Desk Auto.bat". It uses Node.js if installed, else puts a private copy in
-  this folder; then installs playwright-core (uses the Edge already on the PC, downloads no browser).
-  No administrator rights needed.
+  Double-click "GSTR-9 Desk Auto.bat". It uses Node.js 18+ if installed, else keeps a private copy in
+  %LOCALAPPDATA%\GSTR-9 Desk Auto (once per PC, 1-3 minutes); then installs playwright-core (uses the
+  Edge already on the PC, downloads no browser). No administrator rights needed.
 
 Every day
-  Double-click "GSTR-9 Desk Auto.bat", keep its window open, open GSTR9_Desk.html in Edge.
-  Auto mode (the default) finds the helper by itself.
+  Double-click "GSTR-9 Desk Auto.bat". It shows three ready lines and goes to the taskbar, minimised.
+  Open GSTR9_Desk.html in Edge: Auto mode (the default) finds the helper by itself.
+  To stop it, close "GSTR-9 Desk Auto" on the taskbar.
+  Start with Windows: while the .bat shows its ready lines, press W to switch it on (or off again).
+  Then the helper starts minimised at every logon and there is nothing to double-click.
 
 TallyPrime setting (once per PC)
   F1 Help > Settings > Connectivity > Client/Server configuration:
