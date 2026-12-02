@@ -48,7 +48,20 @@ const safeName = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s
 function clientDir(name, gstin, fy) { const nm = safeName(name); const d = path.join(CFG.clientsRoot, 'FY ' + fy, nm === gstin || !name ? (gstin || 'Client') : nm + (gstin ? ' ' + gstin : '')); fs.mkdirSync(d, { recursive: true }); return d; }
 
 /* ======================= TallyPrime (read-only XML over HTTP) ======================= */
+/* TallyPrime answers on the same thread that draws its screen, so while it builds an answer its window stops responding.
+   Two things keep that short: one request at a time (a queue, even if two pages ask at once), and a pause after each
+   answer that grows with how long Tally took, so Tally can catch up on its own screen and keystrokes in between. */
+let TALLY_Q = Promise.resolve(), TALLY_LAST = 0;
 function tallyPost(xml, timeoutMs) {
+  const run = TALLY_Q.then(async () => {
+    const t0 = Date.now();
+    try { return await tallyPost1(xml, timeoutMs); }
+    finally { TALLY_LAST = Date.now() - t0; await new Promise(r => setTimeout(r, Math.min(4000, Math.max(250, TALLY_LAST * 0.6)))); }
+  });
+  TALLY_Q = run.catch(() => {});
+  return run;
+}
+function tallyPost1(xml, timeoutMs) {
   return new Promise((res, rej) => {
     const u = new URL(CFG.tally);
     const body = Buffer.from(xml, 'utf8');
@@ -242,8 +255,11 @@ async function tallyVouchers(company, fy) {
   const res = { vch: [], led: [], inv: [] }, dropped = {};
   for (const name of ['vch', 'led', 'inv']) {
     const t = VCH_TABLES[name];
-    for (const [from, to] of months) {
+    // a month that keeps Tally busy for long is read in two halves from then on: shorter pauses in Tally's window
+    let halves = false;
+    for (const [mf, mt] of months) for (const [from, to] of (halves ? [[mf, mf.slice(0, 6) + '15'], [mf.slice(0, 6) + '16', mt]] : [[mf, mt]])) {
       let x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 180000);
+      if (!halves && TALLY_LAST > 12000) { halves = true; log('vouchers: Tally took', Math.round(TALLY_LAST / 1000), 's for a month; reading half-months from now on'); }
       // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
       for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 180000); }
       if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
