@@ -61,7 +61,7 @@ const GSTIN_RE = /(?<![A-Z0-9])(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])(?![A-Z
 const fyRange = fy => { const y = +String(fy).slice(0, 4); return { from: y + '0401', to: (y + 1) + '0331', fromTxt: '1-Apr-' + y, toTxt: '31-Mar-' + (y + 1) }; };
 const safeName = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
 /* one name per GSTIN, kept in names.json: the first real name heard (the page's trade name, a Tally company, a run).
-   The folder is that name alone, as the person asked: <Downloads>\FY25-26\GSTR-9\Amar Electricals & Hardware */
+   The folder is that name alone, as the person asked: <Downloads>\FY25-26\GSTR-9\Sharma Traders */
 const NAMES_FILE = path.join(HERE, 'names.json');
 let NAMES = {}; try { NAMES = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch (e) {}
 const cleanCo = n => String(n || '').replace(/^The company open in Tally now\s*\((.*)\)$/i, '$1').replace(/[\s\-–(]*(F\.?Y\.?\s*)?20\d{2}\s*[-–/]\s*(20)?\d{2}\)?\s*$/i, '').replace(/\s+/g, ' ').trim();
