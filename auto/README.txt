@@ -25,6 +25,16 @@ Every day
   Start with Windows: while the .bat shows its ready lines, press W to switch it on (or off again).
   Then the helper starts minimised at every logon and there is nothing to double-click.
 
+Where the files go (no setting needed, on any PC)
+  Every GST portal file you download in Edge is moved by the helper from your Downloads folder into
+    Downloads\FY25-26\GSTR-9\<Client name>      (GSTR-1, GSTR-3B, GSTR-9, Table 8A, HSN ...)
+    Downloads\FY25-26\GSTR-9C\<Client name>     (GSTR-9C files)
+  The year comes from the file name (GSTR3B_<GSTIN>_032026.pdf is FY 2025-26). The client name is the trade
+  name on the returns (or the Tally company, without its year) for that GSTIN; until it is known the folder
+  carries the GSTIN and is renamed by itself later. Files downloaded before the helper was started are sorted
+  when it starts. Only portal-style file names that carry a GSTIN are moved; nothing else in Downloads is touched.
+  To switch this off: put  "sortDownloads": false  in config.json.
+
 TallyPrime setting (once per PC)
   F1 Help > Settings > Connectivity > Client/Server configuration:
   TallyPrime acts as: Both (or Server), Port: 9000. Keep the client's company open.

@@ -10,14 +10,15 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.2.6';
+const VERSION = '1.3.0';
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
 const DEF = {
   port: 8765,
   tally: 'http://127.0.0.1:9000',
-  clientsRoot: path.join(HERE, '..', 'Clients'),
+  clientsRoot: '', // empty: the Windows Downloads folder of whoever runs it (see downloadsDir)
+  sortDownloads: true,
   channel: 'msedge',
   portal: {
     login: 'https://services.gst.gov.in/services/login',
@@ -37,7 +38,21 @@ function loadConfig() {
   if (process.env.G9_CHANNEL !== undefined) o.channel = process.env.G9_CHANNEL;
   return o;
 }
+/* the Downloads folder of this PC and user, wherever Windows keeps it (it can be moved to another drive):
+   the "User Shell Folders" entry in the registry, else the usual place under the user's profile */
+function downloadsDir() {
+  if (process.env.G9_DOWNLOADS) return process.env.G9_DOWNLOADS;
+  if (process.platform === 'win32') {
+    try {
+      const out = require('child_process').execSync('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders" /v {374DE290-123F-4565-9164-39C4925E467B}', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
+      const m = out.match(/REG_(?:EXPAND_)?SZ\s+(.+)/); if (m) { const d = m[1].trim().replace(/%([^%]+)%/g, (x, v) => process.env[v] || x); if (fs.existsSync(d)) return d; }
+    } catch (e) {}
+  }
+  return path.join(os.homedir(), 'Downloads');
+}
 const CFG = loadConfig();
+const DL_DIR = downloadsDir(); // where Edge saves; the portal files are sorted from here
+if (!CFG.clientsRoot) CFG.clientsRoot = DL_DIR;
 const LOGDIR = path.join(HERE, 'logs'); fs.mkdirSync(LOGDIR, { recursive: true });
 const logFile = path.join(LOGDIR, 'auto_' + new Date().toISOString().slice(0, 10) + '.log');
 function log(...a) { const line = new Date().toISOString() + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); fs.appendFileSync(logFile, line + '\n'); console.log(line); }
@@ -45,7 +60,79 @@ function log(...a) { const line = new Date().toISOString() + ' ' + a.map(x => ty
 const GSTIN_RE = /(?<![A-Z0-9])(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])(?![A-Z0-9])/g;
 const fyRange = fy => { const y = +String(fy).slice(0, 4); return { from: y + '0401', to: (y + 1) + '0331', fromTxt: '1-Apr-' + y, toTxt: '31-Mar-' + (y + 1) }; };
 const safeName = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
-function clientDir(name, gstin, fy) { const nm = safeName(name); const d = path.join(CFG.clientsRoot, 'FY ' + fy, nm === gstin || !name ? (gstin || 'Client') : nm + (gstin ? ' ' + gstin : '')); fs.mkdirSync(d, { recursive: true }); return d; }
+/* one name per GSTIN, kept in names.json: the first real name heard (the page's trade name, a Tally company, a run).
+   The folder is that name alone, as the person asked: <Downloads>\FY25-26\GSTR-9\Amar Electricals & Hardware */
+const NAMES_FILE = path.join(HERE, 'names.json');
+let NAMES = {}; try { NAMES = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch (e) {}
+const cleanCo = n => String(n || '').replace(/^The company open in Tally now\s*\((.*)\)$/i, '$1').replace(/[\s\-–(]*(F\.?Y\.?\s*)?20\d{2}\s*[-–/]\s*(20)?\d{2}\)?\s*$/i, '').replace(/\s+/g, ' ').trim();
+function learnName(gstin, name, strong) {
+  gstin = String(gstin || '').toUpperCase(); let nm = safeName(cleanCo(name));
+  if (nm === nm.toUpperCase() && /[A-Z]{3}/.test(nm)) nm = nm.toLowerCase().replace(/(^|[\s(\/.&-])([a-z])/g, (x, a, b) => a + b.toUpperCase()).replace(/\b(Llp|Pvt|Ltd|Huf|Gst)\b/g, w => ({ Llp: 'LLP', Pvt: 'Pvt', Ltd: 'Ltd', Huf: 'HUF', Gst: 'GST' })[w]);
+  if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(gstin) || !name || nm === gstin || nm === 'Client') return;
+  if (NAMES[gstin] && !(strong && NAMES[gstin].weak)) return;
+  const old = NAMES[gstin] && NAMES[gstin].name;
+  NAMES[gstin] = { name: nm, weak: !strong };
+  try { fs.writeFileSync(NAMES_FILE, JSON.stringify(NAMES, null, 2)); } catch (e) {}
+  // folders made under the GSTIN (or a weaker name) before the name was known take the name now
+  try { for (const fyd of fs.readdirSync(CFG.clientsRoot).filter(n => /^FY\d{2}-\d{2}$/.test(n))) for (const kind of ['GSTR-9', 'GSTR-9C']) for (const from of [gstin, old].filter(Boolean)) {
+    const a = path.join(CFG.clientsRoot, fyd, kind, from), b = path.join(CFG.clientsRoot, fyd, kind, nm);
+    if (a !== b && fs.existsSync(a)) { if (!fs.existsSync(b)) fs.renameSync(a, b); else { for (const f of fs.readdirSync(a)) moveInto(path.join(a, f), b); try { fs.rmdirSync(a); } catch (e) {} } log('folder', a, '->', b); }
+  } } catch (e) {}
+}
+function folderName(gstin) {
+  gstin = String(gstin || '').toUpperCase(); const n = NAMES[gstin] && NAMES[gstin].name; if (!n) return gstin || 'Client';
+  // two GSTINs under one name (same business, two States): the second keeps its GSTIN in the folder name
+  const clash = Object.keys(NAMES).some(g => g !== gstin && NAMES[g].name === n && g < gstin);
+  return clash ? n + ' ' + gstin : n;
+}
+const fyShort = fy => 'FY' + String(fy).slice(2, 4) + '-' + String(fy).slice(5, 7);
+function moveInto(src, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const ext = path.extname(src), base = path.basename(src, ext); let dst = path.join(dir, base + ext), k = 2;
+  while (fs.existsSync(dst)) { try { if (fs.statSync(dst).size === fs.statSync(src).size && fs.readFileSync(dst).equals(fs.readFileSync(src))) { fs.unlinkSync(src); return dst; } } catch (e) {} dst = path.join(dir, base + ' (' + k++ + ')' + ext); }
+  try { fs.renameSync(src, dst); } catch (e) { fs.copyFileSync(src, dst); fs.unlinkSync(src); }
+  return dst;
+}
+function clientDir(name, gstin, fy, kind) {
+  learnName(gstin, name, false);
+  const d = path.join(CFG.clientsRoot, fyShort(fy), kind || 'GSTR-9', gstin ? folderName(gstin) : safeName(cleanCo(name)));
+  fs.mkdirSync(d, { recursive: true }); return d;
+}
+/* ---------- portal downloads sorted by themselves ----------
+   Every file the GST portal names with a GSTIN (GSTR1and1A_<GSTIN>_032026.pdf, GSTR3B_..., GSTR9_..., R9_8A_<GSTIN>_1.zip,
+   GSTR-9C ..., <GSTIN>_..._R9C_Output_JSON.json and the like) is moved from Downloads into
+   <Downloads>\FY25-26\GSTR-9\<client> or ...\GSTR-9C\<client>, whenever it was downloaded: before a run, during one, or with the
+   helper closed (it sorts what is waiting when it starts). Only files with a GSTIN in the name are touched; a file still downloading
+   (.crdownload, or still growing) is left until it is complete. */
+function fyOfName(n) {
+  const fy = n.match(/FY\s*(20\d{2})\s*-\s*(\d{2})/i); if (fy) return fy[1] + '-' + fy[2];
+  const p = n.match(/_(0[1-9]|1[0-2])(20\d{2})(?!\d)/); if (p) { const m = +p[1], y = +p[2]; const s = m >= 4 ? y : y - 1; return s + '-' + String(s + 1).slice(2); }
+  return '';
+}
+function fyNow() { const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1; const s = m >= 4 ? y - 1 : y - 2; return s + '-' + String(s + 1).slice(2); } // the annual return being prepared
+const SEEN = {};
+// a file seen for the first time is normally left for one more look (it may still be growing); a run asking for its files
+// right now does not wait three seconds: sizes are taken twice, a moment apart
+function SEEN_FAST() { try { for (const n of fs.readdirSync(DL_DIR)) { try { const st = fs.statSync(path.join(DL_DIR, n)); if (st.isFile() && Date.now() - st.mtimeMs > 1500) SEEN[n] = n + '|' + st.size; } catch (e) {} } } catch (e) {} }
+function sortDownloads() {
+  if (!CFG.sortDownloads) return [];
+  const dl = DL_DIR, moved = [];
+  let names = []; try { names = fs.readdirSync(dl); } catch (e) { return moved; }
+  for (const n of names) {
+    if (!/\.(pdf|xlsx|xls|zip|json|csv)$/i.test(n) || /\.crdownload$|\.tmp$|^~\$/i.test(n)) continue;
+    const g = (n.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [])[0]; if (!g) continue;
+    if (!/^(GSTR|R\d|RET|returns|HSN|IMS|\d{2}[A-Z]{5}\d{4})/i.test(n)) continue; // portal-style names only; a person's own file that mentions a GSTIN stays put
+    const f = path.join(dl, n); let st; try { st = fs.statSync(f); } catch (e) { continue; } if (!st.isFile()) continue;
+    // complete only when the size has not changed since the last look
+    const key = n + '|' + st.size; if (SEEN[n] !== key) { SEEN[n] = key; continue; }
+    const fy = fyOfName(n) || (ACTIVE_FY[g]) || fyNow();
+    const kind = /9C|R9C/i.test(n) ? 'GSTR-9C' : 'GSTR-9';
+    try { const to = moveInto(f, path.join(CFG.clientsRoot, fyShort(fy), kind, folderName(g))); delete SEEN[n]; moved.push(to); log('sorted', n, '->', to); } catch (e) { log('could not sort', n, e.message); }
+  }
+  return moved;
+}
+const ACTIVE_FY = {}; // the year of the run in progress for a GSTIN: files whose name carries no period (the 8A zip) go there
+setInterval(() => { try { sortDownloads(); } catch (e) {} }, 3000).unref();
 
 /* ======================= TallyPrime (read-only XML over HTTP) ======================= */
 /* TallyPrime answers on the same thread that draws its screen, so while it builds an answer its window stops responding.
@@ -409,6 +496,7 @@ async function runPortal(q) {
   // the Edge profile can be used by one window at a time: let the last run's window close fully first
   if (JOB && JOB.closing) await JOB.closing.catch(() => {});
   const fy = q.fy, want = String(q.gstin || '').toUpperCase(), dir = clientDir(q.name || q.company || want, want, fy);
+  if (want) ACTIVE_FY[want] = fy;
   JOB = { id: Date.now().toString(36), fy, gstin: want, name: q.name || '', dir, steps: STEPS.map(([id, label]) => ({ id, label, status: 'pending', msg: '' })), files: [], started: new Date().toISOString(), status: 'running', wantJson: !!q.json };
   const opts = { chromiumSandbox: !process.env.G9_HEADLESS, headless: !!process.env.G9_HEADLESS, acceptDownloads: true, viewport: null, args: ['--start-maximized'] };
   if (CFG.channel) { opts.channel = CFG.channel; const p = edgePath(); if (p && CFG.channel === 'msedge') { delete opts.channel; opts.executablePath = p; } }
@@ -565,7 +653,16 @@ function serve() {
       switch (u.pathname) {
         case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
         case '/doctor': return send(res, 200, await doctor());
-        case '/tally/companies': return send(res, 200, { companies: await tallyCompanies() });
+        case '/tally/companies': {
+          const cos = await tallyCompanies();
+          // Tally company names carry the year and odd spellings ("Amar Electrical and Hardware 2025-2026"): show the trade name on the
+          // returns when it is known for that GSTIN, else the Tally name without the year
+          cos.forEach(c => { const g = (c.gstins || [])[0]; if ((c.gstins || []).length === 1) learnName(g, c.label || c.name, false);
+            const now = /^The company open in Tally now/i.test(c.label || ''), nice = (g && NAMES[g] && !NAMES[g].weak && NAMES[g].name) || cleanCo(c.label || c.name);
+            c.tallyName = cleanCo(c.label || c.name); c.label = nice + (now ? ' · open in Tally now' : ''); });
+          return send(res, 200, { companies: cos });
+        }
+        case '/clients/name': learnName(body && body.gstin, body && body.name, true); if (body && body.gstin && body.fy) ACTIVE_FY[String(body.gstin).toUpperCase()] = String(body.fy); try { sortDownloads(); } catch (e) {} return send(res, 200, { ok: true, folder: body && body.gstin && body.fy ? path.join(CFG.clientsRoot, fyShort(body.fy), 'GSTR-9', folderName(body.gstin)) : '' });
         case '/tally/sync': {
           if (req.method === 'GET') return send(res, 200, { running: SYNC.running, stage: SYNC.stage, detail: SYNC.detail, step: SYNC.step, steps: SYNC.steps, secs: SYNC.since ? Math.round((Date.now() - SYNC.since) / 1000) : 0, stageSecs: SYNC.at ? Math.round((Date.now() - SYNC.at) / 1000) : 0, result: SYNC.running ? null : SYNC.result, error: SYNC.running ? '' : SYNC.error });
           if (SYNC.running) return send(res, 409, { error: 'Tally is already being read. Wait for it, or stop it first.' });
@@ -605,15 +702,19 @@ function serve() {
           const fy = String((body && body.fy) || ''), want = String((body && body.gstin) || '').toUpperCase();
           const dir = clientDir((body && body.name) || want, want, fy);
           const dl = (body && body.downloads) || process.env.G9_DOWNLOADS || path.join(os.homedir(), 'Downloads');
-          ASSIST = { since: Date.now(), dl, dir, files: [] };
+          ASSIST = { since: Date.now(), dl, dir, files: [], gstin: want };
+          if (want) ACTIVE_FY[want] = fy;
           if (process.platform === 'win32') require('child_process').spawn('cmd', ['/c', 'start', '', 'msedge', CFG.portal.login], { detached: true, stdio: 'ignore' }).unref();
           log('assist: watching', dl, 'into', dir);
           return send(res, 200, { ok: true, dl, dir });
         }
         case '/assist/files': {
           if (!ASSIST) return send(res, 200, { files: [] });
+          // portal files named with a GSTIN are already sorted into the client's folder (also those downloaded before the run)
+          try { SEEN_FAST(); sortDownloads(); } catch (e) {}
+          try { for (const n of fs.readdirSync(ASSIST.dir)) if (/\.(pdf|xlsx|xls|zip|json)$/i.test(n) && !/^Tally_/i.test(n) && !ASSIST.files.includes(n)) { ASSIST.files.push(n); log('assist: in the folder', n); } } catch (e) {}
           // GST portal downloads made since the start: PDFs, Excel, zip, JSON (each one is checked by GSTR-9 Desk for client and year)
-          const fresh = fs.existsSync(ASSIST.dl) ? fs.readdirSync(ASSIST.dl).filter(n => /\.(pdf|xlsx|xls|zip|json)$/i.test(n) && !/\.crdownload$|^~\$/i.test(n)).map(n => ({ n, t: fs.statSync(path.join(ASSIST.dl, n)).mtimeMs })).filter(x => x.t >= ASSIST.since - 2000) : [];
+          const fresh = fs.existsSync(ASSIST.dl) ? fs.readdirSync(ASSIST.dl).filter(n => /\.(pdf|xlsx|xls|zip|json)$/i.test(n) && !/\.crdownload$|^~\$/i.test(n) && !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(n)).map(n => ({ n, t: fs.statSync(path.join(ASSIST.dl, n)).mtimeMs })).filter(x => x.t >= ASSIST.since - 2000) : [];
           for (const f of fresh) { if (!ASSIST.files.includes(f.n)) { try { fs.copyFileSync(path.join(ASSIST.dl, f.n), path.join(ASSIST.dir, f.n)); ASSIST.files.push(f.n); log('assist: picked', f.n); } catch (e) {} } }
           return send(res, 200, { dir: ASSIST.dir, files: ASSIST.files.map(n => ({ name: n, b64: fs.readFileSync(path.join(ASSIST.dir, n)).toString('base64') })) });
         }

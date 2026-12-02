@@ -17,6 +17,7 @@ Drop a client's folder. The tool reads the PDFs and Excel files by what is insid
 Clicking `index.html` in the file list above only shows its source code: GitHub does not run pages from the file view.
 
 ## New in this version (December 2026)
+- **Downloads sorted by client**: every GST portal file downloaded in Edge goes by itself into `Downloads\FY25-26\GSTR-9\<Client name>` (GSTR-9C files under `GSTR-9C`), on any PC, named after the trade name on the returns.
 - **Dashboard** (own tab): the year as a story: tax from payable to cash, credit from GSTR-2B to the return, whether books, GSTR-1, GSTR-3B and GSTR-2B agree, what is open part by part, and a month strip when the months are known.
 - **HSN split for accounts-only books from last year's mix**: drop last year's HSN working or HSN summary; each rate's sales are shared over the same codes in the same proportion (no randomness), with codes placed at their rate before / from 22 September 2025.
 - **Tally stays usable while it is read**: the helper reads in the background one request at a time, shows what Tally is busy with and for how long, and can be stopped; its window sits on the taskbar and can start with Windows.
