@@ -27354,9 +27354,9 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.k
    The helper listens only on 127.0.0.1. Manual mode never calls it. */
 const AUTO = { url: 'http://127.0.0.1:8765', up: false, info: null, companies: null, run: null, timer: null };
 const MODE_KEY = 'g9desk:mode';
-// no choice made yet: Auto only when the helper answers, else Manual (the page works fully offline without the helper)
+// no choice made yet: Auto (without the helper it says how to start it; Manual stays one click away and fully offline)
 const modeChosen = () => LS.get(MODE_KEY, '');
-const getMode = () => modeChosen() || (AUTO.up ? 'auto' : 'manual');
+const getMode = () => modeChosen() || 'auto';
 function setMode(m) { LS.set(MODE_KEY, m); renderAuto(); }
 function curFY() { const d = new Date(), y = d.getMonth() >= 3 ? d.getFullYear() - 1 : d.getFullYear() - 2; return y + '-' + String(y + 1).slice(2); }
 async function autoFetch(p, body, ms) {
