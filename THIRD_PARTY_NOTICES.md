@@ -11,6 +11,7 @@ GSTR-9 Desk embeds these libraries inside index.html:
 - **HSN / SAC master**: the GSTN HSN_SAC.xlsx as converted in mhdstk/gst-master-data (MIT License, Copyright (c) 2026 Shaheen TK). https://github.com/mhdstk/gst-master-data
 
 - **Uiverse.io components** (MIT License, Copyright (c) 2023 Uiverse.io): ideas for the primary button (SelfMadeSystem), outlined icon buttons (vinodjangid07), save icon (ilkhoeri), switch (ICe1BotMaker), input focus (saidbl1), checkbox (lenin55), the word loader (kennyotsu, fresh-lizard-20, MIT, Copyright (c) kennyotsu (kotsu)) and the run lights (dexter-st, honest-husky-81, MIT, Copyright (c) dexter-st), adapted to the page's colour tokens. https://github.com/uiverse-io/galaxy
+- **wink-nlp 2.4.0** with wink-eng-lite-web-model 1.8.1 (MIT, WinkJS): in the office copy only, picks the sentences of the ICAI Technical Guide that fit each finding. https://winkjs.org/wink-nlp/
 
 Page references are to publications of the GST & Indirect Taxes Committee of the Institute of Chartered Accountants of India (ICAI); their text is not included.
 

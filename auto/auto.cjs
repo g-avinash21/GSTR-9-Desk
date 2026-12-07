@@ -789,8 +789,35 @@ function serve() {
   srv.on('error', e => { log(e.code === 'EADDRINUSE' ? 'Already running (port ' + CFG.port + ' in use). Close the other window or just use it.' : e.message); process.exit(1); });
 }
 
+// Headless read: no screen, no clicks. node auto.cjs fetch 2025-26 [company words...]
+// Reads every company Tally has loaded (or those matching the words), one after another, and saves each Annual Computation
+// in the client folder (same place the app reads from). Drop those files in GSTR-9 Desk, or send them for analysis.
+async function fetchAll() {
+  const fy = process.argv[3] || '', want = process.argv.slice(4).map(x => x.toLowerCase());
+  if (!/^\d{4}-\d{2}$/.test(fy)) { console.log('Usage: node auto.cjs fetch 2025-26 [part of company name ...]'); return; }
+  const out = [], t0 = Date.now();
+  let cos = []; try { cos = await tallyCompanies(); } catch (e) { console.log('Tally not reachable: ' + e.message); return; }
+  cos = cos.filter(c => !want.length || want.some(w => String(c.label || c.name).toLowerCase().includes(w)));
+  console.log(cos.length + ' company(ies) to read for FY ' + fy);
+  for (const c of cos) {
+    const gs = (c.gstins && c.gstins.length) ? c.gstins : [''];
+    for (const g of gs) {
+      const nm = cleanCo(c.label || c.name);
+      try {
+        Object.assign(SYNC, { running: true, cancel: false, result: null, error: '', since: Date.now(), step: 0, steps: 0 });
+        const r = await tallySync({ company: c.name, fy, gstin: g, name: nm });
+        out.push(nm + ' ' + (r.gstin || g) + ': ' + (r.needExport ? 'this Tally needs one manual export into ' + r.dir : 'saved in ' + r.dir));
+      } catch (e) { out.push(nm + ' ' + g + ': FAILED - ' + e.message); }
+      SYNC.running = false; console.log(out[out.length - 1]);
+      await sleep(3000);
+    }
+  }
+  const rep = path.join(CFG.clientsRoot, 'Tally_Fetch_Report.txt');
+  try { fs.mkdirSync(CFG.clientsRoot, { recursive: true }); fs.writeFileSync(rep, new Date().toLocaleString('en-IN') + ' FY ' + fy + '\n' + out.join('\n') + '\n'); console.log('Report: ' + rep + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)'); } catch (e) {}
+}
 const cmd = process.argv[2] || 'serve';
 if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, null, 2)); });
 else if (cmd === 'serve') serve();
+else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
 else console.log('Usage: node auto.cjs serve | doctor');
 module.exports = { tallySync, tallyCompanies, runPortal, BLOCK };
