@@ -11,6 +11,9 @@ GSTR-9 Desk embeds these libraries inside index.html:
 - **HSN / SAC master**: the GSTN HSN_SAC.xlsx as converted in mhdstk/gst-master-data (MIT License, Copyright (c) 2026 Shaheen TK). https://github.com/mhdstk/gst-master-data
 
 - **Uiverse.io components** (MIT License, Copyright (c) 2023 Uiverse.io): ideas for the primary button (SelfMadeSystem), outlined icon buttons (vinodjangid07), save icon (ilkhoeri), switch (ICe1BotMaker), input focus (saidbl1), checkbox (lenin55), the word loader (kennyotsu, fresh-lizard-20, MIT, Copyright (c) kennyotsu (kotsu)) and the run lights (dexter-st, honest-husky-81, MIT, Copyright (c) dexter-st), adapted to the page's colour tokens. https://github.com/uiverse-io/galaxy
+- **pdf-lib 1.17.1** (MIT): builds the filing pack PDF on the PC. https://github.com/Hopding/pdf-lib
+- **idb-keyval 6.3.0** (Apache-2.0): keeps saved work in the browser's IndexedDB so it is not lost when the small localStorage is full. https://github.com/jakearchibald/idb-keyval
+- Ideas only (no code) from **tally-database-loader** (MIT, Dhananjay Gokhale): reading Tally's bill-wise details through the XML server, and incremental reading. https://github.com/dhananjay1405/tally-database-loader
 - **Tesseract.js 5.1.1** and tesseract.js-core 5.1.1 (Apache-2.0), with the English data from tessdata (best_int, Apache-2.0): in the office copy only, reads scanned P&L / balance sheet PDFs on the PC. https://github.com/naptha/tesseract.js
 - **wink-nlp 2.4.0** with wink-eng-lite-web-model 1.8.1 (MIT, WinkJS): in the office copy only, picks the sentences of the ICAI Technical Guide that fit each finding. https://winkjs.org/wink-nlp/
 

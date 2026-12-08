@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.6.0'
+const VERSION = '1.7.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 6;
@@ -313,7 +313,13 @@ const VCH_TABLES = {
     ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 1], ['$Parent:Ledger:$LedgerName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
   inv: { route: 'Voucher.AllInventoryEntries', fetch: 'AllInventoryEntries', fields: [
     ['Guid', 'text'], ['StockItemName', 'text'], ['Amount', 'amount'], ['ActualQty', 'qty'],
-    ['$BaseUnits:StockItem:$StockItemName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] }
+    ['$BaseUnits:StockItem:$StockItemName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
+  // bill-wise details (as tally-database-loader reads them): purchase bills and the payments set against them, for
+  // the 180-day rule (Rule 37). All voucher types, since payments and journals settle bills. Optional: a Tally
+  // without bill-wise details, or one that refuses this report, simply gives none.
+  bill: { route: 'Voucher.AllLedgerEntries.BillAllocations', fetch: 'AllLedgerEntries.BillAllocations', optional: true, filters: ['NOT $IsCancelled', 'NOT $IsOptional'], fields: [
+    ['Guid', 'text'], ['Date', 'date'], ['LedgerName', 'text'], ['Name', 'text'], ['BillType', 'text'], ['Amount', 'amount'],
+    ['if $$IsPurchase:$VoucherTypeName then "P" else if $$IsDebitNote:$VoucherTypeName then "D" else "O"', 'expr', 1]] }
 };
 function tdlSet(f, type, drop) {
   if (drop) return '""';
@@ -374,9 +380,10 @@ async function tallyLedgerSetup(company) {
 async function tallyVouchers(company, fy, nMonths) {
   const y = +String(fy).slice(0, 4), months = [];
   for (let k = 0; k < (nMonths || 12); k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
-  const res = { vch: [], led: [], inv: [] }, dropped = {};
-  for (const name of ['vch', 'led', 'inv']) {
+  const res = { vch: [], led: [], inv: [], bill: [] }, dropped = {}, NAMES = ['vch', 'led', 'inv', 'bill'];
+  for (const name of NAMES) {
     const t = VCH_TABLES[name];
+    try {
     // each month is read in pieces sized to how fast this Tally answers: it starts with weeks, goes to halves or whole months
     // when the answers come back quickly, and down to two days when they are slow. A piece that gets no answer in two
     // minutes is read again in smaller pieces instead of being given up. Each answer is short, so Tally's window stops
@@ -384,7 +391,7 @@ async function tallyVouchers(company, fy, nMonths) {
     let parts = 4;
     const f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
     const cut = (mf, mt, n) => { const y0 = +mf.slice(0, 4), m0 = +mf.slice(4, 6) - 1, days = +mt.slice(6, 8), out = []; for (let k = 0; k < n; k++) { const a = Math.floor(k * days / n) + 1, b = Math.floor((k + 1) * days / n); if (b >= a) out.push([f8(new Date(y0, m0, a)), f8(new Date(y0, m0, b))]); } return out; };
-    const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines' }[name], ti = ['vch', 'led', 'inv'].indexOf(name);
+    const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines', bill: 'Bill-wise details' }[name], ti = NAMES.indexOf(name);
     const mname = mf => new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' });
     let mi = 0;
     for (const [mf, mt] of months) {
@@ -392,7 +399,7 @@ async function tallyVouchers(company, fy, nMonths) {
       const queue = cut(mf, mt, parts); let done = 0;
       while (queue.length) {
         const [from, to] = queue.shift(), total = done + queue.length + 1;
-        prog('vouchers', label + ', ' + mname(mf) + ' · ' + (+from.slice(6)) + '–' + (+to.slice(6)) + (total > 1 ? ' (piece ' + (done + 1) + ' of ' + total + ')' : ''), ti * 12 + (mi - 1) + done / total, 36);
+        prog('vouchers', label + ', ' + mname(mf) + ' · ' + (+from.slice(6)) + '–' + (+to.slice(6)) + (total > 1 ? ' (piece ' + (done + 1) + ' of ' + total + ')' : ''), ti * months.length + (mi - 1) + done / total, NAMES.length * months.length);
         let x;
         try { x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 120000); }
         catch (e) {
@@ -412,6 +419,7 @@ async function tallyVouchers(company, fy, nMonths) {
         if (TALLY_LAST > 8000 && parts < 16) parts *= 2; else if (TALLY_LAST < 1500 && parts > 1) parts = Math.max(1, parts / 2);
       }
     }
+    } catch (e) { if (!t.optional || /Stopped|you stopped/.test(e.message)) throw e; log('vouchers: ' + name + ' not read (' + e.message + ')'); res[name] = []; }
   }
   // stitch: one record per voucher with its ledger and stock lines
   const by = {}, vchs = [];
@@ -420,7 +428,8 @@ async function tallyVouchers(company, fy, nMonths) {
   res.inv.forEach(r => { const v = by[r[0]]; if (v) v.inv.push({ i: r[1], a: +r[2] || 0, q: +r[3] || 0, u: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   const ledgers = await tallyLedgerSetup(company).catch(e => { log('ledger set-up not read', e.message); return { error: e.message, list: [] }; });
   log('vouchers read', vchs.length, 'for', fy, Object.keys(dropped).length ? '(fields left out: ' + Object.entries(dropped).map(([k, l]) => k + ' level ' + l).join(', ') + ')' : '');
-  return { v: 2, count: vchs.length, partial: Object.keys(dropped), dropped, list: vchs, ledgers };
+  const bills = res.bill.map(r => ({ g: r[0], d: r[1], l: r[2], n: r[3], bt: r[4], a: +r[5] || 0, k: r[6] || '' })).filter(b => b.n);
+  return { v: 2, count: vchs.length, partial: Object.keys(dropped), dropped, list: vchs, bills, ledgers };
 }
 async function tallySync(q) {
   const company = q.company === CURRENT ? '' : (q.company || ''), fy = q.fy;
@@ -459,7 +468,7 @@ async function tallySync(q) {
   // and only the vouchers (purchases are picked in the app by the supplier's bill date).
   let vchNext = null;
   const ny = +String(fy).slice(0, 4) + 1, nfy = ny + '-' + String(ny + 1).slice(2), nm = Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3 + 1));
-  if (nm > 0 && !q.noNext) vchNext = await tallyVouchers(company, nfy, nm).then(x => ({ fy: nfy, months: nm, list: x.list })).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('next-year vouchers not read', e.message); return null; });
+  if (nm > 0 && !q.noNext) vchNext = await tallyVouchers(company, nfy, nm).then(x => ({ fy: nfy, months: nm, list: x.list, bills: x.bills })).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('next-year vouchers not read', e.message); return null; });
   prog('save', 'Saving');
   const r = fyRange(fy);
   const coName = company || q.name || gstin || 'Tally company';
