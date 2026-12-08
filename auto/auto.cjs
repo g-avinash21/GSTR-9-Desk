@@ -10,10 +10,10 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.5.1'
+const VERSION = '1.6.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
-const PROTO = 5;
+const PROTO = 6;
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -371,9 +371,9 @@ async function tallyLedgerSetup(company) {
   log('ledger GST set-up read for', Object.keys(out).length, 'ledgers', partial ? '(primary group / type of supply not given by this release)' : '');
   return { partial, list: Object.values(out) };
 }
-async function tallyVouchers(company, fy) {
+async function tallyVouchers(company, fy, nMonths) {
   const y = +String(fy).slice(0, 4), months = [];
-  for (let k = 0; k < 12; k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
+  for (let k = 0; k < (nMonths || 12); k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
   const res = { vch: [], led: [], inv: [] }, dropped = {};
   for (const name of ['vch', 'led', 'inv']) {
     const t = VCH_TABLES[name];
@@ -428,7 +428,11 @@ async function tallySync(q) {
   // already read for this GSTIN and year (saved in the client folder): use that file, Tally is not touched again
   if (q.gstin && !q.fresh) {
     const dir0 = clientDir(q.name || company || q.gstin, q.gstin, fy), f0 = path.join(dir0, 'Tally_AnnualComputation_' + q.gstin + '_FY' + fy + '.json');
-    if (fs.existsSync(f0)) { const buf = fs.readFileSync(f0); log('tally: already read, using', f0);
+    // reused only when it is complete: an older helper saved the summary without the vouchers (no bill matching,
+    // no duplicates, no 6A1/8C), and next year's April-November is added once it has begun
+    let full = false; try { const d0 = JSON.parse(fs.readFileSync(f0, 'utf8')); const ny = +String(fy).slice(0, 4) + 1; full = !!(d0.vch && d0.vch.list && d0.vch.list.length) && (d0.vchNext || new Date() < new Date(ny, 3, 1) || q.noNext); } catch (e) {}
+    if (fs.existsSync(f0) && !full) log('tally: saved read is incomplete (no vouchers), reading again', f0);
+    if (fs.existsSync(f0) && full) { const buf = fs.readFileSync(f0); log('tally: already read, using', f0);
       return { ok: true, reused: true, savedAt: fs.statSync(f0).mtimeMs, company: q.name || company, gstin: q.gstin, gstins: [q.gstin], fy, dir: dir0, files: [{ name: path.basename(f0), b64: buf.toString('base64') }] }; }
   }
   prog('gstin', 'Company and GSTIN');
@@ -451,10 +455,15 @@ async function tallySync(q) {
   prog('sales', 'Sales ledgers and their GST rates');
   const sales = await tallySalesLedgers(company, fy).catch(e => { log('sales ledgers not read', e.message); return []; });
   const vch = await tallyVouchers(company, fy).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
+  // 8C / 13: bills of this year booked in next year's April to November. Read only once that period has begun,
+  // and only the vouchers (purchases are picked in the app by the supplier's bill date).
+  let vchNext = null;
+  const ny = +String(fy).slice(0, 4) + 1, nfy = ny + '-' + String(ny + 1).slice(2), nm = Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3 + 1));
+  if (nm > 0 && !q.noNext) vchNext = await tallyVouchers(company, nfy, nm).then(x => ({ fy: nfy, months: nm, list: x.list })).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('next-year vouchers not read', e.message); return null; });
   prog('save', 'Saving');
   const r = fyRange(fy);
   const coName = company || q.name || gstin || 'Tally company';
-  const doc = { app: 'GSTR-9 Desk Tally sync', v: 1, made: new Date().toISOString(), company: coName, gstin, gstins, fy, from: r.fromTxt, to: r.toTxt, report: ann.id, xml: ann.xml, books, sales, vch };
+  const doc = { app: 'GSTR-9 Desk Tally sync', v: 1, made: new Date().toISOString(), company: coName, gstin, gstins, fy, from: r.fromTxt, to: r.toTxt, report: ann.id, xml: ann.xml, books, sales, vch, vchNext };
   const dir = clientDir(coName, gstin, fy), file = path.join(dir, 'Tally_AnnualComputation_' + (gstin || 'NA') + '_FY' + fy + '.json');
   fs.writeFileSync(file, JSON.stringify(doc));
   log('tally sync', coName, gstin, fy, 'report', ann.id, '->', file);
