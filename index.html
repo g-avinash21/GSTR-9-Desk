@@ -782,6 +782,27 @@ body.mode-auto .side-note > .lead { display: none; }
 @media print { .icai-body { background: none; border-left-color: #999; } }
 .h6sel { display: block; width: 100%; min-width: 180px; margin-top: 4px; font-size: 12px; padding: 4px 6px; }
 .mem-l { color: var(--accent, #2563eb); margin-bottom: 2px; }
+/* Simple view */
+#ezBtn { margin-bottom: 6px; }
+.ez-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.ez-step { display: flex; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--card, #fff); }
+.ez-step p { margin: 4px 0 8px; color: var(--mut); font-size: 13px; }
+.ez-step.ok { border-color: var(--ok); }
+.ez-n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--ink); color: var(--bg, #fff); }
+.ez-step.ok .ez-n { background: var(--ok); color: #fff; }
+.ez-list { margin: 0; padding-left: 22px; }
+.ez-item { padding: 14px 4px; border-bottom: 1px solid var(--line); }
+.ez-item.fix::marker { color: var(--bad); font-weight: 700; }
+.ez-t { font-weight: 650; font-size: 15px; }
+.ez-amt { font-weight: 600; color: var(--mut); font-size: 13px; margin-left: 6px; }
+.ez-do { margin: 6px 0 8px; font-size: 14px; }
+.ez-why summary, .ez-info summary { cursor: pointer; color: var(--accent, #2563eb); font-size: 13px; }
+.ez-why[open] { flex-basis: 100%; font-size: 13px; color: var(--mut); }
+.ez-info { margin-top: 14px; font-size: 13px; }
+body.ez #chkFilter, body.ez .why-in { display: none; }
+@media (max-width: 900px) { .ez-steps { grid-template-columns: 1fr; } }
+.ez-why1 { margin: 6px 0 0; font-size: 13px; color: var(--mut); }
+.ez-step i { font-style: normal; font-size: 12px; color: var(--mut); }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -24676,10 +24697,10 @@ function parseFinancials(rows, meta) {
 }
 function _fs(rows) {
   // amounts with paise (5,57,49,959.69) or whole rupees with Indian commas (5,57,49,960), as Tally / Excel / Word print them
-  const amt = s => /^\(?-?(\d{1,3}(,\d{2})*,\d{3}|\d{4,})(\.\d{1,2})?\)?$/.test(s) || /^\(?-?\d+\.\d\d\)?$/.test(s);
+  const amt = s => /^\(?-?(\d{1,3}(,\d{2})*,\d{3}|\d{1,3}(,\d{3})+|\d{4,})(\.\d{1,2})?\)?$/.test(s) || /^\(?-?\d+\.\d\d\)?$/.test(s); // Indian or western commas
   const pick = (re, no) => { for (const r of rows) { const items = r.items; for (let i = 0; i < items.length; i++) { const t = items[i].s.trim(); if (re.test(t) && !(no && no.test(t))) { const nn = items.slice(i + 1, i + 4).map(x => x.s.trim()).find(amt); if (nn) return +nn.replace(/[,()]/g, ''); } } } return null; };
-  const sales = pick(/^(By\s+)?(Sales|Turnover|Net\s+Sales|Revenue\s+from\s+operations)\b/i, /return|tax|gst\s|@|%|promotion|commission|discount|incentive|exempt/i);
-  const purchases = pick(/^(To\s+)?Purchases?\b/i, /return|tax|@|%/i);
+  const sales = pick(/^(?:["”'“]\s*)?(By\s+)?(Sales|Turnover|Net\s+Sales|Revenue\s+from\s+operations)\b/i, /return|tax|gst\s|@|%|promotion|commission|discount|incentive|exempt/i);
+  const purchases = pick(/^(?:["”'“]\s*)?(To\s+)?Purchases?\b/i, /return|tax|@|%/i);
   return { kind: 'FS', head: header(rows), sales, purchases, text: fullText(rows).slice(0, 6000) };
 }
 
@@ -25184,10 +25205,14 @@ function gstr9c(S, ev, t9) {
   // Tally: Sales Accounts group; if this Tally did not give the group, the sales ledgers added up
   const tb = R2(S.TANN && S.TANN.books && +S.TANN.books.sales || (S.TANN && S.TANN.sales || []).reduce((a, x) => a + (+x.amount || 0), 0));
   // a scanned copy is used only when it agrees with the Tally books to the rupee (then no digit was misread)
-  const fsScan = S.FS && !S.FS.sales && S.FS.scanSales && tb && Math.abs(S.FS.scanSales - tb) <= 1 ? S.FS.scanSales : 0;
+  // (or with the turnover in GSTR-9 to the rupee: a misread digit cannot land exactly on an independent figure)
+  const q9 = R2(v(rows['5N'], 'val') + v(rows['10'], 'val') - v(rows['11'], 'val'));
+  const sc = S.FS && !S.FS.sales && S.FS.scanSales;
+  const fsScan = sc && ((tb && Math.abs(sc - tb) <= 1) || (q9 && Math.abs(sc - q9) <= 1)) ? sc : 0;
+  out.t5.scanWith = fsScan ? (tb && Math.abs(sc - tb) <= 1 ? 'the Tally sales' : 'the turnover in GSTR-9') : '';
   const fsSales = (S.FS && S.FS.sales) || fsScan;
   const A = typedA ? +c.t5.A : (tar || fsSales || tb || 0);
-  out.t5.Asource = typedA ? 'typed' : tar ? 'tax audit report' : fsSales ? (fsScan ? 'scanned financial statements, same as Tally' : 'financial statements') : tb ? 'tally books' : 'missing';
+  out.t5.Asource = typedA ? 'typed' : tar ? 'tax audit report' : fsSales ? (fsScan ? 'scanned financial statements, checked' : 'financial statements') : tb ? 'tally books' : 'missing';
   let P = 0;
   // openings are last year's closings: 5B = last year's 5H (unbilled revenue), 5I = last year's 5C (unadjusted advances)
   const prev5 = S.J9C && S.J9C.data && S.J9C.data.table5;
@@ -25434,13 +25459,16 @@ function checks(R) {
   if (src['g3.4B1'] && sum(src['g3.4B1'].v) > 0 && !S.choices.r7b1) add('check', 'v-7', 'ITC reversed in 4(B)(1) is all shown under Rule 42 (7C)', 'GSTR-3B 4(B)(1) covers rules 38, 42, 43 and section 17(5) together: ₹' + fmt(sum(src['g3.4B1'].v)) + '.', 'Split it into 7A2 (Rule 38), 7C (Rule 42), 7D (Rule 43) and 7E (17(5)) from the working (ITC Desk gives 7C/7D/7E).', sum(src['g3.4B1'].v), { tg: '9', p: 78 }, 'g9');
   if (src['g3.4B2'] && sum(src['g3.4B2'].v) > 0 && !S.choices.r7b2) add(+String(S.fy).slice(0, 4) >= 2024 ? 'fix' : 'check', 'v-7h', '4(B)(2) reversals are shown as Other reversals (7H)', 'From FY 2024-25 each reversal is reported under its own row (Rules 37, 37A, 38, 39, 42, 43, section 17(5)); one consolidated figure in 7H is no longer accepted (ICAI Technical Guide, Nov 2026).', 'Move them to 7A or 7A1 in Table 7 if that is what they are.', sum(src['g3.4B2'].v), { tg: '9', p: 77 }, 'g9');
   // 8A vs 8B
-  if (src['p9.8A']) {
+  // 8A all nil while credit was taken: almost always the 8A file not loaded / portal summary without 8A, not excess credit
+  const a8nil = src['p9.8A'] && sum(rows['8A']) === 0 && sum(rows['8B']) > 1000 && !S.A8X;
+  if (a8nil) add('fix', 'b-8a0', 'Table 8A is nil, but ₹' + fmt(sum(rows['8B'])) + ' credit was taken (8B)', 'With 8A at nil, 8D shows all your credit as excess. That is nearly always the Table 8A file not loaded yet, not real excess credit.', 'On the portal, GSTR-9 page: Download Table 8A document details (Excel). Drop it on Files. Do not pay anything on this until 8A is loaded.', sum(rows['8B']), { tg: '9', p: 82 }, 'files');
+  if (src['p9.8A'] && !a8nil) {
     ['igst', 'cgst', 'sgst', 'cess'].forEach(h => {
       const d = v(rows['8D'], h);
       if (d < -1) add('fix', 'b-8d-' + h, h.toUpperCase() + ' credit taken is ₹' + fmt(-d) + ' more than GSTR-2B (8D negative)', '8A ₹' + fmt(v(rows['8A'], h)) + ', 8B ₹' + fmt(v(rows['8B'], h)) + ', 8C ₹' + fmt(v(rows['8C'], h)) + '.', 'Find the bills not in GSTR-2B (supplier did not file, wrong GSTIN, wrong year). Credit not supported by GSTR-2B is not allowed (section 16(2)(aa)); reverse it with interest through DRC-03 and show it in 7H, unless it is in 8C.', -d, { tg: '9', p: 84 }, 'g9');
       else if (d > 1000) add('info', 'b-8d-' + h, h.toUpperCase() + ' credit in GSTR-2B not taken: ₹' + fmt(d) + ' (8D positive)', 'Credit in GSTR-2B that was neither taken this year (6B) nor next year (8C).', 'Show it in 8E (not availed) or 8F (ineligible). It lapses. Check whether some of it was taken in April–November of next year (8C and Table 13).', d, { tg: '9', p: 86 }, 'g9');
     });
-  } else add('fix', 'b-8a', 'Table 8A (GSTR-2B credit) is not available', 'Without it Table 8D cannot be checked.', 'Drop the GSTR-9 system computed summary (PDF) or the GSTR-9 JSON, or type 8A by hand.', null, null, 'g9');
+  } else if (!a8nil) add('fix', 'b-8a', 'Table 8A (GSTR-2B credit) is not available', 'Without it Table 8D cannot be checked.', 'Drop the GSTR-9 system computed summary (PDF) or the GSTR-9 JSON, or type 8A by hand.', null, null, 'g9');
   if (!sum(rows['8C']) && !sum(rows['13'])) add('check', 'b-8c', 'Credit of this year taken next year (8C and 13)', 'Bills of this year claimed in GSTR-3B of April to 30 November next year go in 8C and 13. Mandatory from FY 2024-25.', 'Take them from next year\'s GSTR-3B / books and type them in Table 8C and Table 13.', null, { tg: '9', p: 84 }, 'g9');
   // Table 9
   ['9A', '9B', '9C', '9D'].forEach(k => {
@@ -25818,8 +25846,8 @@ function buildClient(recs, folderName) {
     if (d.scan) {
       // never fill a return from a scanner's reading: show it, the user types it after checking the signed copy
       C.FS.scan = true; if (d.sales && !C.FS.scanSales) C.FS.scanSales = d.sales; if (d.purchases && !C.FS.scanPurchases) C.FS.scanPurchases = d.purchases;
-      f.used = 'ref'; f.note = 'Scanned copy: figures are shown in GSTR-9C as a hint only, because a scanner can misread digits. Type them after checking the signed accounts.';
-      issue('check', 'The financial statements are a scanned copy (' + r.name + ')', 'Read from the scan: sales ' + (d.sales ? '₹' + fmt(d.sales) : 'not found') + ', purchases ' + (d.purchases ? '₹' + fmt(d.purchases) : 'not found') + '. These are not filled in automatically; check them against the signed accounts and type them in GSTR-9C.');
+      f.used = 'ref'; f.note = 'Scanned copy: sales used in GSTR-9C 5A only if they agree with Tally or GSTR-9 to the rupee; else shown as a hint.';
+      issue('check', 'The financial statements are a scanned copy (' + r.name + ')', 'Read from the scan: sales ' + (d.sales ? '₹' + fmt(d.sales) : 'not found') + ', purchases ' + (d.purchases ? '₹' + fmt(d.purchases) : 'not found') + '. Sales go into GSTR-9C 5A only when they agree to the rupee with the Tally sales or the turnover in GSTR-9 (then no digit was misread); otherwise they are shown under 5A to check and type.');
       return;
     }
     if (d.sales && !C.FS.sales) C.FS.sales = d.sales; if (d.purchases && !C.FS.purchases) C.FS.purchases = d.purchases; f.used = 'used';
@@ -25899,7 +25927,12 @@ async function intake(list, opts) {
   const parts = list.map(x => x.path.split('/'));
   const depth = Math.max(...parts.map(p => p.length));
   let groups = {};
-  if (opts.year || (depth >= 3 && new Set(parts.filter(p => p.length >= 3).map(p => p[1])).size > 1)) {
+  // a year folder (one sub-folder per client) is told from one client's folder with sub-folders ("Working", "Others")
+  // by the GSTINs in the file names: two or more different GSTINs in different sub-folders
+  const gOf = (p) => p.length >= 3 ? p[1] : '';
+  const gst = {}; list.forEach((x, i) => { const m = x.file.name.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/); if (m) (gst[m[0]] = gst[m[0]] || new Set()).add(gOf(parts[i])); });
+  const multi = Object.keys(gst).length > 1;
+  if (opts.year || (depth >= 3 && multi && new Set(parts.filter(p => p.length >= 3).map(p => p[1])).size > 1)) {
     APP.yearName = parts[0].length > 1 ? parts[0][0] : '';
     parts.forEach((p, i) => { const g = p.length >= 3 ? p[1] : '(loose files)'; (groups[g] = groups[g] || []).push(list[i]); });
   } else groups = { [(parts[0].length > 1 ? parts[0][0] : '')]: list };
@@ -26433,7 +26466,7 @@ function renderC9() {
   h += '<div class="card"><div class="card-title">Pt II · Table 5 · Reconciliation of gross turnover ' + refLink({ tg: '9C', p: 26 }, 'Reconciliation of gross turnover') + '</div><div class="row" style="margin-bottom:10px"><label style="margin:0">Act under which accounts are audited</label><select data-c9act style="max-width:260px"><option' + ((in9.act || 'INCOME TAX ACT 1961') === 'INCOME TAX ACT 1961' ? ' selected' : '') + '>INCOME TAX ACT 1961</option><option' + (in9.act === 'COMPANIES ACT 2013' ? ' selected' : '') + '>COMPANIES ACT 2013</option><option' + (in9.act === 'LLP ACT 2008' ? ' selected' : '') + '>LLP ACT 2008</option></select></div><table class="c9 g9"><colgroup><col style="width:46px"><col><col style="width:180px"></colgroup><tbody>';
   GE2.T5KEYS.forEach(([k, key, label, sg]) => {
     const auto = k === 'A' && (in9.t5.A === undefined || in9.t5.A === '');
-    h += '<tr><td>' + k + '</td><td class="nm">' + esc(label) + (C9WHY[k] && k !== 'A' ? '<small class="why-in">' + esc(C9WHY[k]) + '</small>' : '') + (k === 'A' ? '<small>' + (c.t5.Asource === 'tax audit report' ? 'From the tax audit report (Form 3CD clause 40, signed ' + esc(C.TAR.signed || '') + '): ₹' + fmt(C.TAR.turnover) + '. Type to change.' : c.t5.Asource === 'financial statements' ? 'From the financial statements: ₹' + fmt(C.FS.sales) + '. Type to change.' : c.t5.Asource === 'tally books' ? 'From the Tally books (Sales Accounts, not yet audited): ₹' + fmt(c.t5.A) + '. Replace with the audited figure when the tax audit report is filed.' : c.t5.Asource === 'missing' ? (C.FS && C.FS.scanSales ? 'Read from a scanned copy: ₹' + fmt(C.FS.scanSales) + '. Not filled in, because a scanner can misread digits: check the signed accounts and type it.' : 'Not found. Type the sales as per the audited profit and loss account (for this GSTIN).') : 'Typed') + '</small>' : '') + (c.t5.carried && c.t5.carried[k] ? '<small>From last year\'s GSTR-9C (closing ' + (k === 'B' ? 'unbilled revenue, 5H' : 'advances, 5C') + '): ₹' + fmt(c.t5[k]) + '. Type to change.</small>' : '') + '</td><td>' + (k === 'A' ? inp('t5.A', in9.t5.A, auto && C.FS && C.FS.sales ? fmt(C.FS.sales) : '') : inp('t5.' + k, in9.t5[k], c.t5.carried && c.t5.carried[k] ? fmt(c.t5[k]) : '')) + '</td></tr>';
+    h += '<tr><td>' + k + '</td><td class="nm">' + esc(label) + (C9WHY[k] && k !== 'A' ? '<small class="why-in">' + esc(C9WHY[k]) + '</small>' : '') + (k === 'A' ? '<small>' + (c.t5.Asource === 'tax audit report' ? 'From the tax audit report (Form 3CD clause 40, signed ' + esc(C.TAR.signed || '') + '): ₹' + fmt(C.TAR.turnover) + '. Type to change.' : c.t5.Asource === 'financial statements' ? 'From the financial statements: ₹' + fmt(C.FS.sales) + '. Type to change.' : /^scanned/.test(c.t5.Asource) ? 'Read from the scanned P&L: ₹' + fmt(C.FS.scanSales) + ', the same as ' + esc(c.t5.scanWith) + ' to the rupee, so no digit was misread. Type to change.' : c.t5.Asource === 'tally books' ? 'From the Tally books (Sales Accounts, not yet audited): ₹' + fmt(c.t5.A) + '. Replace with the audited figure when the tax audit report is filed.' : c.t5.Asource === 'missing' ? (C.FS && C.FS.scanSales ? 'Read from a scanned copy: ₹' + fmt(C.FS.scanSales) + '. Not filled in, because a scanner can misread digits: check the signed accounts and type it.' : 'Not found. Type the sales as per the audited profit and loss account (for this GSTIN).') : 'Typed') + '</small>' : '') + (c.t5.carried && c.t5.carried[k] ? '<small>From last year\'s GSTR-9C (closing ' + (k === 'B' ? 'unbilled revenue, 5H' : 'advances, 5C') + '): ₹' + fmt(c.t5[k]) + '. Type to change.</small>' : '') + '</td><td>' + (k === 'A' ? inp('t5.A', in9.t5.A, auto && C.FS && C.FS.sales ? fmt(C.FS.sales) : '') : inp('t5.' + k, in9.t5[k], c.t5.carried && c.t5.carried[k] ? fmt(c.t5[k]) : '')) + '</td></tr>';
   });
   h += '<tr class="sub"><td>P</td><td class="nm">Annual turnover after adjustments (A+B+C+D−E+F−G−H−I+J−K−L+M+N+O)</td><td>' + fmt(c.t5.P) + '</td></tr><tr class="sub"><td>Q</td><td class="nm">Turnover as declared in GSTR-9 (5N + 10 − 11)</td><td>' + fmt(c.t5.Q) + '</td></tr><tr class="sub"><td>R</td><td class="nm">Un-reconciled turnover (Q − P)</td><td class="' + (Math.abs(c.t5.R) > 1 ? 'difp' : '') + '">' + fmt(c.t5.R) + '</td></tr></tbody></table>' + rsnBox('t6', 'Table 6 · Reasons for un-reconciled difference in gross turnover', in9) + '</div>';
   // Table 7
@@ -26446,7 +26479,7 @@ function renderC9() {
     '<tr class="sub"><td>P Total</td><td></td><td>' + fmt(c.t9.P.cgst) + '</td><td>' + fmt(c.t9.P.sgst) + '</td><td>' + fmt(c.t9.P.igst) + '</td><td>' + fmt(c.t9.P.cess) + '</td><td></td></tr><tr class="sub"><td>Q GSTR-9 Table 9</td><td></td><td>' + fmt(c.t9.Q.cgst) + '</td><td>' + fmt(c.t9.Q.sgst) + '</td><td>' + fmt(c.t9.Q.igst) + '</td><td>' + fmt(c.t9.Q.cess) + '</td><td></td></tr><tr class="sub"><td>R (Q − P)</td><td></td>' + ['cgst', 'sgst', 'igst', 'cess'].map(x => '<td class="' + (Math.abs(c.t9.R[x]) > 1 ? 'difp' : '') + '">' + fmt(c.t9.R[x]) + '</td>').join('') + '<td></td></tr></tbody></table></div>' + rsnBox('t10', 'Table 10 · Reasons for un-reconciled payment of tax', in9) + '</div>';
   // Table 12
   h += '<div class="card"><div class="card-title">Pt IV · Table 12 · Reconciliation of net ITC ' + refLink({ tg: '9C', p: 129 }, 'Reconciliation of net ITC') + '</div><table class="c9 g9"><colgroup><col style="width:46px"><col><col style="width:180px"></colgroup><tbody>' +
-    '<tr><td>A</td><td class="nm">ITC availed as per audited financial statements / books<small>' + (c.t12.Asource === 'typed' ? 'Typed' : c.t12.Asource === 'books' ? 'From the books file' : 'Not given: shown equal to GSTR-9 7J. Type the Input CGST + SGST + IGST + cess ledgers (debits for the year).') + '</small></td><td>' + inp('t12.A', in9.t12.A, fmt(c.t12.A)) + '</td></tr>' +
+    '<tr><td>A</td><td class="nm">ITC availed as per audited financial statements / books<small>' + (c.t12.Asource === 'typed' ? 'Typed' : c.t12.Asource === 'books' ? 'From the books file' : c.t12.Asource === 'tally books' ? 'From the Tally Annual Computation (credit after reversals and ineligible credit). Type to change.' : 'Not given: shown equal to GSTR-9 7J. Type the Input CGST + SGST + IGST + cess ledgers (debits for the year).') + '</small></td><td>' + inp('t12.A', in9.t12.A, fmt(c.t12.A)) + '</td></tr>' +
     '<tr><td>B</td><td class="nm">ITC booked in earlier years claimed this year</td><td>' + inp('t12.B', in9.t12.B) + '</td></tr><tr><td>C</td><td class="nm">ITC booked this year to be claimed in later years</td><td>' + inp('t12.C', in9.t12.C) + '</td></tr>' +
     '<tr class="sub"><td>D</td><td class="nm">ITC as per books (A + B − C)</td><td>' + fmt(c.t12.D) + '</td></tr><tr class="sub"><td>E</td><td class="nm">ITC claimed in GSTR-9 (Table 7J, all heads)</td><td>' + fmt(c.t12.E) + '</td></tr><tr class="sub"><td>F</td><td class="nm">Un-reconciled ITC (E − D)</td><td class="' + (Math.abs(c.t12.F) > 1 ? 'difp' : '') + '">' + fmt(c.t12.F) + '</td></tr></tbody></table>' + rsnBox('t13', 'Table 13 · Reasons for un-reconciled ITC', in9) + '</div>';
   // Table 14
@@ -29000,5 +29033,147 @@ function icaiFill(d) {
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('icai') && d.open) icaiFill(d); }, true);
 // prepared while the page is idle, so the first click is instant
 if (typeof window !== 'undefined') window.addEventListener('load', () => { if (icaiHas()) window.requestIdleCallback ? window.requestIdleCallback(() => icaiInit(), { timeout: 4000 }) : setTimeout(icaiInit, 1500); });
+
+/* ---------- scanned PDFs: read on this PC with Tesseract (OCR) ----------
+   Office copy only (the engine and its English data are about 8 MB). A page with no text inside is drawn with pdf.js
+   and read by Tesseract; the words come back with their positions and are laid out as rows the same way a printed
+   PDF is, so the same Sales / Purchases reading applies. What OCR reads is always marked "scan": GSTR-9C uses it by
+   itself only when it agrees with the Tally books to the rupee; otherwise it is shown as a hint to type. */
+let OCRW = null;
+const ocrHas = () => !!(window.Tesseract && document.getElementById('ocrCore'));
+async function ocrWorker(onp) {
+  if (OCRW) return OCRW;
+  const txt = id => document.getElementById(id).textContent;
+  const url = (s) => URL.createObjectURL(new Blob([s], { type: 'text/javascript' }));
+  // engine, worker and the English data in one script: from a page opened as a file, a worker cannot load anything else,
+  // so its request for eng.traineddata is answered from the copy inside this page
+  const shim = 'var __eng="' + txt('ocrEng').trim() + '";var __f=self.fetch;self.fetch=function(u,o){if(/eng\\.traineddata/.test(String(u))){var b=atob(__eng),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return Promise.resolve(new Response(a));}return __f.apply(self,arguments);};\n';
+  const wrap = url(shim + txt('ocrCore') + '\n;' + txt('ocrWorker'));
+  OCRW = await Tesseract.createWorker('eng', 1, { workerPath: wrap, langPath: 'local', workerBlobURL: false, cacheMethod: 'none', gzip: true, logger: m => onp && onp(m) });
+  return OCRW;
+}
+// one page as rows of { text, items: [{ s, x }] } (the shape GP.pdfRows gives for printed PDFs)
+async function ocrPage(page, onp) {
+  const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(4, Math.max(2.4, 2000 / v1.width)) }), cv = document.createElement('canvas');
+  cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  const w = await ocrWorker(onp);
+  const { data } = await w.recognize(cv, {}, { blocks: true });
+  const words = [], lines = [];
+  (data.blocks || []).forEach(bl => (bl.paragraphs || []).forEach(p => (p.lines || []).forEach(l => { lines.push(l); (l.words || []).forEach(x => { if (x.text && x.text.trim()) words.push({ s: x.text.trim(), x: x.bbox.x0, x1: x.bbox.x1, y: (x.bbox.y0 + x.bbox.y1) / 2, h: x.bbox.y1 - x.bbox.y0 }); }); })));
+  // a scan is rarely straight: the slope of the text lines is measured and taken out, so both sides of a line stay one row
+  const sl = lines.map(l => l.baseline && l.baseline.x1 - l.baseline.x0 > 150 ? (l.baseline.y1 - l.baseline.y0) / (l.baseline.x1 - l.baseline.x0) : null).filter(v => v !== null && Math.abs(v) < 0.1).sort((a, b) => a - b);
+  const slope = sl.length ? sl[Math.floor(sl.length / 2)] : 0;
+  words.forEach(w => { w.y -= slope * w.x; });
+  words.sort((a, b) => a.y - b.y || a.x - b.x);
+  // words on one visual line (both sides of a horizontal P&L) make one row
+  const rows = [];
+  words.forEach(wd => { const r = rows.length && rows[rows.length - 1]; if (r && Math.abs(r.y - wd.y) < Math.max(8, wd.h * 0.55)) r.items.push(wd); else rows.push({ y: wd.y, items: [wd] }); });
+  // amounts: OCR keeps "5,57,49,960" as one word; a stray space inside a number is closed up
+  return rows.map(r => { r.items.sort((a, b) => a.x - b.x); const it = []; const num = t => /^[-(]?[\d,.]*\d[\d,.)]*$/.test(t);
+      r.items.forEach(x => { const p = it[it.length - 1], gap = p ? x.x - p.x1 : 1e9;
+        if (p && /^[\d,]+$/.test(p.s) && /^,?[\d,]*\d(\.\d{1,2})?$/.test(x.s) && gap < x.h * 0.8) { p.s += x.s; p.x1 = x.x1; }
+        // words of one label close together become one item, as a printed PDF gives them ("Purchase Accounts")
+        else if (p && !num(p.s) && !num(x.s) && gap < x.h * 1.3) { p.s += ' ' + x.s; p.x1 = x.x1; }
+        else it.push({ s: x.s, x: x.x, x1: x.x1, h: x.h }); }); const isN = s => /^-?[\d,]*\d\.\d\d$/.test(s);
+      // OCR clean-up: specks dropped; "27.41,800." and "5,57,49960" become plain rupees; "Safes"/"Purchse" read as Sales/Purchase
+      const clean = []; it.forEach(x => { let t = x.s.replace(/^[‘’'"`|:;~_=+©.,\-]+|[‘’'"`|:;~_=+©,\-]+$/g, '');
+        if (!t || (t.length < 2 && !/\d/.test(t))) return;
+        if (/^[\d.,]+$/.test(t) && (t.match(/\d/g) || []).length >= 4) { const m = t.match(/^(.*?)[.,](\d{2})$/); const whole = (m && /[.,]/.test(m[1]) && m[1].replace(/\D/g, '').length >= 3 && !/,\d{2}$/.test(t)) ? null : null; t = t.replace(/\.$/, ''); const paise = t.match(/\.(\d{2})$/); t = (paise ? t.slice(0, -3) : t).replace(/[.,]/g, '') + (paise ? '.' + paise[1] : ''); }
+        else if (window.fuzzball) { const w0 = t.split(' ')[0]; [['Sales', 'sales'], ['Purchase', 'purchase'], ['Purchases', 'purchases'], ['Accounts', 'accounts']].forEach(([to, k]) => { if (w0.length >= 4 && window.fuzzball.ratio(w0.toLowerCase(), k) >= 75 && w0.toLowerCase() !== k) t = to + t.slice(w0.length); }); }
+        clean.push(Object.assign({}, x, { s: t })); });
+      it.length = 0; clean.forEach(x => it.push(x));
+      return { p: 1, y: r.y, text: it.filter(x => !isN(x.s)).map(x => x.s).join(' '), items: it, nums: it.filter(x => isN(x.s)).map(x => ({ v: +x.s.replace(/,/g, ''), r: x.x })) }; });
+}
+async function ocrFinancials(file, onp) {
+  if (!ocrHas()) return null;
+  const lib = pdfLib(); const buf = new Uint8Array(await file.arrayBuffer());
+  const doc = await lib.getDocument({ data: buf, isEvalSupported: false, disableFontFace: true, verbosity: 0 }).promise;
+  let rows = [], fs = null;
+  try {
+    for (let p = 1; p <= Math.min(doc.numPages, 6); p++) {
+      onp && onp({ status: 'page ' + p + ' of ' + Math.min(doc.numPages, 6), progress: 0 });
+      rows = rows.concat(await ocrPage(await doc.getPage(p), onp));
+      fs = GP.parseFinancials(rows, { Producer: 'OCR (scanned image)' });
+      if (fs && fs.sales && fs.purchases) break;
+    }
+  } finally { try { doc.destroy(); } catch (e) {} }
+  if (fs) { fs.scan = true; fs.ocr = true; }
+  return fs;
+}
+// readOne: a PDF with no text is read by OCR before being given up
+const _readOneOCR = readOne;
+readOne = async function (file, path) {
+  const rec = await _readOneOCR.apply(this, arguments);
+  if (!rec.scanImg || !ocrHas()) return rec;
+  try {
+    const say = m => { if (m && m.status) { const t = 'Reading the scanned PDF ' + rec.name + ' (OCR): ' + m.status + (m.progress ? ' ' + Math.round(m.progress * 100) + '%' : ''); if (typeof notify === 'function' && (!APP._ocrSaid || Date.now() - APP._ocrSaid > 2500)) { APP._ocrSaid = Date.now(); notify(t); } } };
+    const fs = await ocrFinancials(file, say);
+    if (fs) { rec.scanImg = false; rec.data = fs; rec.kind = 'FS'; rec.note = ''; rec.label = 'Financial statements' + (fs.name ? ' of ' + fs.name : '') + ' (scanned image, read by OCR)' + (fs.sales ? ', sales ' + fmt(fs.sales) : ''); }
+    else rec.note = 'A scanned image: OCR read it, but it is not a profit and loss account or a GST return. ' + rec.note;
+  } catch (e) { console.error(e); rec.note = 'A scanned image; OCR could not read it (' + e.message + '). ' + rec.note; }
+  return rec;
+};
+
+/* ---------- Simple view (EZ mode): three steps, one plain sentence per item, one button ----------
+   Same findings and same figures as the full view; only less on the screen. "Why?" opens the full reasoning. */
+const EZ = [
+  // [id prefix, what it means in plain words, why it matters, what to do next]
+  ['f-g9', 'The GSTR-9 summary from the portal (it carries Table 8A) is not loaded.', 'Every table of GSTR-9 is checked against it; without it the tool compares with zero.', 'Portal > GSTR-9 > download the system computed summary PDF and the Table 8A file, and drop both on Files.'],
+  ['f-g1', 'GSTR-1 for the year is not loaded.', 'Your sales tables (4 and 5) are built from it.', 'Portal > GSTR-9 > download the GSTR-1 summary PDF and drop it on Files.'],
+  ['f-g3', 'GSTR-3B for the year is not loaded.', 'Tax paid and credit taken (tables 6 and 9) come from it.', 'Portal > GSTR-9 > download the GSTR-3B summary PDF and drop it on Files.'],
+  ['f-tann', 'The Tally figures are not loaded.', 'Tally shows what the books say, so the tool can catch what the portal misses.', 'Press Start (Auto) to read Tally, or export Annual Computation from Tally and drop it on Files.'],
+  ['b-8a', 'Table 8A (credit as per GSTR-2B) is missing.', '8A is the credit your suppliers reported. The department matches your credit against it.', 'Download the Table 8A file from the GSTR-9 page on the portal and drop it on Files.'],
+  ['b-8a0', 'Table 8A (credit as per your suppliers) is nil, so all your credit looks excess.', 'Without 8A the comparison is with zero; this is a missing file, not real excess credit.', 'Download the Table 8A file from the GSTR-9 page on the portal and drop it on Files. Pay nothing until then.'],
+  ['b-8d-', 'You took more credit than your suppliers\' returns show.', 'Credit above GSTR-2B is the most common reason for a notice after GSTR-9.', 'First make sure the Table 8A file is loaded. If the gap stays, find those bills; credit not in GSTR-2B is paid back with DRC-03.'],
+  ['h-6', 'Some HSN codes have 4 digits; this turnover needs 6.', 'Above ₹5 crore turnover (last year), the law asks for 6 digits in Table 17.', 'GSTR-9 tab > Table 17: pick the 6-digit code from the list on each marked line.'],
+  ['h-6a', 'The tool made some HSN codes 6 digits by itself.', 'A wrong HSN gives a wrong rate check and a mismatch with GSTR-1.', 'Glance at Table 17 on the GSTR-9 tab and change any that look wrong.'],
+  ['h-17', 'Table 17 (HSN summary) is empty.', 'Table 17 is compulsory; the portal fills it from GSTR-1 Table 12.', 'Drop the HSN summary from Tally, or fill the HSN builder on the HSN finder tab.'],
+  ['c-5a', 'GSTR-9C needs the sales figure from the audited P&L.', 'GSTR-9C starts from the audited sales; everything below it depends on this number.', 'Drop the audited P&L PDF on Files (scanned is fine), or type the sales in 5A on the GSTR-9C tab.'],
+  ['c-5r', 'Sales in the audited P&L and sales in GSTR-9 do not agree.', 'An unexplained gap in 9C is what the officer asks about first.', 'If 5A is empty, fill it first. Then explain the gap with the adjustment rows in Table 5 and write the reason.'],
+  ['c-7g', 'Taxable sales in the P&L and in GSTR-9 do not agree.', 'Same as above, for taxable sales only.', 'This usually clears once 5A is filled. Otherwise write the reason in Table 8 of GSTR-9C.'],
+  ['c-12a', 'Credit as per books is not given for GSTR-9C.', '9C compares the credit in the books with the credit claimed.', 'Usually filled from Tally by itself. Otherwise type the Input CGST + SGST + IGST ledger totals in 12A.'],
+  ['c-12f', 'Credit in the books and credit in GSTR-9 do not agree.', 'An unexplained credit gap can lead to a demand.', 'Write the reason in Table 13 of GSTR-9C, or correct the figure.'],
+  ['c-9r', 'Tax by rate in GSTR-9C does not add up to tax paid.', 'Tax by rate must add up to the tax actually paid.', 'Check the rate rows in Table 9 of GSTR-9C.'],
+  ['b-out', 'Tax in Tally is not the same as tax in GSTR-1.', 'If the books show more tax than you paid, the shortfall is payable with interest.', 'In Tally: GSTR-1 > Not Uploaded / Modified after upload. If tax was short, pay it with DRC-03 before filing.'],
+  ['b-itc', 'Credit in Tally is not the same as credit in GSTR-3B.', 'Credit in the books but not claimed may still be claimed, or it lapses.', 'Small gaps can be left with a reason. Credit you missed may still be in next year\'s returns (8C and 13).'],
+  ['b-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
+  ['i-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
+  ['b-8c', 'This year\'s bills claimed next year (8C and 13) are not given.', 'Credit of this year taken late must be shown, or 8D looks wrong.', 'From next year\'s April to November GSTR-3B, total the credit of this year\'s bills and type it in 8C and 13.'],
+  ['r-6cd', 'Reverse charge credit is shown as from unregistered suppliers (6C).', '6C and 6D tell the department who the reverse charge was paid for.', 'If those suppliers had a GSTIN, move it to 6D on the GSTR-9 tab.'],
+  ['i-6b', 'All credit is shown as inputs.', 'Helps Table 18 and GSTR-9C; optional, so you can skip it.', 'Optional: if there are capital goods or services, split them in Table 6.'],
+  ['lf', 'Late fee applies.', 'Filing after 31 December costs a daily late fee.', 'Nothing to do in the tool; pay it while filing.'],
+  ['o-short', 'Less tax paid than the sales need.', 'Tax short-paid on sales is payable with interest.', 'Pay the difference with DRC-03 before filing GSTR-9.'],
+  ['tb-44', 'Turnover is near ₹2 crore / ₹5 crore limits.', 'Above ₹2 crore GSTR-9 is compulsory; above ₹5 crore GSTR-9C too.', 'Check whether GSTR-9 / GSTR-9C is required for this PAN.']
+];
+const ezOf = id => { let best = null; EZ.forEach(e => { if (String(id).startsWith(e[0]) && (!best || e[0].length > best[0].length)) best = e; }); return best; };
+APP.ez = LS.get('g9:ez', false); // optional, off until turned on
+function ezApply() { document.body.classList.toggle('ez', !!APP.ez); const b = $('ezBtn'); if (b) { b.textContent = APP.ez ? 'Simple view: on' : 'Simple view: off'; b.setAttribute('aria-pressed', APP.ez ? 'true' : 'false'); } }
+function ezToggle() { APP.ez = !APP.ez; LS.set('g9:ez', APP.ez); ezApply(); try { renderAll(); } catch (e) {} }
+function ezSteps(R) {
+  const C = APP.clients[APP.cur] || {}, has = k => !!(R.S && R.S[k]);
+  const files = [['GSTR-9 summary (8A)', has('G9')], ['GSTR-1', has('G1')], ['GSTR-3B', has('G3')], ['Tally', has('TANN')]].concat(R.need9c ? [['Audited P&L', R.c9 && R.c9.t5 && R.c9.t5.Asource !== 'missing']] : []);
+  const miss = files.filter(f => !f[1]), todo = R.checks.filter(x => x.sev === 'fix' || x.sev === 'check').length;
+  const st = (n, t, ok, body, btn) => '<div class="ez-step' + (ok ? ' ok' : '') + '"><div class="ez-n">' + (ok ? '✓' : n) + '</div><div><b>' + t + '</b><p>' + body + '</p>' + (btn || '') + '</div></div>';
+  return '<div class="ez-steps">' +
+    st(1, 'Get the files', !miss.length, (miss.length ? 'Missing: ' + miss.map(f => esc(f[0])).join(', ') + '.' : 'All files are in.') + '<br><i>Why: the tool can only check what it can see.</i>', miss.length ? '<button class="sm p" data-go="1">Open Files</button>' : '') +
+    st(2, 'Sort out the list below', !todo, (todo ? todo + ' item' + (todo > 1 ? 's' : '') + ', one at a time. Each says what to do.' : 'Nothing left.') + '<br><i>Why: each one is a figure that is missing, does not agree, or needs your OK.</i>', '') +
+    st(3, 'Download and file', false, 'Export the JSON / Excel, upload on the portal, file GSTR-9 first, then GSTR-9C.<br><i>Why: 9C can only be filed after GSTR-9.</i>', '<button class="sm" data-go="' + (typeof tabOf === 'function' && tabOf("out") || 5) + '">Open Output</button>') + '</div>';
+}
+const _renderChecksEZ = renderChecks;
+renderChecks = function () {
+  _renderChecksEZ.apply(this, arguments);
+  const R = APP.R; if (!APP.ez || !R) return;
+  const L = R.checks, act = L.filter(x => x.sev !== 'info'), info = L.filter(x => x.sev === 'info');
+  $('chkSub').textContent = 'Simple view. Work down the list; "Why?" shows the reasoning and what the ICAI guide says.';
+  $('chkList').innerHTML = ezSteps(R) + '<ol class="ez-list">' + act.map(x => { const e = ezOf(x.id); return '<li class="ez-item ' + x.sev + '"><div class="ez-t">' + esc(e ? e[1] : x.title) + (x.amt != null && Math.abs(x.amt) >= 1 ? ' <span class="ez-amt">₹' + fmt0(Math.abs(x.amt)) + '</span>' : '') + '</div>' + (e && e[2] ? '<div class="ez-why1"><b>Why it matters:</b> ' + esc(e[2]) + '</div>' : '') + '<div class="ez-do"><b>Next:</b> ' + esc(e ? e[3] : (x.action || x.title)) + '</div><div class="row go">' + (tabOf(x.tab) ? '<button class="sm p" data-go="' + tabOf(x.tab) + '">Go there</button>' : '') + '<details class="ez-why"><summary>Why?</summary><p><b>' + esc(x.title) + '</b></p>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</details></div></li>'; }).join('') + '</ol>' +
+    (info.length ? '<details class="ez-info"><summary>' + info.length + ' note' + (info.length > 1 ? 's' : '') + ' for the file (no action needed)</summary><ul>' + info.map(x => '<li>' + esc(x.title) + '</li>').join('') + '</ul></details>' : '') + (act.length ? '' : '<p class="hint">Nothing to do. Go to Output.</p>');
+  $('chkList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => showTab(+b.dataset.go));
+};
+window.addEventListener('load', () => {
+  const t = $('themeBtn'); if (t && !$('ezBtn')) { const b = document.createElement('button'); b.id = 'ezBtn'; b.title = 'Simple view: fewer words, three steps, one action per item'; b.onclick = ezToggle; t.parentNode.insertBefore(b, t); }
+  ezApply();
+});
 
 </script></body></html>
