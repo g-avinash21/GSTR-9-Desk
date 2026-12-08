@@ -814,6 +814,17 @@ tr.ez-hit > td:first-child { box-shadow: inset 3px 0 0 var(--warn, #f59e0b); }
 .sr-list li.sr-estimate { border-left-color: var(--warn, #f59e0b); } .sr-list li.sr-open { border-left-color: var(--bad); }
 .sr-why, .sr-ask { font-size: 13px; margin-top: 4px; color: var(--mut); } .sr-ask { color: var(--ink); }
 .pill.mid { background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent); color: var(--accent, #2563eb); }
+/* Learn */
+.tut-ch { margin: 22px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--mut); }
+.tut-step { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--card, #fff); }
+.tut-step > summary { cursor: pointer; padding: 12px 14px; font-weight: 650; display: flex; gap: 10px; align-items: center; }
+.tut-step.here { border-color: var(--accent, #2563eb); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 25%, transparent); }
+.tut-tick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 12px; color: #fff; }
+.tut-step.done .tut-tick { background: var(--ok); border-color: var(--ok); }
+.tut-b { padding: 0 16px 14px 46px; font-size: 14px; line-height: 1.55; }
+.tut-miss { background: var(--warn-bg); border-radius: 8px; padding: 8px 10px; }
+.tut-list li { margin: 4px 0; } .tut-gl dt { font-weight: 650; margin-top: 8px; } .tut-gl dd { margin: 2px 0 0; color: var(--mut); }
+.man-old > summary { cursor: pointer; }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -858,7 +869,7 @@ tr.ez-hit > td:first-child { box-shadow: inset 3px 0 0 var(--warn, #f59e0b); }
         <div class="top-ref" aria-label="Reference">
           <button class="ref-btn ref-back hide" id="btnBack"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Back</span></button>
           <button class="ref-btn" data-go="8"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>HSN Finder</button>
-          <button class="ref-btn" data-go="6"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg>Guide</button>
+          <button class="ref-btn" data-go="6"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg>Learn</button>
         </div>
         <div class="top-actions">
           <button id="btnUndo" class="ghost" disabled title="Undo the last change (Ctrl+Z)"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo<kbd>Ctrl Z</kbd></button>
@@ -982,7 +993,8 @@ tr.ez-hit > td:first-child { box-shadow: inset 3px 0 0 var(--warn, #f59e0b); }
 
     <!-- 6 GUIDE -->
     <section id="p6" class="page hide">
-      <div class="card" id="manual"></div>
+      <div id="tutBody"></div>
+      <details class="card man-old"><summary><b>How the tool works inside</b> (for the curious)</summary><div id="manual"></div></details>
     </section>
 
     <section id="p7" class="page hide"><div id="hbBody"></div></section>
@@ -26566,7 +26578,7 @@ function renderPortalList() {
 /* ---------- shell ---------- */
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go]'); if (b) showTab(+b.dataset.go); });
 /* where a finding is settled: checks name a tab by key (files, g9, g9c, c9) or by number */
-const TAB_NAMES = { 1: 'Files', 2: 'GSTR-9', 3: 'Checks', 4: 'GSTR-9C', 5: 'Output', 6: 'Guide', 7: 'Handbook', 8: 'HSN Finder', 9: 'Dashboard' };
+const TAB_NAMES = { 1: 'Files', 2: 'GSTR-9', 3: 'Checks', 4: 'GSTR-9C', 5: 'Output', 6: 'Learn', 7: 'Handbook', 8: 'HSN Finder', 9: 'Dashboard' };
 function tabOf(t) { const n = { files: 1, g9: 2, checks: 3, g9c: 4, c9: 4, out: 5, hsn: 8 }[t] || +t; return n >= 1 && n <= 9 ? n : 0; }
 /* Back: every move between tabs is remembered (up to 20), so a jump from a check, the dashboard or the
    reference buttons can be undone with the Back button or Alt+Left */
@@ -29627,5 +29639,151 @@ renderAll = function () { _renderAllSR.apply(this, arguments); try { const b = $
 // Checks: the verdict as one line at the top
 const _recomputeSR = recompute;
 recompute = function () { const R = _recomputeSR.apply(this, arguments); try { if (R && R.rows) R.senior = seniorReview(R).verdict; } catch (e) { console.error(e); } return R; };
+
+/* ---------- Learn: the whole GSTR-9 / 9C job in the tool, step by step, like a senior explaining it ----------
+   Every step: what to do in the tool (with a button that takes you there), why we do it (plain words), what comes
+   next, what people usually miss, and what the ICAI Technical Guide says (picked from the guide itself in the office
+   copy, a link in the public copy). "You are here" reads the open client and points at the next step by itself.
+   Ticks are kept on this PC. Law points stay with the ICAI guides and the Act; check the current notifications. */
+const TUT = [
+  { ch: 'The whole thing in one minute', steps: [
+    { id: 'big', t: 'Why two forms exist at all', go: null,
+      eli5: 'Every business has three versions of its year: the books (what really happened), the monthly returns (what was told to the department) and the suppliers\' returns (GSTR-2B, what others said they sold you). During the year these drift apart: a March bill reported in May, a blocked credit reversed late. GSTR-9 puts the year\'s returns together in one report card. GSTR-9C is the bridge from the audited accounts to that report card: every rupee of turnover, tax and credit either matches or is explained.',
+      next: 'Find out which forms this client needs.', ref: { tg: '9', p: 8 }, q: 'purpose of annual return GSTR-9 consolidation of returns' },
+    { id: 'who', t: 'Who files what', go: null,
+      eli5: 'Look at the PAN\'s turnover across India, not one GSTIN. Up to ₹2 crore, GSTR-9 is optional. Above ₹2 crore, GSTR-9 is a must for every GSTIN under the PAN. Above ₹5 crore, GSTR-9C (self-certified, no CA signature needed) is also a must. The tool works this out on the Checks page from the returns you load.',
+      next: 'Get the files (next chapter).', miss: 'Other GSTINs of the same PAN count for the limit, and each GSTIN files its own GSTR-9, even a nil one.',
+      ref: { tg: '9', p: 9 }, q: 'aggregate turnover two crore five crore section 44 rule 80 GSTR-9C self-certified' }
+  ] },
+  { ch: 'A. Get the files', steps: [
+    { id: 'mode', t: 'Auto or Manual', go: 1,
+      eli5: 'Auto: the small helper on this PC reads Tally and opens the GST portal in Edge; you log in, it downloads and files everything into the client folder. Manual: you download the files yourself and drop them in. Same result; Auto saves the clicking. Without the helper, Manual works fully offline.',
+      next: 'Download the portal files.' },
+    { id: 'portal', t: 'The portal files (GSTR-9 page)', go: 1,
+      eli5: 'Services > Returns > Annual Return > pick the year > GSTR-9 Prepare Online. Download: the system computed GSTR-9 summary PDF, the GSTR-1 and GSTR-3B summary PDFs, and "Download Table 8A document details" (an Excel/zip). These are what the department already knows about the client. Everything we prepare is compared with them.',
+      next: 'Get the books.', miss: 'Table 8A (your suppliers\' bills as per GSTR-2B). Without it, all credit looks excess and the tool says so. Load it every time.', ref: { tg: '9', p: 82 }, q: 'Table 8A auto populated GSTR-2B download document details' },
+    { id: 'books', t: 'The books: Tally', go: 1,
+      eli5: 'GSTR-9 is the books-to-returns check. Without the books it only repeats what was filed. In Auto, Start reads the Tally Annual Computation, every voucher of the year, and next year\'s April to November vouchers (for 8C and 13). Read-only: nothing in Tally changes. Already read? It is not read again unless you tick "Read Tally again".',
+      next: 'Last year\'s return and the audited accounts.' },
+    { id: 'more', t: 'Last year\'s GSTR-9 and the audited P&L', go: 1,
+      eli5: 'Last year\'s filed GSTR-9 settles three things: 6A1 (last year\'s credit claimed this year), whether HSN needs 6 digits (last year\'s turnover), and next year\'s pattern. The audited Profit and Loss account is where GSTR-9C starts (5A). A scanned copy is fine in the office copy: it is read on this PC and used only if it agrees to the rupee with Tally or GSTR-9.',
+      next: 'Load the client.', miss: 'Using this year\'s turnover for the 6-digit HSN rule. It is last year\'s turnover that decides.' },
+    { id: 'load', t: 'Load the client', go: 1,
+      eli5: 'Files tab: drop the client folder, or Choose files. With a client open, files you add go into that client. Names do not matter; the tool reads what each file is. A whole year folder (one sub-folder per client) loads every client at once.',
+      next: 'Read the Checks page.' }
+  ] },
+  { ch: 'B. Read the Checks', steps: [
+    { id: 'checks', t: 'Fix, Check, Info', go: 3,
+      eli5: 'Fix: wrong or missing, must be settled before filing. Check: the tool assumed something only you can confirm. Info: a note for the file. Work from the top. Each item gives the amount involved and what to do; "What the ICAI guide says" shows the guide\'s own wording for that point. Simple view (bottom left) gives each item in one plain sentence with why and what next.',
+      next: 'Go through GSTR-9 table by table.' }
+  ] },
+  { ch: 'C. GSTR-9, table by table', steps: [
+    { id: 't4', t: 'Tables 4 and 5: sales of the year', go: 2,
+      eli5: 'All supplies of the year: taxable in Table 4, exempt, nil and non-GST in Table 5. They come from GSTR-1. The tool compares them with Tally. If the books show more tax than GSTR-1, find the bills (Tally: GSTR-1 > Not Uploaded / Modified after upload).',
+      next: 'Credit, Table 6.', miss: 'A bill of this year reported only in next year\'s returns goes in Table 10, not Table 4. Tax short-paid is paid with DRC-03 before filing.', ref: { tg: '9', p: 30 }, q: 'Table 4 outward supplies on which tax is payable details' },
+    { id: 't6', t: 'Table 6: credit taken', go: 2,
+      eli5: '6A is all credit claimed in the year\'s GSTR-3B. 6A1 takes out last year\'s bills claimed this year, so 6A2 is this year\'s credit only. Then the split: inputs, capital goods, input services (6B), reverse charge (6C unregistered, 6D registered), imports (6E), and 6H for reclaims. The tool fills 6A1 from Tally by each bill\'s date.',
+      next: 'Reversals, Table 7.', miss: 'Credit reversed under Rule 37/37A and reclaimed goes in 6H, never 6A1. 8B now comes only from 6B, so a wrong split moves 8D.', ref: { tg: '9', p: 60 }, q: 'Table 6A1 ITC of preceding financial year availed in current year rule 37 reclaim 6H' },
+    { id: 't7', t: 'Table 7: credit reversed', go: 2,
+      eli5: 'Credit that had to be given back: Rule 37 (supplier not paid in 180 days), 42/43 (common credit), section 17(5) (blocked: cars, food, personal use) and so on, each in its own row. Only reversals of this year\'s credit go here.',
+      next: 'The GSTR-2B test, Table 8.', ref: { tg: '9', p: 88 }, q: 'Table 7 reversal of ITC rule 42 43 section 17(5) row wise' },
+    { id: 't8', t: 'Table 8: credit against GSTR-2B', go: 2,
+      eli5: '8A is what your suppliers reported (GSTR-2B). 8B is what you took (from 6B). 8C is this year\'s bills you took in April to November of next year. 8D = 8A minus (8B + 8C). Negative 8D means credit without supplier support: the first thing an officer looks at. Positive 8D is credit you never took; it lapses (8E/8F).',
+      next: 'Tax paid, Table 9.', miss: '8C and Table 13 hold the same figure. The tool fills them from next year\'s Tally vouchers by bill date; tick against the GSTR-3B of those months.', ref: { tg: '9', p: 95 }, q: 'Table 8D difference 8A 8B 8C negative excess ITC lapse' },
+    { id: 't9', t: 'Table 9: tax payable and paid', go: 2,
+      eli5: 'Tax on the year\'s sales against tax actually paid (cash and credit) in GSTR-3B. A gap means tax short or paid twice.',
+      next: 'Next-year entries, Tables 10 to 14.', ref: { tg: '9', p: 98 }, q: 'Table 9 tax payable paid through cash ITC' },
+    { id: 't10', t: 'Tables 10 to 14: this year\'s items reported next year', go: 2,
+      eli5: 'The law allows this year\'s missed bills, credit notes and credit to be reported in returns up to 30 November of next year. They are shown here so the year is complete without disturbing Tables 4 to 9. Extra tax found now is paid with DRC-03.',
+      next: 'HSN, Table 17.', ref: { tg: '9', p: 99 }, q: 'Part V transactions of previous year declared in returns of April to November' },
+    { id: 't17', t: 'Table 17: HSN summary of sales', go: 2,
+      eli5: 'Sales by HSN code and rate. It should match the HSN in GSTR-1 Table 12, which the portal uses to pre-fill it. 6 digits when last year\'s turnover was above ₹5 crore (Notification 78/2020-CT), else 4. For books without stock items the HSN finder builds it: from the portal\'s Table 12, Tally voucher HSN, narrations, last year\'s working, or the item list you type (each rate\'s sales shared over the items, totals unchanged).',
+      next: 'GSTR-9C, if the client needs it.', miss: 'An item whose rate changed during the year appears twice in Table 17, once at each rate. An estimate is a working, not evidence: keep it with the file.', ref: { tg: '9', p: 101 }, q: 'Table 17 HSN wise summary six digits four digits notification 78/2020' }
+  ] },
+  { ch: 'D. GSTR-9C: the bridge to the audited accounts', steps: [
+    { id: 'c5', t: 'Table 5: turnover', go: 4,
+      eli5: '5A is the turnover in the audited P&L. Accounts and GST count differently (unbilled revenue, advances, credit notes), so 5B to 5O adjust it to GST\'s count (5P). 5Q is the turnover in GSTR-9. 5R = 5Q - 5P. If 5R is not nil, the reasons go in Table 6.',
+      next: 'Table 7, taxable turnover.', miss: '5A is the audited figure, not the GSTR-9 figure copied in. Copying makes 5R nil on paper but hides the real difference.', ref: { tg: '9C', p: 20 }, q: 'Table 5 reconciliation of gross turnover audited financial statements adjustments unbilled revenue' },
+    { id: 'c7', t: 'Table 7 and Table 9: taxable turnover and tax by rate', go: 4,
+      eli5: 'Table 7 takes out exempt, export and reverse charge turnover to get taxable turnover, and compares it with GSTR-9 (7G). Table 9 multiplies taxable turnover by each rate and compares the tax with what GSTR-9 says was paid (9R). It catches a sale billed at the wrong rate.',
+      next: 'Credit, Table 12.', ref: { tg: '9C', p: 40 }, q: 'Table 9 rate wise liability reconciliation unreconciled payment' },
+    { id: 'c12', t: 'Table 12: credit in the books against GSTR-9', go: 4,
+      eli5: '12A is the credit in the audited books. Add credit of earlier years claimed now (12B), take out this year\'s credit claimed next year (12C), and compare with GSTR-9\'s net credit (12E, from 7J). A gap (12F) is explained in Table 13. The tool takes 12A from Tally unless you type it.',
+      next: 'Before filing.', ref: { tg: '9C', p: 60 }, q: 'Table 12 reconciliation of net input tax credit books 12F' },
+    { id: 'creason', t: 'Reasons (Tables 6, 8, 13)', go: 4,
+      eli5: 'An unreconciled amount is allowed; an unexplained one is not. Write what made the difference, with amounts: "Credit notes of March issued in April, ₹2,10,000".',
+      next: 'Before filing.' }
+  ] },
+  { ch: 'E. Before you file', steps: [
+    { id: 'senior', t: 'Senior review and Double-check', go: 5,
+      eli5: 'Output tab. Senior review asks what a senior asks before signing: where each figure came from, why, how strong the evidence is (Proven, From the books, Estimate, Open). Double-check reads back the upload file and adds up the form again. Both run by themselves on every change. "Not ready to file" means something is still open.',
+      next: 'Pay what is due.' },
+    { id: 'pay', t: 'Pay before filing', go: 5,
+      eli5: 'Tax short-paid (Tables 4/10 against 9/14) or credit taken without support is paid through DRC-03 with interest before filing GSTR-9. The annual return itself does not pay anything.',
+      next: 'Upload and file.', ref: { tg: '9', p: 104 }, q: 'additional liability DRC-03 payment through cash ledger before filing annual return' },
+    { id: 'file', t: 'Upload and file', go: 5,
+      eli5: 'Output: download the GSTR-9 JSON (and the GSTR-9C JSON). On the portal, upload, then download and read the draft PDF before filing. File GSTR-9 first, then GSTR-9C, with the signed audited Balance Sheet and P&L attached to 9C. File with DSC or EVC. Print the Working Paper for the file.',
+      next: 'Done. Keep the Working Paper and the backup.', miss: 'There is no revision: once filed it cannot be changed, so read the draft. And it cannot be filed at all after three years from the due date (section 44(2)).', ref: { tg: '9', p: 10 }, q: 'annual return cannot be revised filing time limit three years due date' }
+  ] }
+];
+const TUT_MISSED = [
+  'Table 8A not loaded: all credit looks excess.',
+  'Last year\'s GSTR-9 missing: 6A1 and the 6-digit HSN rule are guessed.',
+  'Rule 37/37A reclaims put in 6A1 instead of 6H.',
+  'GSTR-9 turnover copied into 9C 5A instead of the audited figure.',
+  'Other GSTINs of the same PAN forgotten when checking the ₹2 crore / ₹5 crore limits.',
+  'Short tax found but DRC-03 paid after filing.',
+  'Draft PDF not read before filing (no revision is possible).',
+  'Signed audited accounts not attached to GSTR-9C.',
+  'An item whose GST rate changed during the year shown once in Table 17 instead of at each rate.',
+  'Typed figures with no reason written: the first question in scrutiny.'
+];
+const TUT_GLOSS = [
+  ['GSTR-2B / Table 8A', 'Your suppliers\' sales to you, as they reported them. Your credit should not exceed it.'],
+  ['6A1', 'Last year\'s bills claimed in this year\'s returns. Taken out so Table 6 is this year only.'],
+  ['8C and 13', 'This year\'s bills claimed in next year\'s returns (up to 30 November). Same figure in both.'],
+  ['8D', 'Supplier credit minus credit taken. Should not be negative.'],
+  ['DRC-03', 'The form to pay tax, interest or credit back on your own.'],
+  ['Aggregate turnover', 'All GSTINs of the PAN across India, including exempt sales.'],
+  ['HSN', 'The goods code. 4 or 6 digits depending on last year\'s turnover.'],
+  ['Self-certified 9C', 'Since FY 2020-21 the taxpayer signs GSTR-9C; no CA certificate.']
+];
+function tutDone() { return LS.get('g9:tut', {}); }
+function tutHere() {
+  const R = APP.R, C = APP.clients[APP.cur];
+  if (!C || !R) return 'load';
+  const S = R.S || {};
+  if (!S.G1 || !S.G3 || !S.G9) return 'portal';
+  if (!S.TANN) return 'books';
+  if (R.checks.some(x => x.sev === 'fix' && !/^c-|^dc-/.test(x.id))) return 'checks';
+  if (R.need9c && R.c9 && (R.c9.t5.Asource === 'missing' || Math.abs(+R.c9.t5.R || 0) >= 1)) return 'c5';
+  if (R.need9c && R.checks.some(x => /^c-/.test(x.id) && x.sev === 'fix')) return 'c12';
+  return 'senior';
+}
+function tutHtml() {
+  const done = tutDone(), here = tutHere(), all = TUT.flatMap(c => c.steps), n = all.filter(s => done[s.id]).length;
+  const hs = all.find(s => s.id === here);
+  return '<div class="card tut"><div class="card-title">Learn: GSTR-9 and 9C with this tool <span class="badge">' + n + ' of ' + all.length + ' read</span></div>' +
+    '<p class="man-lead">The whole job in the order you do it. Each step: what to do here, why (in plain words), what comes next, what people miss, and the ICAI guide\'s own wording. About 20 minutes end to end; no videos.</p>' +
+    (hs ? '<div class="alert tut-here"><b>You are here:</b> ' + esc(hs.t) + (APP.cur ? ' (for the client open now)' : '') + '. <button class="sm p" data-tjump="' + hs.id + '">Show me</button></div>' : '') +
+    TUT.map(c => '<h3 class="tut-ch">' + esc(c.ch) + '</h3>' + c.steps.map(s => '<details class="tut-step' + (done[s.id] ? ' done' : '') + (s.id === here ? ' here' : '') + '" id="tut-' + s.id + '"' + (s.id === here ? ' open' : '') + '><summary><span class="tut-tick">' + (done[s.id] ? '✓' : '') + '</span>' + esc(s.t) + '</summary>' +
+      '<div class="tut-b"><p><b>Why, in plain words:</b> ' + esc(s.eli5) + '</p>' +
+      (s.miss ? '<p class="tut-miss"><b>Often missed:</b> ' + esc(s.miss) + '</p>' : '') +
+      '<p><b>What next:</b> ' + esc(s.next) + '</p>' +
+      (s.ref && typeof refLink === 'function' ? refLink(s.ref, s.q || s.t) : '') +
+      '<div class="row">' + (s.go ? '<button class="sm p" data-tgo="' + s.go + '">Take me there</button>' : '') + '<button class="sm" data-tdone="' + s.id + '">' + (done[s.id] ? 'Mark unread' : 'Got it') + '</button></div></div></details>').join('')).join('') +
+    '<h3 class="tut-ch">What people usually miss</h3><ul class="tut-list">' + TUT_MISSED.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+    '<h3 class="tut-ch">Words, in one line each</h3><dl class="tut-gl">' + TUT_GLOSS.map(([a, b]) => '<dt>' + esc(a) + '</dt><dd>' + esc(b) + '</dd>').join('') + '</dl>' +
+    '<p class="hint">The law points follow the ICAI Technical Guides on GSTR-9 and GSTR-9C. Notifications and the portal change; check the current ones before filing.</p></div>';
+}
+function renderTut() {
+  const box = $('tutBody'); if (!box) return;
+  box.innerHTML = tutHtml();
+  box.querySelectorAll('[data-tgo]').forEach(b => b.onclick = () => showTab(+b.dataset.tgo));
+  box.querySelectorAll('[data-tdone]').forEach(b => b.onclick = () => { const d = tutDone(); d[b.dataset.tdone] = !d[b.dataset.tdone]; LS.set('g9:tut', d); renderTut(); const el = $('tut-' + b.dataset.tdone); if (el) el.scrollIntoView({ block: 'center' }); });
+  box.querySelectorAll('[data-tjump]').forEach(b => b.onclick = () => { const el = $('tut-' + b.dataset.tjump); if (el) { el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+}
+const _showTabTut = showTab;
+showTab = function (n) { _showTabTut.apply(this, arguments); if (APP.tab === 6) renderTut(); };
 
 </script></body></html>
