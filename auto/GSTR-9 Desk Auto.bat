@@ -129,6 +129,8 @@ set "NODE="
 set "NODEMAJ=0"
 if exist "%DEPS%\node\node.exe" set "NODE=%DEPS%\node\node.exe"
 if not defined NODE for /f "delims=" %%N in ('where node 2^>nul') do if not defined NODE set "NODE=%%N"
+if not defined NODE if exist "%LOCALAPPDATA%\Programs\nodejs\node.exe" set "NODE=%LOCALAPPDATA%\Programs\nodejs\node.exe"
+if not defined NODE if exist "%ProgramFiles%\nodejs\node.exe" set "NODE=%ProgramFiles%\nodejs\node.exe"
 if defined NODE for /f %%V in ('call "%NODE%" -p "parseInt(process.version.slice(1))" 2^>nul') do set "NODEMAJ=%%V"
 goto :eof
 
@@ -138,16 +140,22 @@ set "NODEV="
 echo  [1/3] Node.js: getting a private copy ^(about 30 MB, once per PC, 1-3 minutes^)...
 rem fast path: Windows 10/11 have curl.exe and tar.exe built in; PowerShell is the fallback, with its slow progress bar switched off
 for /f "delims=" %%V in ('powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; (Invoke-RestMethod 'https://nodejs.org/dist/index.json' | Where-Object { $_.lts } | Select-Object -First 1).version"') do set "NODEV=%%V"
-if not defined NODEV ( echo  Could not reach nodejs.org. Check the internet connection and run this again. & goto :eof )
+rem PowerShell blocked or too old to ask nodejs.org: a known LTS release
+if not defined NODEV set "NODEV=v22.12.0"
 set "NODEZIP=%TEMP%\node-%NODEV%.zip"
 where curl.exe >nul 2>nul && ( echo        downloading Node.js %NODEV%... & curl.exe -L --fail --progress-bar -o "%NODEZIP%" "https://nodejs.org/dist/%NODEV%/node-%NODEV%-win-x64.zip" )
 if not exist "%NODEZIP%" powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol='Tls12'; Invoke-WebRequest 'https://nodejs.org/dist/%NODEV%/node-%NODEV%-win-x64.zip' -OutFile '%NODEZIP%'"
+if not exist "%NODEZIP%" bitsadmin /transfer g9node /download /priority foreground "https://nodejs.org/dist/%NODEV%/node-%NODEV%-win-x64.zip" "%NODEZIP%" >nul 2>nul
 echo        unpacking...
 if exist "%DEPS%\node-tmp" rmdir /s /q "%DEPS%\node-tmp"
 mkdir "%DEPS%\node-tmp" 2>nul
 where tar.exe >nul 2>nul && tar.exe -xf "%NODEZIP%" -C "%DEPS%\node-tmp"
 if not exist "%DEPS%\node-tmp\node-%NODEV%-win-x64\node.exe" powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Expand-Archive '%NODEZIP%' -DestinationPath '%DEPS%\node-tmp' -Force"
+if exist "%DEPS%\node-tmp\node-%NODEV%-win-x64\node.exe" if exist "%DEPS%\node" rmdir /s /q "%DEPS%\node"
 if exist "%DEPS%\node-tmp\node-%NODEV%-win-x64\node.exe" move "%DEPS%\node-tmp\node-%NODEV%-win-x64" "%DEPS%\node" >nul
 if exist "%DEPS%\node-tmp" rmdir /s /q "%DEPS%\node-tmp"
 del "%NODEZIP%" 2>nul
+if exist "%DEPS%\node\node.exe" goto :eof
+rem last try: the Windows package manager installs Node.js LTS for this user, no questions asked
+where winget >nul 2>nul && ( echo        trying the Windows installer ^(winget^)... & winget install --id OpenJS.NodeJS.LTS -e --silent --scope user --accept-source-agreements --accept-package-agreements >nul 2>nul )
 goto :eof
