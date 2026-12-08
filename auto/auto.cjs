@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.5.0'
+const VERSION = '1.5.1'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 5;
@@ -304,10 +304,10 @@ async function tallySalesLedgers(company, fy) {
    the request is sent again without them and the gap is reported. Fetched month by month to keep Tally light. */
 const VCH_FILTERS = ['NOT $IsCancelled', 'NOT $IsOptional', '($$IsSales:$VoucherTypeName OR $$IsPurchase:$VoucherTypeName OR $$IsCreditNote:$VoucherTypeName OR $$IsDebitNote:$VoucherTypeName)'];
 const VCH_TABLES = {
-  vch: { route: 'Voucher', fetch: 'Reference,ReferenceDate,PartyLedgerName,PlaceOfSupply,PartyGSTIN', fields: [
+  vch: { route: 'Voucher', fetch: 'Reference,ReferenceDate,PartyLedgerName,PlaceOfSupply,PartyGSTIN,Narration', fields: [
     ['Guid', 'text'], ['Date', 'date'], ['VoucherTypeName', 'text'], ['VoucherNumber', 'text'], ['Reference', 'text'], ['ReferenceDate', 'date'], ['PartyLedgerName', 'text'],
     ['if $$IsSales:$VoucherTypeName then "S" else if $$IsPurchase:$VoucherTypeName then "P" else if $$IsCreditNote:$VoucherTypeName then "C" else "D"', 'expr'],
-    ['PartyGSTIN', 'text', 1], ['PlaceOfSupply', 'text', 1], ['$CmpGSTIN', 'expr', 2], ['$GSTRegistration', 'expr', 2]] },
+    ['PartyGSTIN', 'text', 1], ['PlaceOfSupply', 'text', 1], ['$CmpGSTIN', 'expr', 2], ['$GSTRegistration', 'expr', 2], ['Narration', 'text', 1]] },
   led: { route: 'Voucher.AllLedgerEntries', fetch: 'AllLedgerEntries', fields: [
     ['Guid', 'text'], ['LedgerName', 'text'], ['Amount', 'amount'],
     ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 1], ['$Parent:Ledger:$LedgerName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
@@ -415,7 +415,7 @@ async function tallyVouchers(company, fy) {
   }
   // stitch: one record per voucher with its ledger and stock lines
   const by = {}, vchs = [];
-  res.vch.forEach(r => { const v = { g: r[0], d: r[1], type: r[2], no: r[3], ref: r[4], rdt: r[5], party: r[6], k: r[7], gstin: (r[8] || '').toUpperCase(), pos: r[9], cmp: ((r[10] || '').toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [''])[0], reg: r[11] || '', led: [], inv: [] }; by[v.g] = v; vchs.push(v); });
+  res.vch.forEach(r => { const v = { g: r[0], d: r[1], type: r[2], no: r[3], ref: r[4], rdt: r[5], party: r[6], k: r[7], gstin: (r[8] || '').toUpperCase(), pos: r[9], cmp: ((r[10] || '').toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [''])[0], reg: r[11] || '', nar: String(r[12] || '').slice(0, 160), led: [], inv: [] }; by[v.g] = v; vchs.push(v); });
   res.led.forEach(r => { const v = by[r[0]]; if (v) v.led.push({ n: r[1], a: +r[2] || 0, h: r[3] || '', grp: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   res.inv.forEach(r => { const v = by[r[0]]; if (v) v.inv.push({ i: r[1], a: +r[2] || 0, q: +r[3] || 0, u: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   const ledgers = await tallyLedgerSetup(company).catch(e => { log('ledger set-up not read', e.message); return { error: e.message, list: [] }; });
