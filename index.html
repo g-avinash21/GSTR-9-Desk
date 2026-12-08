@@ -28222,7 +28222,7 @@ hbHtml = function () {
   const C = APP.clients[APP.cur]; if (!C || !APP.R || C.HSN) return h;
   const box = '<details class="hb-il"' + (APP.hbIlOpen ? ' open' : '') + '><summary><b>Know what the client sells? List the items per rate</b> and each rate\'s sales are shared over them (totals stay the same)</summary>' +
     '<p class="hint">Type, or <b>paste straight from Excel</b> (columns in any order: item, HSN, rate, weight). One item per line under a rate line, or the rate on each line. Add a weight if you know roughly how much it sells (a % or a value): <code>Pepper, 5, 40</code>. Without weights: last year\'s HSN pattern if loaded, else equal shares. HSN codes are suggested at that rate.</p>' +
-    '<textarea id="hbIl" rows="6" placeholder="5%&#10;Pepper&#10;Dry ginger&#10;Turmeric&#10;18%&#10;Sharbat, 18, 60&#10;Soups, 18, 40">' + esc(APP.hbIl || '') + '</textarea><div class="row" style="margin-top:8px"><button class="sm p" id="hbIlGo">Share the sales over these items</button><span class="hint" id="hbIlMsg" style="margin:0"></span></div></details>';
+    (C.hsnb && !C.hsnb.itemsText && hbIlText(C) ? '<p class="hint" style="margin:4px 0">Filled with last year\'s item list for this client; change it and click Share.</p>' : '') + '<textarea id="hbIl" rows="6" placeholder="5%&#10;Pepper&#10;Dry ginger&#10;Turmeric&#10;18%&#10;Sharbat, 18, 60&#10;Soups, 18, 40">' + esc(typeof hbIlText === 'function' ? hbIlText(C) : '') + '</textarea><div class="row" style="margin-top:8px"><button class="sm p" id="hbIlGo">Share the sales over these items</button><span class="hint" id="hbIlMsg" style="margin:0"></span></div></details>';
   return h.replace(/<\/div>\s*$/, box + '</div>');
 };
 const _hbWireIL = hbWire;
@@ -28379,6 +28379,44 @@ if (typeof bkHsnMix === 'function') {
   const _bkHsnMixAI = bkHsnMix;
   bkHsnMix = function (C) { return _bkHsnMixAI.apply(this, arguments) || bkNarrMix(C); };
 }
+
+/* ---------- the HSN builder learns from earlier years done in this tool ----------
+   Every client's final Table 17 (codes, rates, values, quantities) is kept on this PC under its GSTIN and year, and the
+   item list typed for it. A later year of the same GSTIN starts from it by itself: its HSN mix becomes the pattern
+   for the split (as if last year's HSN working had been dropped), and the item box is filled with last year's items.
+   A working or HSN summary dropped in the folder still wins. */
+const HSNPAST_KEY = g => 'g9:hsnpast:' + g;
+function hsnPastSave(C, R) {
+  if (!C || !C.gstin || !C.fy || !R || !R.S || !R.S.HSN || !R.S.HSN.list || !R.S.HSN.list.length) return;
+  const all = LS.get(HSNPAST_KEY(C.gstin), {});
+  const list = R.S.HSN.list.filter(x => x.hsn && +x.val > 0).map(x => ({ hsn: String(x.hsn), rate: +x.rate || 0, val: R2(+x.val || 0), qty: +x.qty || 0, uqc: x.uqc || '', desc: x.desc || '' }));
+  const items = (C.hsnb && C.hsnb.itemsText) || (all[C.fy] || {}).items || '', sig = JSON.stringify(list) + items;
+  if (all[C.fy] && all[C.fy].sig === sig.length + ':' + list.length) return;
+  all[C.fy] = { list, items, sig: sig.length + ':' + list.length, at: Date.now() };
+  LS.set(HSNPAST_KEY(C.gstin), all);
+}
+function hsnPastFor(C) {
+  if (!C || !C.gstin || !C.fy) return null;
+  const all = LS.get(HSNPAST_KEY(C.gstin), {}), y = +String(C.fy).slice(0, 4);
+  const yrs = Object.keys(all).filter(f => +f.slice(0, 4) < y).sort().reverse();
+  return yrs.length ? Object.assign({ fy: yrs[0] }, all[yrs[0]]) : null;
+}
+const _recomputePast = recompute;
+recompute = function () {
+  const C = APP.clients[APP.cur];
+  try {
+    if (C && !C.HSNP && !C.HSN) { const P = hsnPastFor(C); if (P && P.list.length) { addHsnPattern(C, P.list, 'your FY ' + P.fy + ' Table 17 in this tool'); C.HSNP.past = P.fy; } }
+  } catch (e) { console.error(e); }
+  const R = _recomputePast.apply(this, arguments);
+  try { hsnPastSave(C, R); } catch (e) { console.error(e); }
+  return R;
+};
+// remember the item list typed for this client and year with its Table 17
+if (typeof hbItemsSplit === 'function') {
+  const _hbItemsSplitPast = hbItemsSplit;
+  hbItemsSplit = function (C, text) { if (C && C.hsnb) C.hsnb.itemsText = text; const m = _hbItemsSplitPast.apply(this, arguments); if (C && C.hsnb) { C.hsnb.itemsText = text; saveUser(C); hsnPastSave(C, APP.R); } return m; };
+}
+function hbIlText(C) { return (C && C.hsnb && C.hsnb.itemsText) || ((hsnPastFor(C) || {}).items) || ''; }
 
 /* GSTR-9 Desk — the books, voucher by voucher (read from Tally by the helper; nothing is written to Tally here).
    1. Purchases in the books matched against GSTR-2B / Table 8A, invoice by invoice, for the whole year.
