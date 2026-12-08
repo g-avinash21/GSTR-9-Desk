@@ -803,6 +803,9 @@ body.ez #chkFilter, body.ez .why-in { display: none; }
 @media (max-width: 900px) { .ez-steps { grid-template-columns: 1fr; } }
 .ez-why1 { margin: 6px 0 0; font-size: 13px; color: var(--mut); }
 .ez-step i { font-style: normal; font-size: 12px; color: var(--mut); }
+tr.ez-hit > td { background: color-mix(in srgb, var(--warn, #f59e0b) 14%, transparent) !important; }
+tr.ez-hit > td:first-child { box-shadow: inset 3px 0 0 var(--warn, #f59e0b); }
+.ez-bar .sm { margin-left: 8px; }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -29354,5 +29357,43 @@ window.addEventListener('load', () => {
   const t = $('themeBtn'); if (t && !$('ezBtn')) { const b = document.createElement('button'); b.id = 'ezBtn'; b.title = 'Simple view: fewer words, three steps, one action per item'; b.onclick = ezToggle; t.parentNode.insertBefore(b, t); }
   ezApply();
 });
+
+/* ---------- Simple view on the GSTR-9 and GSTR-9C tabs: only the tables with something to look at ----------
+   A table is shown when a finding on Checks names one of its rows (8D, 6C, 5A, 12A …) or when it holds a row you
+   typed. The rows named are marked. "Show all tables" brings back the full form; nothing is changed or hidden from
+   the return itself. */
+function ezRefs(R, tab) {
+  const keys = new Set(), all = new Set(Object.keys((R.ev && R.ev.rows) || R.rows || {}));
+  R.checks.filter(x => x.sev !== 'info' && (tabOf(x.tab) === tab)).forEach(x => {
+    const t = [x.title, x.action].join(' ').replace(/₹\s?[\d,]+(\.\d+)?|\d+(\.\d+)?\s*%|\b(GSTR|DRC|CMP|ITC|PMT|ASMT)-?\s?\w+|\b(rule|section|sec|notification|para|clause|form)\s+[\w().\/-]+|\b(19|20)\d\d(-\d\d)?\b|\d{1,2}\s+(April|May|June|July|August|September|October|November|December|January|February|March)/gi, ' ');
+    (t.match(/\b\d{1,2}[A-Z]?\d?\b/g) || []).forEach(k => { if (tab === 4) { if (/^(5|7|9|12|14)[A-Z]?$/.test(k)) keys.add(k); return; } if (all.has(k) || /^(1[0-9])$/.test(k)) keys.add(k); all.forEach(a => { if (a.startsWith(k + '_')) keys.add(a); }); });
+    if (/HSN/i.test(t)) keys.add('17');
+    const m = String(x.id).match(/^[a-z]+-(\d{1,2}[a-z]?\d?)/i); if (m) keys.add(m[1].toUpperCase());
+  });
+  return keys;
+}
+function ezTrim(box, R, tab) {
+  if (!APP.ez || !R || APP.ezAll) { const b = box.querySelector('.ez-bar'); if (b && APP.ez && APP.ezAll) b.innerHTML = 'Showing every table. <button class="sm" data-ezall="0">Only what needs you</button>'; wireEzBar(box, tab); return; }
+  const keys = ezRefs(R, tab), C = APP.clients[APP.cur] || {}, typed = new Set(Object.keys(C.adj || {}).filter(k => Object.keys(C.adj[k] || {}).some(h => h !== 'note')));
+  const tables = new Set([...keys, ...typed].map(k => String(k).match(/^\d+/) ? String(k).match(/^\d+/)[0] : '').filter(Boolean));
+  let shown = 0, hidden = 0;
+  box.querySelectorAll(':scope > .card').forEach(card => {
+    const id = card.id ? card.id.replace(/^t/, '') : ((card.querySelector('.card-title') || {}).textContent || '').match(/Table (\d+)/) ? card.querySelector('.card-title').textContent.match(/Table (\d+)/)[1] : '';
+    if (!id) return;
+    const keep = tables.has(id) || (id === '17' && tables.has('18')) || (tab === 2 && id === '10' && ['11', '12', '13'].some(x => tables.has(x)));
+    card.style.display = keep ? '' : 'none'; keep ? shown++ : hidden++;
+  });
+  keys.forEach(k => box.querySelectorAll('tr[data-row="' + k + '"]').forEach(tr => tr.classList.add('ez-hit')));
+  const bar = document.createElement('div'); bar.className = 'alert ez-bar';
+  bar.innerHTML = shown ? '<b>Simple view:</b> ' + shown + ' table' + (shown > 1 ? 's' : '') + ' with something to look at; the marked rows are the ones named on Checks. ' + hidden + ' other table' + (hidden !== 1 ? 's are' : ' is') + ' filled by the tool. <button class="sm" data-ezall="1">Show all tables</button>'
+    : '<b>Simple view:</b> nothing on this tab needs you. <button class="sm" data-ezall="1">Show all tables</button>';
+  box.insertBefore(bar, box.firstChild);
+  wireEzBar(box, tab);
+}
+function wireEzBar(box, tab) { box.querySelectorAll('[data-ezall]').forEach(b => b.onclick = () => { APP.ezAll = b.dataset.ezall === '1'; tab === 4 ? renderC9() : renderG9(); }); }
+const _renderG9EZ = renderG9;
+renderG9 = function () { _renderG9EZ.apply(this, arguments); try { if (APP.ez && APP.ezAll) { const b = document.createElement('div'); b.className = 'alert ez-bar'; $('g9Body').insertBefore(b, $('g9Body').firstChild); } ezTrim($('g9Body'), APP.R, 2); } catch (e) { console.error(e); } };
+const _renderC9EZ = renderC9;
+renderC9 = function () { _renderC9EZ.apply(this, arguments); try { if (APP.ez && APP.ezAll) { const b = document.createElement('div'); b.className = 'alert ez-bar'; $('c9Body').insertBefore(b, $('c9Body').firstChild); } ezTrim($('c9Body'), APP.R, 4); } catch (e) { console.error(e); } };
 
 </script></body></html>
