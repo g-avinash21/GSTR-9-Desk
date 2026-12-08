@@ -28160,6 +28160,68 @@ function hbFromPattern(s, C, R) {
 }
 (function () { const seed = hbSeed; hbSeed = function (C, R) { const s = seed(C, R); return s && !/sales vouchers in Tally: \d+% of the sales value carries an HSN/.test(s.how || '') ? hbFromPattern(s, C, R) : s; }; })();
 
+/* ---------- item list per rate: "10 items at 5%, 75 at 18%" ----------
+   The person lists what the client sells at each rate. Each rate's total (from the books / Table 4, the lines already
+   at that rate) is shared over the items listed for it, so every rate and the grand total still agree to the paisa.
+   The share of each item: a weight typed after it (its rough % or value), else its share in last year's HSN pattern,
+   else equal. Never random: the same list gives the same split every time, and the working shows how it was made. */
+function hbItemsSplit(C, text) {
+  const B = C.hsnb; if (!B) return 'Open the HSN builder first.';
+  const need6 = hbNeed6(APP.R), P = (C.HSNP && C.HSNP.list) || [];
+  const byRate = {}; let lastRate = null;
+  String(text || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
+    const h = line.match(/^(?:@\s*)?(\d{1,2}(?:\.\d{1,2})?)\s*%\s*:?\s*$/); if (h) { lastRate = +h[1]; return; } // a heading line: "5%" or "18%:"
+    const p = line.split(/\s*[|,\t]\s*/); const item = p[0];
+    let rate = p.length > 1 && /^\d{1,2}(\.\d{1,2})?%?$/.test(p[1]) ? +p[1].replace('%', '') : lastRate;
+    const w = p.length > 2 ? +String(p[2]).replace(/[^\d.]/g, '') : NaN;
+    if (rate === null || !item) return;
+    (byRate[rate] = byRate[rate] || []).push({ item, w: isFinite(w) && w > 0 ? w : null });
+  });
+  const rates = Object.keys(byRate); if (!rates.length) return 'Nothing read. Type a rate line (5%) and the items under it, or "item, rate" on each line.';
+  const msg = [];
+  rates.forEach(rk => {
+    const rate = +rk, items = byRate[rk];
+    const at = B.lines.filter(l => +l.rate === rate), total = R2(at.reduce((s, l) => s + (+l.val || 0), 0));
+    if (!(total > 0)) { msg.push(rate + '%: no sales at this rate in the data, so nothing to share.'); return; }
+    items.forEach(it => {
+      // the item's words decide the code; the rate only chooses between codes under the same heading
+      const sug = hbSuggest(it.item, need6, rate, hbDate({ rate }, C)) || '', plain = (hsnSearch(it.item, APP.hsnBiz || '', { n: 1, noRate: true })[0] || {}).o;
+      it.hsn = plain && sug && String(plain.c).slice(0, 4) !== sug.slice(0, 4) ? String(plain.c) : sug;
+      it.pw = it.hsn ? P.filter(x => String(x.hsn).slice(0, 4) === it.hsn.slice(0, 4) && +x.rate === rate).reduce((s, x) => s + (+x.val || 0), 0) : 0;
+    });
+    // two items under one heading share that heading's weight, not double it
+    items.forEach(it => { if (it.pw) it.pw /= items.filter(x => x.hsn && x.hsn.slice(0, 4) === it.hsn.slice(0, 4)).length; });
+    const how = items.every(x => x.w) ? 'your weights' : items.some(x => x.pw) && !items.some(x => x.w) ? 'last year\'s HSN pattern (items not in it share equally in what is left)' : items.some(x => x.w) ? 'your weights (items without one get the average)' : 'equal shares';
+    let wts;
+    if (items.some(x => x.w)) { const avg = items.filter(x => x.w).reduce((s, x) => s + x.w, 0) / items.filter(x => x.w).length; wts = items.map(x => x.w || avg); }
+    else if (items.some(x => x.pw)) { const known = items.filter(x => x.pw), kSum = known.reduce((s, x) => s + x.pw, 0), unk = items.length - known.length; const share = unk ? 0.15 : 0; wts = items.map(x => x.pw ? (1 - share) * x.pw / kSum : share / unk); }
+    else wts = items.map(() => 1);
+    const ws = wts.reduce((a, b) => a + b, 0); let left = total;
+    const lines = items.map((it, i) => { const v = i === items.length - 1 ? R2(left) : R2(total * wts[i] / ws); left = R2(left - v); return { rate, val: v, item: it.item, hsn: it.hsn, uqc: hbUqc(it.hsn), qty: 0, src: 'Your item list · ' + rate + '% total ₹' + fmt(total) + ' shared by ' + how }; });
+    B.lines = B.lines.filter(l => +l.rate !== rate).concat(lines);
+    msg.push(rate + '%: ₹' + fmt(total) + ' shared over ' + items.length + ' item' + (items.length > 1 ? 's' : '') + ' by ' + how + '.');
+  });
+  B.lines.sort((a, b) => (+a.rate) - (+b.rate));
+  B.edited = true; B.auto = false; B.how = 'Split from your item list. ' + msg.join(' ') + ' Totals per rate are unchanged. This is an estimate for Table 17, kept with the working; confirm the codes.';
+  changed('hsnb');
+  return msg.join(' ');
+}
+const _hbHtmlIL = hbHtml;
+hbHtml = function () {
+  let h = _hbHtmlIL.apply(this, arguments);
+  const C = APP.clients[APP.cur]; if (!C || !APP.R || C.HSN) return h;
+  const box = '<details class="hb-il"' + (APP.hbIlOpen ? ' open' : '') + '><summary><b>Know what the client sells? List the items per rate</b> and each rate\'s sales are shared over them (totals stay the same)</summary>' +
+    '<p class="hint">One item per line under a rate line, or "item, rate" on each line. Add a weight if you know roughly how much it sells (a % or a value): <code>Pepper, 5, 40</code>. Without weights: last year\'s HSN pattern if loaded, else equal shares. HSN codes are suggested at that rate.</p>' +
+    '<textarea id="hbIl" rows="6" placeholder="5%&#10;Pepper&#10;Dry ginger&#10;Turmeric&#10;18%&#10;Sharbat, 18, 60&#10;Soups, 18, 40">' + esc(APP.hbIl || '') + '</textarea><div class="row" style="margin-top:8px"><button class="sm p" id="hbIlGo">Share the sales over these items</button><span class="hint" id="hbIlMsg" style="margin:0"></span></div></details>';
+  return h.replace(/<\/div>\s*$/, box + '</div>');
+};
+const _hbWireIL = hbWire;
+hbWire = function (box) {
+  _hbWireIL.apply(this, arguments);
+  const g = $('hbIlGo'); if (!g) return;
+  g.onclick = () => { const C = APP.clients[APP.cur]; APP.hbIl = $('hbIl').value; APP.hbIlOpen = true; const m = hbItemsSplit(C, APP.hbIl); renderHsn(); const mm = $('hbIlMsg'); if (mm) mm.textContent = m; };
+};
+
 /* ---------- Smart HSN finder: spelling-tolerant, remembers the office's own codes, checks the rate ----------
    All on this PC. Three things on top of the word search over the GSTN HSN master:
    1. Spelling: a word the master does not know ("peper", "turmric") is read as the closest word it does know.
@@ -28188,13 +28250,18 @@ function hsnLearnClient(C) {
 // unknown word -> closest known word in the master (same first letter, near in length)
 function hsnFix(w) {
   if (!HSN.df || HSN.df.has(w) || w.length < 4 || /\d/.test(w) || !window.fuzzball) return w;
+  if (HSN_SYN[w] || HSN_SYN[w + 's'] || HSN_SYN[w.replace(/s$/, '')]) return w; // a trade word with its own meaning: its synonyms carry it, no spelling guess
   if (!HSN._vocab) { HSN._vocab = {}; HSN.df.forEach((n, t) => { if (t.length >= 3 && !/\d/.test(t)) (HSN._vocab[t[0]] = HSN._vocab[t[0]] || []).push([t, n]); }); }
   let best = null, bs = 0;
   (HSN._vocab[w[0]] || []).forEach(([t, n]) => { if (Math.abs(t.length - w.length) > 2) return; const s = window.fuzzball.ratio(w, t) + Math.min(3, Math.log(n + 1)); if (s > bs) { bs = s; best = t; } });
   return bs >= 82 ? best : w;
 }
 const _hsnExpandAI = hsnExpand;
-hsnExpand = function (q) { return _hsnExpandAI(q).map(hsnFix); };
+hsnExpand = function (q) {
+  // plural trade words take their singular's synonyms too ("pickles" -> pickle)
+  const extra = String(q).toLowerCase().split(/[^a-z]+/).map(w => [w.replace(/ies$/, 'y'), w.replace(/s$/, ''), w.replace(/es$/, '')].find(x => x !== w && HSN_SYN[x])).filter(Boolean).map(w => HSN_SYN[w]).join(' ');
+  return _hsnExpandAI(q + (extra ? ' ' + extra : '')).map(hsnFix);
+};
 const _hsnSearchAI = hsnSearch;
 hsnSearch = function (q, biz, opt) {
   opt = opt || {};
