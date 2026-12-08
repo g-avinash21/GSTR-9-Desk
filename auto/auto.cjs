@@ -10,10 +10,10 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.4.0'
+const VERSION = '1.5.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
-const PROTO = 4;
+const PROTO = 5;
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -425,6 +425,12 @@ async function tallyVouchers(company, fy) {
 async function tallySync(q) {
   const company = q.company === CURRENT ? '' : (q.company || ''), fy = q.fy;
   if (!/^\d{4}-\d{2}$/.test(fy || '')) throw new Error('FY (like 2025-26) is needed');
+  // already read for this GSTIN and year (saved in the client folder): use that file, Tally is not touched again
+  if (q.gstin && !q.fresh) {
+    const dir0 = clientDir(q.name || company || q.gstin, q.gstin, fy), f0 = path.join(dir0, 'Tally_AnnualComputation_' + q.gstin + '_FY' + fy + '.json');
+    if (fs.existsSync(f0)) { const buf = fs.readFileSync(f0); log('tally: already read, using', f0);
+      return { ok: true, reused: true, savedAt: fs.statSync(f0).mtimeMs, company: q.name || company, gstin: q.gstin, gstins: [q.gstin], fy, dir: dir0, files: [{ name: path.basename(f0), b64: buf.toString('base64') }] }; }
+  }
   prog('gstin', 'Company and GSTIN');
   const gstins = await tallyGstins(company);
   let gstin = q.gstin || (gstins.length === 1 ? gstins[0] : '');
@@ -743,7 +749,7 @@ function serve() {
           const dl = (body && body.downloads) || process.env.G9_DOWNLOADS || path.join(os.homedir(), 'Downloads');
           ASSIST = { since: Date.now(), dl, dir, files: [], gstin: want };
           if (want) ACTIVE_FY[want] = fy;
-          if (process.platform === 'win32') require('child_process').spawn('cmd', ['/c', 'start', '', 'msedge', CFG.portal.login], { detached: true, stdio: 'ignore' }).unref();
+          if (process.platform === 'win32' && !(body && body.check)) require('child_process').spawn('cmd', ['/c', 'start', '', 'msedge', CFG.portal.login], { detached: true, stdio: 'ignore' }).unref();
           log('assist: watching', dl, 'into', dir);
           return send(res, 200, { ok: true, dl, dir });
         }
