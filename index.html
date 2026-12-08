@@ -780,6 +780,8 @@ body.mode-auto .side-note > .lead { display: none; }
 .icai-body li { font-size: 13px; line-height: 1.5; color: var(--ink); }
 .icai-src { display: block; margin-top: 8px; font-size: 11.5px; color: var(--mut); }
 @media print { .icai-body { background: none; border-left-color: #999; } }
+.h6sel { display: block; width: 100%; min-width: 180px; margin-top: 4px; font-size: 12px; padding: 4px 6px; }
+.mem-l { color: var(--accent, #2563eb); margin-bottom: 2px; }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -24673,8 +24675,12 @@ function parseFinancials(rows, meta) {
   return Object.assign(_fs(rows), { pan: pm ? pm[1].toUpperCase() : '', name, scan, made: src.trim() });
 }
 function _fs(rows) {
-  const pick = re => { for (const r of rows) { const items = r.items; for (let i = 0; i < items.length; i++) { if (re.test(items[i].s)) { const nn = items.slice(i + 1).map(x => x.s).find(s => /^[\d,]+\.\d\d$/.test(s)); if (nn) return +nn.replace(/,/g, ''); } } } return null; };
-  return { kind: 'FS', head: header(rows), sales: pick(/^(By\s+)?Sales\b|^Revenue from operations/i), purchases: pick(/^(To\s+)?Purchases?\b/i), text: fullText(rows).slice(0, 6000) };
+  // amounts with paise (5,57,49,959.69) or whole rupees with Indian commas (5,57,49,960), as Tally / Excel / Word print them
+  const amt = s => /^\(?-?(\d{1,3}(,\d{2})*,\d{3}|\d{4,})(\.\d{1,2})?\)?$/.test(s) || /^\(?-?\d+\.\d\d\)?$/.test(s);
+  const pick = (re, no) => { for (const r of rows) { const items = r.items; for (let i = 0; i < items.length; i++) { const t = items[i].s.trim(); if (re.test(t) && !(no && no.test(t))) { const nn = items.slice(i + 1, i + 4).map(x => x.s.trim()).find(amt); if (nn) return +nn.replace(/[,()]/g, ''); } } } return null; };
+  const sales = pick(/^(By\s+)?(Sales|Turnover|Net\s+Sales|Revenue\s+from\s+operations)\b/i, /return|tax|gst\s|@|%|promotion|commission|discount|incentive|exempt/i);
+  const purchases = pick(/^(To\s+)?Purchases?\b/i, /return|tax|@|%/i);
+  return { kind: 'FS', head: header(rows), sales, purchases, text: fullText(rows).slice(0, 6000) };
 }
 
 
@@ -25174,11 +25180,14 @@ function gstr9c(S, ev, t9) {
   // Table 5
   // 5A: typed > tax audit report (clause 40, signed by the auditor; one GSTIN only) > P&L printed from Tally
   const tar = S.TAR && S.TAR.turnover && S.TAR.gstins.length <= 1 ? S.TAR.turnover : 0;
-  const fsSales = S.FS && S.FS.sales;
-  const typedA = c.t5 && c.t5.A !== undefined && c.t5.A !== '';
-  const tb = S.TANN && S.TANN.books && +S.TANN.books.sales || 0;
+    const typedA = c.t5 && c.t5.A !== undefined && c.t5.A !== '';
+  // Tally: Sales Accounts group; if this Tally did not give the group, the sales ledgers added up
+  const tb = R2(S.TANN && S.TANN.books && +S.TANN.books.sales || (S.TANN && S.TANN.sales || []).reduce((a, x) => a + (+x.amount || 0), 0));
+  // a scanned copy is used only when it agrees with the Tally books to the rupee (then no digit was misread)
+  const fsScan = S.FS && !S.FS.sales && S.FS.scanSales && tb && Math.abs(S.FS.scanSales - tb) <= 1 ? S.FS.scanSales : 0;
+  const fsSales = (S.FS && S.FS.sales) || fsScan;
   const A = typedA ? +c.t5.A : (tar || fsSales || tb || 0);
-  out.t5.Asource = typedA ? 'typed' : tar ? 'tax audit report' : fsSales ? 'financial statements' : tb ? 'tally books' : 'missing';
+  out.t5.Asource = typedA ? 'typed' : tar ? 'tax audit report' : fsSales ? (fsScan ? 'scanned financial statements, same as Tally' : 'financial statements') : tb ? 'tally books' : 'missing';
   let P = 0;
   // openings are last year's closings: 5B = last year's 5H (unbilled revenue), 5I = last year's 5C (unadjusted advances)
   const prev5 = S.J9C && S.J9C.data && S.J9C.data.table5;
@@ -25217,10 +25226,12 @@ function gstr9c(S, ev, t9) {
   out.t9.Q = { igst: t9['9A'].payable, cgst: t9['9B'].payable, sgst: t9['9C'].payable, cess: t9['9D'].payable };
   out.t9.R = {}; HEADS.forEach(h => out.t9.R[h] = R2(out.t9.Q[h] - P9[h]));
   // Table 12
-  const books = S.BOOKS && S.BOOKS.itc;
+  // ITC in the books: a books file, else the Tally Annual Computation (credit after reversal and ineligible credit, like 7J)
+  const tannItc = (() => { const L = S.TANN && S.TANN.L, o = L && L['total input tax credit after reversal & ineligible input tax credit']; if (!o) return null; const x = ['igst', 'cgst', 'sgst', 'cess'].reduce((a, h) => a + (+o[h] || 0), 0); return x ? R2(x) : null; })();
+  const books = S.BOOKS && S.BOOKS.itc != null ? S.BOOKS.itc : tannItc;
   const E12 = R2(sum(rows['7J']));
   const A12 = c.t12 && c.t12.A !== undefined && c.t12.A !== '' ? +c.t12.A : (books != null ? books : E12);
-  out.t12 = { A: R2(A12), Asource: c.t12 && c.t12.A !== undefined && c.t12.A !== '' ? 'typed' : books != null ? 'books' : 'assumed equal to GSTR-9 7J', B: +((c.t12 || {}).B) || 0, C: +((c.t12 || {}).C) || 0 };
+  out.t12 = { A: R2(A12), Asource: c.t12 && c.t12.A !== undefined && c.t12.A !== '' ? 'typed' : books != null ? (S.BOOKS && S.BOOKS.itc != null ? 'books' : 'tally books') : 'assumed equal to GSTR-9 7J', B: +((c.t12 || {}).B) || 0, C: +((c.t12 || {}).C) || 0 };
   out.t12.D = R2(out.t12.A + out.t12.B - out.t12.C);
   out.t12.E = E12;
   out.t12.F = R2(out.t12.E - out.t12.D);
@@ -25465,11 +25476,11 @@ function checks(R) {
     const byH = {}; (S.HSN.list || []).forEach(x => { const k = String(x.hsn || ''); if (!k) return; (byH[k] = byH[k] || new Set()).add(+x.rate || 0); });
     const multi = Object.keys(byH).filter(k => byH[k].size > 1);
     if (multi.length) add(S.fy === '2025-26' ? 'info' : 'check', 'h-rate', multi.length + ' HSN code' + (multi.length > 1 ? 's' : '') + ' at more than one rate', multi.slice(0, 8).map(k => k + ' (' + [...byH[k]].sort((a, b) => a - b).join('% / ') + '%)').join(', ') + (multi.length > 8 ? ' …' : '') + '.' + (S.fy === '2025-26' ? ' In FY 2025-26 this is expected for goods whose rate changed on 22-Sep-2025: report each rate as a separate line in Table 17.' : ''), 'Confirm the rate in each line against the rate notification for the period of sale; a wrong rate in Tally masters shows up here too.', null, { tg: '9', p: 101 }, 'g9');
-    if (need6 && hs.shortOf6) add('fix', 'h-6', hs.shortOf6 + ' HSN lines have fewer than 6 digits', 'Six digits are mandatory when the preceding year\'s turnover is above ₹5 crore (Notification 78/2020-CT).', 'Correct the HSN codes in Tally stock items and export again.', null, { tg: '9', p: 102 }, 'g9');
+    if (need6 && hs.shortOf6) add('fix', 'h-6', hs.shortOf6 + ' HSN lines have fewer than 6 digits', 'Six digits are mandatory when the preceding year\'s turnover is above ₹5 crore (Notification 78/2020-CT).' + (prevT ? '' : ' Last year\'s GSTR-9 is not in the folder, so this year\'s turnover was used: if last year\'s turnover was ₹5 crore or less, 4 digits are enough; drop last year\'s GSTR-9 to settle it.'), 'On the GSTR-9 tab, Table 17: pick the 6-digit code for each marked line (only codes under the one used are offered). Correct the stock items in Tally too, for next year.', null, { tg: '9', p: 102 }, 'g9');
   }
   // 9C
   if (R.need9c) {
-    if (c9.t5.Asource === 'missing') add('fix', 'c-5a', 'GSTR-9C 5A: turnover as per audited accounts is missing', 'The reconciliation starts from the audited profit and loss account.', 'Drop the financial statements (PDF printed from Tally / Word) or type 5A in the GSTR-9C tab.', null, { tg: '9C', p: 29 }, 'g9c');
+    if (c9.t5.Asource === 'missing') add('fix', 'c-5a', 'GSTR-9C 5A: turnover as per audited accounts is missing', 'The reconciliation starts from the audited profit and loss account.', 'On the Files tab, drop the audited financial statements (PDF) in the box, or type the sales from the audited P&L in 5A on the GSTR-9C tab.', null, { tg: '9C', p: 29 }, 'g9c');
     if (Math.abs(c9.t5.R) > 1) add('fix', 'c-5r', 'GSTR-9C 5R: unreconciled turnover ₹' + fmt(c9.t5.R), 'Turnover in GSTR-9 ₹' + fmt(c9.t5.Q) + ' against audited turnover after adjustments ₹' + fmt(c9.t5.P) + '.', 'Explain it with the adjustments 5B to 5O (unbilled revenue, advances, credit notes, other income in "Sales"), and give the reasons in Table 6.', c9.t5.R, { tg: '9C', p: 76 }, 'g9c');
     if (Math.abs(c9.t7.G) > 1) add('check', 'c-7g', 'GSTR-9C 7G: unreconciled taxable turnover ₹' + fmt(c9.t7.G), '', 'Give the reasons in Table 8.', c9.t7.G, { tg: '9C', p: 84 }, 'g9c');
     const r9 = ['igst', 'cgst', 'sgst', 'cess'].map(h => [h, c9.t9.R[h]]).filter(x => Math.abs(x[1]) > 1);
@@ -25847,7 +25858,7 @@ function buildClient(recs, folderName) {
 }
 
 /* user state, kept per GSTIN and year in this browser */
-const USER_KEYS = ['adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb'];
+const USER_KEYS = ['adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6'];
 function userKey(C) { return 'g9desk:' + (C.gstin || C.folder) + ':' + C.fy; }
 function loadUser(C) { const u = LS.get(userKey(C), {}); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
 function saveUser(C) { const u = {}; USER_KEYS.forEach(k => u[k] = C[k]); LS.set(userKey(C), u); }
@@ -26328,12 +26339,17 @@ function t14Html(R) {
   return '<p class="hint">Only if Tables 10 / 11 have entries. Payable is worked out as Table 10 tax less Table 11 tax; type what was paid.</p><table class="g9"><thead><tr><th>Sr</th><th>Description</th><th>Payable</th><th>Paid</th><th>Difference</th></tr></thead><tbody>' +
     [['A', 'igst', 'Integrated Tax'], ['B', 'cgst', 'Central Tax'], ['C', 'sgst', 'State / UT Tax'], ['D', 'cess', 'Cess']].map(([s, h, n]) => '<tr><td>' + s + '</td><td class="nm">' + n + '</td><td>' + fmt(Math.max(0, pay[h])) + '</td><td><input type="number" step="0.01" data-t14="' + h + '" value="' + (a[h] ? esc(a[h]) : '') + '" style="max-width:140px"></td><td>' + fmt(Math.max(0, pay[h]) - (+a[h] || 0)) + '</td></tr>').join('') + '</tbody></table>';
 }
+function h6Cell(r) {
+  const h = r.h6, nm = c => (HSN.by[c] ? ' ' + hsnTitle(HSN.by[c].d).slice(0, 60) : '');
+  return '<small class="why-in">' + (h.how === 'choose' ? '<b>Pick the 6-digit code</b> (was ' + esc(h.from) + ')' : 'From ' + esc(h.from) + ' · ' + esc(h.how)) + '</small>' +
+    (h.opts.length > 1 || h.how === 'choose' ? '<select class="h6sel" data-h6="' + esc(h.key) + '" aria-label="6-digit HSN for ' + esc(r.desc || h.from) + '"><option value="">' + (h.how === 'picked' ? 'Undo my pick' : 'Choose…') + '</option>' + h.opts.map(c => '<option value="' + c + '"' + (c === r.hsn && h.how === 'picked' ? ' selected' : '') + '>' + c + esc(nm(c)) + '</option>').join('') + '</select>' : '');
+}
 function t17Html(R) {
   const C = APP.clients[APP.cur], hs = R.hs;
   if (!hs) return '<p class="hint">The portal fills Table 17 from GSTR-1 Table 12 (HSN summary of outward supplies). It is mandatory: 6-digit HSN when the preceding year\'s turnover is above ₹5 crore, 4-digit for B2B supplies up to ₹5 crore (only Table 18, inward HSN, is optional). From FY 2025-26 the portal fills it from GSTR-1 Table 12; an HSN whose rate changed on 22 September 2025 goes in two lines, one per rate. Books kept without stock items (accounting-only invoices)? Use the <a href="#" onclick="showTab(8);return false">HSN builder</a> on the HSN finder tab. To check it here, drop the Tally <b>GSTR-1 HSN/SAC Summary</b> Excel export. ' + refLink({ tg: '9', p: 101 }) + '</p>';
-  const fromB = !C.HSN, list = fromB ? R.S.HSN.list : C.HSN.list;
+  const fromB = !C.HSN, list = R.S.HSN.list;
   return '<p class="hint">' + (fromB ? 'Drafted by the HSN builder (books without stock items): ' + hs.count + ' lines. Change it on the <a href="#" onclick="showTab(8);return false">HSN finder</a> tab. ' : (C.HSN.via === 'portal' ? 'From the portal (GSTR-1 Table 12): ' : 'From the Tally HSN/SAC summary: ') + hs.count + ' lines. ') + (R.turnover > 5e7 ? 'Six-digit HSN is mandatory for this turnover.' : 'Four-digit HSN is enough up to ₹5 crore.') + ' ' + refLink({ tg: '9', p: 101 }) + '</p><div class="scroll" style="max-height:420px"><table class="g9"><thead><tr><th>HSN</th><th>Description</th><th>UQC</th><th>Quantity</th><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th></tr></thead><tbody>' +
-    list.map(r => '<tr><td style="color:var(--ink)">' + esc(r.hsn) + (R.turnover > 5e7 && String(r.hsn).length < 6 ? ' <span class="tag-p">6 digits</span>' : '') + '</td><td class="nm">' + esc(r.desc) + '</td><td>' + esc(r.uqc) + '</td><td>' + fmt(r.qty) + '</td><td>' + (r.rate || 0) + '%</td><td>' + fmt(r.val) + '</td><td>' + fmt(r.cgst) + '</td><td>' + fmt(r.sgst) + '</td><td>' + fmt(r.igst) + '</td><td>' + fmt(r.cess) + '</td></tr>').join('') +
+    list.map(r => '<tr><td style="color:var(--ink);text-align:left">' + esc(r.hsn) + (r.h6 ? '' : R.turnover > 5e7 && String(r.hsn).length < 6 ? ' <span class="tag-p">6 digits</span>' : '') + (r.h6 ? h6Cell(r) : '') + '</td><td class="nm">' + esc(r.desc) + '</td><td>' + esc(r.uqc) + '</td><td>' + fmt(r.qty) + '</td><td>' + (r.rate || 0) + '%</td><td>' + fmt(r.val) + '</td><td>' + fmt(r.cgst) + '</td><td>' + fmt(r.sgst) + '</td><td>' + fmt(r.igst) + '</td><td>' + fmt(r.cess) + '</td></tr>').join('') +
     '</tbody><tfoot><tr class="tot"><td></td><td class="nm">Total</td><td></td><td></td><td></td><td>' + fmt(hs.total.val) + '</td><td>' + fmt(hs.total.cgst) + '</td><td>' + fmt(hs.total.sgst) + '</td><td>' + fmt(hs.total.igst) + '</td><td>' + fmt(hs.total.cess) + '</td></tr></tfoot></table></div>';
 }
 function t19Html(R) {
@@ -26371,6 +26387,8 @@ function wireG9() {
   box.querySelectorAll('[data-adjnote]').forEach(inp => inp.onchange = () => { const k = inp.dataset.adjnote; C.adj[k] = C.adj[k] || {}; C.adj[k].note = inp.value; saveUser(C); });
   box.querySelectorAll('[data-clear]').forEach(b => b.onclick = e => { e.stopPropagation(); delete C.adj[b.dataset.clear]; changed('g9'); });
   box.querySelectorAll('[data-choice]').forEach(s => s.onchange = () => { C.choices[s.dataset.choice] = s.value; changed('g9'); });
+  box.querySelectorAll('[data-h6]').forEach(s => s.onclick = e => e.stopPropagation());
+  box.querySelectorAll('[data-h6]').forEach(s => s.onchange = () => hsn6Set(s.dataset.h6, s.value));
   box.querySelectorAll('[data-split]').forEach(inp => inp.onchange = () => {
     const n = inp.dataset.split, k = inp.dataset.key, h = inp.dataset.h, x = inp.value.trim();
     let o;
@@ -26679,6 +26697,62 @@ function renderHandbook() {
   el.querySelectorAll('.hb-toc a').forEach(a => a.onclick = e => { e.preventDefault(); const t = el.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
+/* ---------- 6-digit HSN from a shorter code (turnover above ₹5 crore) ----------
+   Only codes from the GSTN HSN master under the code already used are considered, so the chapter/heading never changes.
+   Filled by itself only when the answer is clear: one 6-digit code under it, one at the line's GST rate, or one that
+   clearly fits the item name. Otherwise the line keeps its code and Table 17 lists the choices for one click. */
+const HSN6_NOISE = /\b(sales?|purchases?|local|inter\s*-?\s*state|intra\s*-?\s*state|igst|cgst|sgst|utgst|gst|taxable|tax|exempt(ed)?|nil|rated|accounts?|a\/c|ledger|domestic|outward|supply|supplies|b2b|b2c|others?|misc\w*)\b|@|\d+(\.\d+)?\s*%|\d+/gi;
+function hsn6Pick(code, desc, rate, fy) {
+  if (typeof hsnLoad !== 'function' || !hsnLoad()) return null;
+  code = String(code || '').replace(/\D/g, '');
+  if (code.length < 2 || code.length >= 6) return null;
+  const kids = HSN.list.filter(o => o.c.length === 6 && o.c.startsWith(code));
+  if (!kids.length) return null;
+  const rateOk = c => { if (rate === null || rate === undefined || rate === '' || typeof ratesInFY !== 'function') return true; const r = ratesInFY(c, fy); return !r || !r.rates.length || r.rates.includes(+rate); };
+  let pool = kids.filter(o => rateOk(o.c)); if (!pool.length) pool = kids;
+  const item = String(desc || '').replace(HSN6_NOISE, ' ').replace(/\s+/g, ' ').trim();
+  const sc = {};
+  if (item.length > 2) hsnSearch(item, APP.hsnBiz, { n: 400 }).forEach(t => { const k = t.o.c.slice(0, 6); if (k.length === 6 && pool.some(p => p.c === k)) sc[k] = Math.max(sc[k] || 0, t.s); });
+  const rk = Object.entries(sc).sort((a, b) => b[1] - a[1]);
+  const opts = rk.map(x => x[0]).concat(pool.map(o => o.c)).filter((v, i, a) => a.indexOf(v) === i).slice(0, 6);
+  if (pool.length === 1) return { code: pool[0].c, why: kids.length === 1 ? 'the only 6-digit code under ' + code : 'the only code under ' + code + ' at ' + rate + '%', opts };
+  if (rk.length && (rk.length === 1 || rk[0][1] >= 1.5 * rk[1][1])) return { code: rk[0][0], why: 'fits "' + item + '"', opts };
+  return { code: null, why: '', opts };
+}
+// R.S.HSN is replaced by a copy (the client's own summary is never changed); picks typed by the person win
+function hsn6Apply(C, R) {
+  if (!R || !R.S || !R.S.HSN || !R.S.HSN.list) return false;
+  if (!(R.checks || []).some(x => x.id === 'h-6') && !Object.keys(C.hsn6 || {}).length) return false;
+  let ch = false;
+  const list = R.S.HSN.list.map(r => {
+    const h = String(r.hsn || '').replace(/\D/g, ''); if (!h || h.length >= 6) return r;
+    const key = h + '|' + (r.desc || '') + '|' + (+r.rate || 0), typed = (C.hsn6 || {})[key];
+    const p = hsn6Pick(h, r.desc, r.rate, C.fy) || { code: null, opts: [] };
+    const to = typed || p.code;
+    const o = Object.assign({}, r, { h6: { from: h, key, opts: p.opts, how: typed ? 'picked' : p.code ? 'auto: ' + p.why : 'choose' } });
+    if (to) { o.hsn = to; ch = true; }
+    else if (p.opts.length) ch = true;
+    return o;
+  });
+  if (!ch) return false;
+  R.S.HSN = Object.assign({}, R.S.HSN, { list });
+  return true;
+}
+const _recomputeH6 = recompute;
+recompute = function () {
+  let R = _recomputeH6.apply(this, arguments);
+  try {
+    const C = APP.clients[APP.cur];
+    if (R && C && hsn6Apply(C, R)) {
+      APP.R = R = GE2.compute(R.S);
+      const auto = R.S.HSN.list.filter(r => r.h6 && /^auto/.test(r.h6.how));
+      if (auto.length) R.checks.push({ sev: 'check', id: 'h-6a', title: auto.length + ' HSN code' + (auto.length > 1 ? 's' : '') + ' made 6 digits by the tool', detail: auto.map(r => r.h6.from + ' → ' + r.hsn + (r.desc ? ' (' + r.desc + ')' : '')).slice(0, 6).join(', ') + (auto.length > 6 ? ' …' : '') + '. Only codes under the one used, at the line\'s GST rate, from the GSTN HSN master.', action: 'Glance at Table 17 on the GSTR-9 tab; change any line from its list. Use the same codes in the portal\'s Table 17.', amt: null, ref: { tg: '9', p: 101 }, tab: 'g9' });
+    }
+  } catch (e) { console.error(e); }
+  return R;
+};
+function hsn6Set(key, code) { const C = APP.clients[APP.cur]; if (!C) return; C.hsn6 = C.hsn6 || {}; if (code) C.hsn6[key] = code; else delete C.hsn6[key]; changed('g9'); }
+
 /* GSTR-9 Desk — Excel working (formulas), GSTR-9C JSON, print, backup, guide, start-up */
 'use strict';
 const XCOL = { val: 'D', cgst: 'E', sgst: 'F', igst: 'G', cess: 'H' };
@@ -26850,7 +26924,7 @@ function exportExcel(mode) {
 
   // HSN
   let hs = null;
-  const hsList = C.HSN ? C.HSN.list : (R.S.HSN && R.S.HSN.list);
+  const hsList = R.S.HSN && R.S.HSN.list;
   if (hsList && hsList.length) {
     hs = new Sheet(); head(hs, 1, 'Table 17 · HSN summary of outward supplies' + (C.HSN ? (C.HSN.via === 'portal' ? ' (portal, GSTR-1 Table 12)' : ' (Tally)') : ' (drafted from rate-wise turnover)'));
     hdr(hs, 4, ['HSN', 'Description', 'UQC', 'Quantity', 'Rate %', 'Taxable value', 'Central tax', 'State/UT tax', 'Integrated tax', 'Cess']); r = 5;
@@ -28052,6 +28126,85 @@ function hbFromPattern(s, C, R) {
   return { lines: out, auto: true, how: (tilted ? 'Only Table 4 is known for the rates (no rate-wise sales in the data).' : s.how || '') + ' HSN split from the pattern in ' + C.HSNP.from.join(', ') + ': each rate\'s value is shared over that rate\'s codes in the same proportion as there' + (tilted ? '; the rate mix is the pattern\'s, tilted so the tax agrees with Table 4' : '') + (C.fy === '2025-26' ? '; codes sit at the rate notified for them before / from 22 September 2025' : '') + '. Quantities move with the value. Check the codes the client no longer deals in.' };
 }
 (function () { const seed = hbSeed; hbSeed = function (C, R) { const s = seed(C, R); return s && !/sales vouchers in Tally: \d+% of the sales value carries an HSN/.test(s.how || '') ? hbFromPattern(s, C, R) : s; }; })();
+
+/* ---------- Smart HSN finder: spelling-tolerant, remembers the office's own codes, checks the rate ----------
+   All on this PC. Three things on top of the word search over the GSTN HSN master:
+   1. Spelling: a word the master does not know ("peper", "turmric") is read as the closest word it does know.
+   2. Office memory: every HSN summary, HSN working, HSN builder line and 6-digit pick the office has used is remembered
+      (item words -> code), so "pepper" finds 0904 the way the office filed it before, with where it was used.
+   3. Rate: give the GST rate charged and codes whose notified rate differs are pushed down. */
+const HSNMEM_KEY = 'g9:hsnmem';
+const hsnNorm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(\d+(\.\d+)?\s*(kg|g|gm|gms|ml|l|ltr|litre|pcs|nos|pkt|pack)s?)\b/g, ' ').replace(/\s+/g, ' ').trim();
+function hsnMem() { if (!APP._hsnmem) APP._hsnmem = LS.get(HSNMEM_KEY, {}); return APP._hsnmem; }
+function hsnLearn(item, code, rate, where) {
+  const k = hsnNorm(item), c = String(code || '').replace(/\D/g, '');
+  if (!k || k.length < 3 || c.length < 4 || /^(sales?|purchases?|total|others?|misc)\b/.test(k) || /@|\d+\s*%/.test(String(item))) return;
+  const M = hsnMem(), e = M[k] = M[k] || { codes: {} }, x = e.codes[c] = e.codes[c] || { n: 0, rate: null, where: '' };
+  x.n++; if (rate !== undefined && rate !== null && rate !== '') x.rate = +rate; if (where) x.where = where; x.at = Date.now();
+}
+function hsnLearnClient(C) {
+  if (!C) return;
+  const w = (C.name || C.gstin || '') + (C.fy ? ', FY ' + C.fy : '');
+  const sig = C.key + '|' + JSON.stringify([C.HSN && C.HSN.list && C.HSN.list.length, C.HSNP && C.HSNP.n, C.hsnb && C.hsnb.lines && C.hsnb.lines.map(l => l.item + l.hsn).join(), C.hsn6]);
+  APP._hsnLearnt = APP._hsnLearnt || {}; if (APP._hsnLearnt[C.key] === sig) return; APP._hsnLearnt[C.key] = sig;
+  ((C.HSN && C.HSN.list) || []).forEach(r => hsnLearn(r.desc, r.hsn, r.rate, w));
+  ((C.HSNP && C.HSNP.list) || []).forEach(r => hsnLearn(r.desc, r.hsn, r.rate, (C.HSNP.from || [])[0] || w));
+  ((C.hsnb && C.hsnb.lines) || []).forEach(l => hsnLearn(l.item, l.hsn, l.rate, w));
+  LS.set(HSNMEM_KEY, hsnMem());
+}
+// unknown word -> closest known word in the master (same first letter, near in length)
+function hsnFix(w) {
+  if (!HSN.df || HSN.df.has(w) || w.length < 4 || /\d/.test(w) || !window.fuzzball) return w;
+  if (!HSN._vocab) { HSN._vocab = {}; HSN.df.forEach((n, t) => { if (t.length >= 3 && !/\d/.test(t)) (HSN._vocab[t[0]] = HSN._vocab[t[0]] || []).push([t, n]); }); }
+  let best = null, bs = 0;
+  (HSN._vocab[w[0]] || []).forEach(([t, n]) => { if (Math.abs(t.length - w.length) > 2) return; const s = window.fuzzball.ratio(w, t) + Math.min(3, Math.log(n + 1)); if (s > bs) { bs = s; best = t; } });
+  return bs >= 82 ? best : w;
+}
+const _hsnExpandAI = hsnExpand;
+hsnExpand = function (q) { return _hsnExpandAI(q).map(hsnFix); };
+const _hsnSearchAI = hsnSearch;
+hsnSearch = function (q, biz, opt) {
+  opt = opt || {};
+  let res = _hsnSearchAI(q, biz, Object.assign({}, opt, { n: Math.max(40, opt.n || 12) }));
+  const qq = hsnNorm(q), rate = opt.rate !== undefined && opt.rate !== '' && opt.rate !== null ? +opt.rate : (APP.hsnRate !== undefined && APP.hsnRate !== '' && !opt.noRate ? +APP.hsnRate : null);
+  if (rate !== null && !isNaN(rate) && typeof ratesInFY === 'function') {
+    const fy = (APP.clients[APP.cur] || {}).fy || '2025-26';
+    res = res.map(r => { const x = ratesInFY(r.o.c, fy); const fit = !x || !x.rates.length ? 1 : x.rates.includes(rate) ? 1.5 : 0.45; return Object.assign({}, r, { s: r.s * fit, rateFit: fit > 1 }); });
+  }
+  // the office's own earlier codes for the same item come first
+  if (qq && !/^\d+$/.test(qq) && window.fuzzball) {
+    const M = hsnMem(), mem = [];
+    Object.keys(M).forEach(k => { const s = window.fuzzball.token_set_ratio(qq, k); if (s < 86) return; Object.entries(M[k].codes).forEach(([c, x]) => { const o = HSN.by[c] || HSN.by[c.slice(0, 6)] || HSN.by[c.slice(0, 4)]; if (o) mem.push({ o: HSN.by[c] ? o : { c, d: o.d }, s: 1000 + s + x.n, mem: { item: k, n: x.n, where: x.where, rate: x.rate } }); }); });
+    const seen = new Set(); mem.sort((a, b) => b.s - a.s);
+    res = mem.filter(m => !seen.has(m.o.c) && seen.add(m.o.c)).slice(0, 3).concat(res.filter(r => !seen.has(r.o.c)));
+  }
+  res.sort((a, b) => b.s - a.s);
+  return res.slice(0, opt.n || 12);
+};
+if (typeof hsnRow === 'function') {
+  const _hsnRowAI = hsnRow;
+  hsnRow = function (r, i) {
+    let h = _hsnRowAI.apply(this, arguments);
+    if (r.mem) h = h.replace('<td class="hdesc">', '<td class="hdesc"><div class="mini mem-l"><b>Your office used this</b> for "' + esc(r.mem.item) + '"' + (r.mem.where ? ' (' + esc(r.mem.where) + ')' : '') + (r.mem.n > 1 ? ', ' + r.mem.n + ' times' : '') + (r.mem.rate !== null && r.mem.rate !== undefined ? ' at ' + r.mem.rate + '%' : '') + '</div>');
+    if (r.rateFit) h = h.replace('<td class="hdesc">', '<td class="hdesc"><span class="pill ok">Rate matches</span> ');
+    return h;
+  };
+}
+// learn whenever a client is worked on; add the rate box to the finder
+const _recomputeAI = recompute;
+recompute = function () { const R = _recomputeAI.apply(this, arguments); try { hsnLearnClient(APP.clients[APP.cur]); } catch (e) { console.error(e); } return R; };
+const _renderHsnAI = renderHsn;
+renderHsn = function () {
+  _renderHsnAI.apply(this, arguments);
+  const q = $('hsnQ'); if (!q || $('hsnRate')) return;
+  const n = Object.keys(hsnMem()).length;
+  const wrap = q.closest('.grid');
+  const d = document.createElement('div');
+  d.innerHTML = '<label>GST rate charged (optional)</label><select id="hsnRate"><option value="">Any rate</option>' + [0, 0.25, 1.5, 3, 5, 12, 18, 28, 40].map(x => '<option value="' + x + '"' + (String(APP.hsnRate) === String(x) ? ' selected' : '') + '>' + x + '%</option>').join('') + '</select>';
+  wrap.appendChild(d); wrap.style.gridTemplateColumns = 'minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,.8fr)'; if (wrap.firstElementChild) wrap.firstElementChild.style.gridColumn = 'auto';
+  const t = wrap.parentNode.querySelector('.card-title .badge'); if (t) t.insertAdjacentHTML('afterend', ' <span class="badge">' + (n ? 'Remembers ' + n + ' item' + (n > 1 ? 's' : '') + ' your office coded' : 'Learns from the HSN summaries you load') + ' · spelling-tolerant</span>');
+  $('hsnRate').onchange = () => { APP.hsnRate = $('hsnRate').value; q.oninput(); };
+};
 
 /* GSTR-9 Desk — the books, voucher by voucher (read from Tally by the helper; nothing is written to Tally here).
    1. Purchases in the books matched against GSTR-2B / Table 8A, invoice by invoice, for the whole year.
