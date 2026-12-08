@@ -28171,11 +28171,21 @@ function hbItemsSplit(C, text) {
   const byRate = {}; let lastRate = null;
   String(text || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
     const h = line.match(/^(?:@\s*)?(\d{1,2}(?:\.\d{1,2})?)\s*%\s*:?\s*$/); if (h) { lastRate = +h[1]; return; } // a heading line: "5%" or "18%:"
-    const p = line.split(/\s*[|,\t]\s*/); const item = p[0];
-    let rate = p.length > 1 && /^\d{1,2}(\.\d{1,2})?%?$/.test(p[1]) ? +p[1].replace('%', '') : lastRate;
-    const w = p.length > 2 ? +String(p[2]).replace(/[^\d.]/g, '') : NaN;
+    // pasted from Excel the cells come tab-separated, in any order: the item (words), an HSN (4-8 digits),
+    // a GST rate (a slab, with or without %), and a weight (any other number: a % or a value)
+    const p = line.split(/\s*[|\t]\s*|\s*,\s+|\s*,(?=\D)/).map(x => x.trim()).filter(Boolean);
+    let item = '', hsn = '', rate = null, w = null;
+    const SL = [0, 0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28, 40];
+    p.forEach(c => {
+      const n = c.replace(/[₹,\s]/g, '');
+      if (/[A-Za-z]/.test(c) && !item) item = c;
+      else if (/^\d{4}(\d{2}){0,2}$/.test(n) && !hsn && !/%/.test(c)) hsn = n;
+      else if (/^\d{1,2}(\.\d{1,2})?%?$/.test(n) && rate === null && SL.includes(+n.replace('%', ''))) rate = +n.replace('%', '');
+      else if (/^\d+(\.\d+)?%?$/.test(n) && w === null) w = +n.replace('%', '');
+    });
+    if (rate === null) rate = lastRate;
     if (rate === null || !item) return;
-    (byRate[rate] = byRate[rate] || []).push({ item, w: isFinite(w) && w > 0 ? w : null });
+    (byRate[rate] = byRate[rate] || []).push({ item, hsnGiven: hsn, w: w > 0 ? w : null });
   });
   const rates = Object.keys(byRate); if (!rates.length) return 'Nothing read. Type a rate line (5%) and the items under it, or "item, rate" on each line.';
   const msg = [];
@@ -28186,7 +28196,7 @@ function hbItemsSplit(C, text) {
     items.forEach(it => {
       // the item's words decide the code; the rate only chooses between codes under the same heading
       const sug = hbSuggest(it.item, need6, rate, hbDate({ rate }, C)) || '', plain = (hsnSearch(it.item, APP.hsnBiz || '', { n: 1, noRate: true })[0] || {}).o;
-      it.hsn = plain && sug && String(plain.c).slice(0, 4) !== sug.slice(0, 4) ? String(plain.c) : sug;
+      it.hsn = it.hsnGiven || (plain && sug && String(plain.c).slice(0, 4) !== sug.slice(0, 4) ? String(plain.c) : sug);
       it.pw = it.hsn ? P.filter(x => String(x.hsn).slice(0, 4) === it.hsn.slice(0, 4) && +x.rate === rate).reduce((s, x) => s + (+x.val || 0), 0) : 0;
     });
     // two items under one heading share that heading's weight, not double it
@@ -28211,7 +28221,7 @@ hbHtml = function () {
   let h = _hbHtmlIL.apply(this, arguments);
   const C = APP.clients[APP.cur]; if (!C || !APP.R || C.HSN) return h;
   const box = '<details class="hb-il"' + (APP.hbIlOpen ? ' open' : '') + '><summary><b>Know what the client sells? List the items per rate</b> and each rate\'s sales are shared over them (totals stay the same)</summary>' +
-    '<p class="hint">One item per line under a rate line, or "item, rate" on each line. Add a weight if you know roughly how much it sells (a % or a value): <code>Pepper, 5, 40</code>. Without weights: last year\'s HSN pattern if loaded, else equal shares. HSN codes are suggested at that rate.</p>' +
+    '<p class="hint">Type, or <b>paste straight from Excel</b> (columns in any order: item, HSN, rate, weight). One item per line under a rate line, or the rate on each line. Add a weight if you know roughly how much it sells (a % or a value): <code>Pepper, 5, 40</code>. Without weights: last year\'s HSN pattern if loaded, else equal shares. HSN codes are suggested at that rate.</p>' +
     '<textarea id="hbIl" rows="6" placeholder="5%&#10;Pepper&#10;Dry ginger&#10;Turmeric&#10;18%&#10;Sharbat, 18, 60&#10;Soups, 18, 40">' + esc(APP.hbIl || '') + '</textarea><div class="row" style="margin-top:8px"><button class="sm p" id="hbIlGo">Share the sales over these items</button><span class="hint" id="hbIlMsg" style="margin:0"></span></div></details>';
   return h.replace(/<\/div>\s*$/, box + '</div>');
 };
