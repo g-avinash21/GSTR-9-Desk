@@ -25947,12 +25947,27 @@ async function intake(list, opts) {
   const built = [];
   for (const g of names) {
     const recs = [];
-    for (const x of groups[g]) { recs.push(await readOne(x.file, x.path)); done++; if (done % 3 === 0) busy(done + ' of ' + total + (many ? ' · ' + g : '')); }
+    for (const x of groups[g]) { if (total <= 3) busy('Reading ' + x.file.name + (/\.pdf$/i.test(x.file.name) ? ' (a scanned PDF takes a few seconds)' : '') + '…'); recs.push(await readOne(x.file, x.path)); done++; if (done % 3 === 0) busy(done + ' of ' + total + (many ? ' · ' + g : '')); }
     const useful = recs.some(r => ['G1', 'G1M', 'G3Y', 'G3M', 'G9', 'BACKUP', 'TANN', 'TUNC'].includes(r.kind));
-    if (!useful) { if (!many) { importMsg('bad', '<b>Nothing imported.</b> None of these is a GST portal summary or a Tally GST export: ' + recs.map(r => esc(r.name) + ' (' + esc(r.note) + ')').join(', ') + '. The earlier import is unchanged.'); return; } continue; }
+    // only side files (P&L, 8A, HSN, last year's return …) while a client is open: they belong to that client
+    const open = APP.cur && APP.clients[APP.cur];
+    if (!useful && !many && open && open._recs) {
+      const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
+      if (!other.length) {
+        const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
+        C2.key = open.key; loadUser(C2); APP.clients[C2.key] = C2;
+        openClient(C2.key);
+        const got = C2.files.filter(f => recs.some(r => r.name === f.name));
+        const t = got.map(f => esc(f.name) + ' (' + esc(f.label || f.note || f.kind) + ')').join(', ');
+        importMsg('ok', 'Added to <b>' + esc(open.name || open.gstin) + '</b>: ' + t + '.');
+        notify('Added to ' + (open.name || open.gstin) + ': ' + got.map(f => f.name).join(', '));
+        return;
+      }
+    }
+    if (!useful) { if (!many) { notify('Nothing imported: open the client first, then add this file.'); importMsg('bad', '<b>Nothing imported.</b> None of these is a GST portal summary or a Tally GST export: ' + recs.map(r => esc(r.name) + ' (' + esc(r.note) + ')').join(', ') + '. The earlier import is unchanged.'); return; } continue; }
     for (const part of splitByGstin(recs)) {
       if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC']).includes(r.kind))) continue;
-      const C = buildClient(part, g);
+      const C = buildClient(part, g); C._recs = part;
       loadUser(C);
       if (C.backup) { applyBackup(C, C.backup); }
       // two folders read in this run with returns of the same GSTIN and year: keep both, flag both
