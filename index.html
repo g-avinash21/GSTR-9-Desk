@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 8 Dec 2026</span>
+        <span class="cd-date">Last updated 9 Dec 2026</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -25968,7 +25968,7 @@ function buildClient(recs, folderName) {
 }
 
 /* user state, kept per GSTIN and year in this browser */
-const USER_KEYS = ['adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6', 'itcyr'];
+const USER_KEYS = ['adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6', 'itcyr', 'reconDone'];
 function userKey(C) { return 'g9desk:' + (C.gstin || C.folder) + ':' + C.fy; }
 function loadUser(C) { const u = LS.get(userKey(C), {}); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
 function saveUser(C) { const u = {}; USER_KEYS.forEach(k => u[k] = C[k]); LS.set(userKey(C), u); }
@@ -29082,6 +29082,110 @@ recompute = function () {
   return R;
 };
 
+/* ---------- "GSTR-3B vs GSTR-1 vs Books" workbook (Office Desk) ----------
+   Read as a source: month by month, what GSTR-3B and GSTR-1 say as filed and what the books (Tally) say, each as
+   taxable value, exempt / nil value and tax by head. It gives this tool two things it otherwise lacks without Tally:
+   the books' outward figures (so Tables 4 and 5 follow the books, as they should), and the month in which each
+   difference arose (so the explanation names the month and the cause).
+   Rule for Tables 4 and 5: when the books' tax agrees with the tax declared in GSTR-3B (to ₹10 a head), the books are
+   consistent with what was paid, and Table 4 (taxable and tax) and Table 5 (exempt / nil) are taken from them, once,
+   as the tool's figures with a note; typing over them, or "Undo", puts GSTR-1 back. Tax is never added this way:
+   if the books show more tax than was paid, that is a finding (pay with DRC-03), not a silent change. */
+const RC_H = ['igst', 'cgst', 'sgst', 'cess'];
+const RC_M = ['APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER', 'JANUARY', 'FEBRUARY', 'MARCH'];
+function parseRecon(rows) {
+  const cell = (r, i) => (rows[r] && rows[r][i] !== undefined && rows[r][i] !== null) ? rows[r][i] : '';
+  const top = rows.slice(0, 3).map(r => (r || []).join(' ')).join(' ');
+  if (!/GSTR-3B\s*vs\s*GSTR-1\s*vs\s*BOOKS/i.test(top)) return null;
+  const gstin = (top.match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [''])[0], fy = (top.match(/FY\s*(\d{4}-\d{2})/) || ['', ''])[1];
+  const name = String(cell(0, 0)).replace(/^.*?BOOKS\s*[—-]\s*/i, '').trim();
+  const block = re => {
+    const at = rows.findIndex(r => re.test(String((r || [])[0] || ''))); if (at < 0) return null;
+    const months = [];
+    for (let i = at + 1; i < Math.min(rows.length, at + 20); i++) {
+      const m = String(cell(i, 0)).toUpperCase().trim(); if (!RC_M.includes(m)) { if (months.length && /TOTAL/i.test(m)) break; continue; }
+      const n = k => +cell(i, k) || 0;
+      months.push({ m, taxable: n(1), exempt: n(2), igst: n(3), cgst: n(4), sgst: n(5), cess: n(6) });
+    }
+    return months.length ? months : null;
+  };
+  const g3 = block(/^GSTR-3B AS FILED/i), g1 = block(/^GSTR-1 AS FILED/i), books = block(/^BOOKS/i);
+  if (!g3 && !g1 && !books) return null;
+  return { kind: 'RECON', head: { gstin, fy, name }, g3, g1, books };
+}
+const rcSum = (L, k) => R2((L || []).reduce((s, x) => s + (k === 'tax' ? RC_H.reduce((t, h) => t + x[h], 0) : x[k]), 0));
+// reading: an Excel that nothing else claimed
+const _readOneRCN = readOne;
+readOne = async function (file, path) {
+  const rec = await _readOneRCN.apply(this, arguments);
+  if (rec.kind && rec.kind !== 'skip') return rec;
+  if (!/\.(xlsx|xlsm|xls)$/i.test(rec.name)) return rec;
+  try {
+    const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
+    for (const sn of wb.SheetNames) { const d = parseRecon(GP.sheetRows(wb.Sheets[sn], XLSX)); if (d) { rec.kind = 'RECON'; rec.data = d; rec.gstin = d.head.gstin; rec.fy = d.head.fy; rec.note = ''; rec.label = 'GSTR-3B vs GSTR-1 vs Books, month by month (' + [d.g3 && 'GSTR-3B', d.g1 && 'GSTR-1', d.books && 'books'].filter(Boolean).join(', ') + ')'; break; } }
+  } catch (e) {}
+  return rec;
+};
+const _buildClientRCN = buildClient;
+buildClient = function (recs, folder) {
+  const C = _buildClientRCN.apply(this, arguments);
+  recs.filter(r => r.kind === 'RECON').forEach(r => { const f = C.files.find(x => x.name === r.name);
+    if ((!r.gstin || r.gstin === C.gstin) && (!r.fy || r.fy === C.fy)) { C.RECON = r.data; if (f) { f.used = 'used'; f.note = 'Books\' outward figures and the month-wise differences.'; } }
+    else if (f) { f.used = 'other'; f.note = 'For ' + (r.gstin || '') + ' FY ' + (r.fy || '') + '; not this client.'; } });
+  return C;
+};
+// what each month's gap means, in words
+function reconFindings(D) {
+  const out = []; if (!D) return out;
+  const by = (L, m) => (L || []).find(x => x.m === m) || null, tax = x => x ? RC_H.reduce((s, h) => s + x[h], 0) : 0;
+  RC_M.forEach(m => {
+    const a = by(D.g3, m), g = by(D.g1, m), b = by(D.books, m); if (!a || !g || !b) return;
+    const v3 = a.taxable + a.exempt, v1 = g.taxable + g.exempt, vb = b.taxable + b.exempt, t3 = tax(a), t1 = tax(g), tb = tax(b), nm = m[0] + m.slice(1).toLowerCase();
+    if (t1 < t3 - 10 && Math.abs(tb - t3) <= 10) out.push({ sev: 'check', m: nm, amt: t3 - t1, t: nm + ': GSTR-1 is short by ₹' + fmt(vb - v1) + ' value and ₹' + fmt(t3 - t1) + ' tax', d: 'GSTR-3B and the books agree for ' + nm + '; GSTR-1 left part of the month out. The tax was paid in GSTR-3B, so nothing more is payable. The window to add them to GSTR-1 for this year closed on 30 November after the year.', a: 'GSTR-9 Table 4 follows the books, so these supplies are included there. Keep the month\'s working: the officer will see GSTR-9 above GSTR-1.' });
+    else if (t1 > t3 + 10) out.push({ sev: 'fix', m: nm, amt: t1 - t3, t: nm + ': GSTR-1 shows ₹' + fmt(t1 - t3) + ' more tax than GSTR-3B paid', d: 'Tax declared in GSTR-1 was not paid in that month\'s GSTR-3B' + (Math.abs(tb - t1) <= 10 ? ', and the books agree with GSTR-1.' : '.'), a: 'If it was paid in a later month\'s GSTR-3B, it shows in Table 9 / 14; otherwise pay through DRC-03 with interest before filing.' });
+    else if (tb > t3 + 10) out.push({ sev: 'fix', m: nm, amt: tb - t3, t: nm + ': the books show ₹' + fmt(tb - t3) + ' more tax than GSTR-3B', d: 'Sales in the books carry more tax than was declared.', a: 'Find the bills (entered or changed after filing?). Short tax is paid with DRC-03 and interest; the supplies go in Table 4 or 10.' });
+    if (Math.abs(tb - t3) <= 10 && Math.abs(vb - v3) > 1000 && Math.abs(t1 - t3) <= 10) out.push({ sev: 'info', m: nm, amt: null, t: nm + ': GSTR-3B value ₹' + fmt(v3) + ', books ₹' + fmt(vb) + ' (tax agrees)', d: 'The value in GSTR-3B was entered differently from the books, but the tax is the same.', a: 'No tax effect. GSTR-9 Tables 4 and 5 follow the books.' });
+  });
+  const eb = rcSum(D.books, 'exempt'), e1 = rcSum(D.g1, 'exempt'), e3 = rcSum(D.g3, 'exempt');
+  if (eb > 1000 && eb - e1 > 1000) out.push({ sev: 'check', m: 'Year', amt: null, t: 'Exempt / nil sales ₹' + fmt(eb) + ' in the books; GSTR-1 shows ' + (e1 ? '₹' + fmt(e1) : 'nil') + ', GSTR-3B ' + (e3 ? '₹' + fmt(e3) : 'nil'), d: 'Exempt and nil-rated sales were reported as taxable (at 0%) in GSTR-1' + (e3 < eb - 1000 ? ' and only partly as exempt in GSTR-3B' : '') + '. No tax depends on it, but GSTR-9 separates them: Table 4 is taxable supplies only, Table 5D / 5E is exempt and nil.', a: 'Tables 4 and 5 follow the books (exempt in 5D). Check whether part of it is nil-rated (5E) rather than exempt.' });
+  return out;
+}
+const _recomputeRCN = recompute;
+recompute = function () {
+  const C = APP.clients[APP.cur];
+  let R = _recomputeRCN.apply(this, arguments);
+  try {
+    const D = C && C.RECON; if (!R || !D || !D.books) return R;
+    const books = { taxable: rcSum(D.books, 'taxable'), exempt: rcSum(D.books, 'exempt') }; RC_H.forEach(h => books[h] = rcSum(D.books, h));
+    const paid3 = {}; RC_H.forEach(h => paid3[h] = rcSum(D.g3, h));
+    const agrees = D.g3 && RC_H.every(h => Math.abs(books[h] - paid3[h]) <= 10);
+    // once: Tables 4 and 5 from the books, when the books agree with the tax paid
+    if (agrees && !C.reconDone && !C.TANN) {
+      const rw = R.rows, x = (k, h) => +((rw[k] || {})[h] || 0), typed = k => C.adj[k] && ['val', ...RC_H].some(h => +C.adj[k][h]);
+      if (!typed('4A') && !typed('5D')) {
+        const cur = h => x('4N', h) - x('4G', h) - x('4G1', h);
+        const d4 = { val: R2(books.taxable - cur('val')) }; RC_H.forEach(h => d4[h] = R2(books[h] - cur(h)));
+        const d5 = R2(books.exempt - (x('5D', 'val') + x('5E', 'val') + x('5F', 'val')));
+        const note = 'From the books (3B vs GSTR-1 vs Books workbook): taxable ₹' + fmt(books.taxable) + ', exempt / nil ₹' + fmt(books.exempt);
+        if (Math.abs(d4.val) >= 1 || RC_H.some(h => Math.abs(d4[h]) >= 1)) C.adj['4A'] = Object.assign({ note }, d4);
+        if (Math.abs(d5) >= 1) C.adj['5D'] = { val: d5, note };
+        C.choices.basis45 = C.choices.basis45 || 'g1';
+        C.reconDone = { at: Date.now(), d4, d5 };
+        saveUser(C);
+        R = _recomputeRCN.apply(this, arguments);
+      }
+    }
+    reconFindings(D).forEach((f, i) => R.checks.push({ sev: f.sev, id: 'rc-' + i, title: f.t, detail: f.d, action: f.a, amt: f.amt, ref: { tg: '9', p: 30 }, tab: 'g9' }));
+    if (C.reconDone) R.checks.push({ sev: 'check', id: 'rc-books', title: 'Tables 4 and 5 follow the books (from the 3B vs GSTR-1 vs Books workbook)', detail: 'The books\' tax agrees with the tax declared in GSTR-3B for every head, so the books are taken as the year\'s supplies: Table 4 taxable ₹' + fmt(books.taxable) + ' with its tax, Table 5D exempt / nil ₹' + fmt(books.exempt) + '. The change is in rows 4A and 5D with a note; GSTR-1 as filed stays visible as the source.', action: 'Glance at 4A and 5D on the GSTR-9 tab. To go back to GSTR-1 as filed, clear the figures typed in 4A and 5D.', amt: null, ref: { tg: '9', p: 30 }, tab: 'g9' });
+    else if (!agrees && D.g3) R.checks.push({ sev: 'check', id: 'rc-noagree', title: 'Books\' tax does not agree with GSTR-3B, so Tables 4 and 5 stay on GSTR-1', detail: RC_H.filter(h => Math.abs(books[h] - paid3[h]) > 10).map(h => h.toUpperCase() + ': books ₹' + fmt(books[h]) + ', GSTR-3B ₹' + fmt(paid3[h])).join('; ') + '.', action: 'Settle the month-wise differences first; the tool takes the books only when they agree with the tax paid.', amt: null, ref: { tg: '9', p: 30 }, tab: 'g9' });
+    // without the GSTR-3B file, Table 9 has nothing to compare: say the file is missing once, not per head
+    if (!C.G3) R.checks = R.checks.filter(x => !/^t9g-/.test(x.id));
+    // the workbook gives the books' sales; Tally is still the source for the credit splits
+    const ft = R.checks.find(x => x.id === 'f-tann'); if (ft) { ft.sev = 'check'; ft.title = 'Sales are from the books workbook; Tally is still needed for the credit side'; ft.detail = 'The 3B vs GSTR-1 vs Books workbook covers outward supplies only. The credit splits (6B, 6C/6D, Table 7 by rule) come from the Tally Annual Computation.'; }
+  } catch (e) { console.error(e); }
+  return R;
+};
+
 /* GSTR-9 Desk — machine learning on the client's own books, offline and explained.
    1. Fuzzy matching (fuzzball.js, MIT): the same bill written two ways in the books and in GSTR-2B ("INV/123/25-26" vs "123").
    2. Unusual bills (Isolation Forest, ml-isolation-forest by mljs, MIT): learned from this client's own vouchers;
@@ -29524,6 +29628,8 @@ const EZ = [
   ['i-6b', 'All credit is shown as inputs.', 'Helps Table 18 and GSTR-9C; optional, so you can skip it.', 'Optional: if there are capital goods or services, split them in Table 6.'],
   ['lf', 'Late fee applies.', 'Filing after 31 December costs a daily late fee.', 'Nothing to do in the tool; pay it while filing.'],
   ['o-short', 'Less tax paid than the sales need.', 'Tax short-paid on sales is payable with interest.', 'Pay the difference with DRC-03 before filing GSTR-9.'],
+  ['rc-books', 'Tables 4 and 5 now follow the books (the tax in the books agrees with what was paid).', 'GSTR-9 reports the year\'s actual supplies; the books are the truth when their tax matches GSTR-3B.', 'Glance at rows 4A and 5D on the GSTR-9 tab. Clear them to go back to GSTR-1.'],
+  ['rc-noagree', 'The books\' tax and GSTR-3B do not agree, so the tool kept GSTR-1 for Tables 4 and 5.', 'Taking the books would change tax without knowing which is right.', 'Settle the month-wise differences listed here first.'],
   ['tb-44', 'Turnover is near ₹2 crore / ₹5 crore limits.', 'Above ₹2 crore GSTR-9 is compulsory; above ₹5 crore GSTR-9C too.', 'Check whether GSTR-9 / GSTR-9C is required for this PAN.']
 ];
 const ezOf = id => { let best = null; EZ.forEach(e => { if (String(id).startsWith(e[0]) && (!best || e[0].length > best[0].length)) best = e; }); return best; };
@@ -29532,7 +29638,7 @@ function ezApply() { document.body.classList.toggle('ez', !!APP.ez); const b = $
 function ezToggle() { APP.ez = !APP.ez; LS.set('g9:ez', APP.ez); ezApply(); try { renderAll(); } catch (e) {} }
 function ezSteps(R) {
   const C = APP.clients[APP.cur] || {}, has = k => !!(R.S && R.S[k]);
-  const files = [['GSTR-9 summary (8A)', has('G9')], ['GSTR-1', has('G1')], ['GSTR-3B', has('G3')], ['Tally', has('TANN')]].concat(R.need9c ? [['Audited P&L', R.c9 && R.c9.t5 && R.c9.t5.Asource !== 'missing']] : []);
+  const files = [['GSTR-9 summary (8A)', has('G9')], ['GSTR-1', has('G1')], ['GSTR-3B', has('G3')], ['Tally / books', has('TANN') || !!(C && C.RECON)]].concat(R.need9c ? [['Audited P&L', R.c9 && R.c9.t5 && R.c9.t5.Asource !== 'missing']] : []);
   const miss = files.filter(f => !f[1]), todo = R.checks.filter(x => x.sev === 'fix' || x.sev === 'check').length;
   const st = (n, t, ok, body, btn) => '<div class="ez-step' + (ok ? ' ok' : '') + '"><div class="ez-n">' + (ok ? '✓' : n) + '</div><div><b>' + t + '</b><p>' + body + '</p>' + (btn || '') + '</div></div>';
   return '<div class="ez-steps">' +
@@ -29682,7 +29788,12 @@ function seniorReview(R) {
   // 3. sales
   const d4 = R.bm && R.bm.out ? R.bm.out : null;
   const outGap = R.checks.find(x => x.id === 'b-out');
-  if (!S.TANN) push('Sales (Table 4, 5)', 'Sales could not be compared with the books (Tally not loaded)', 'open', 'Tables 4 and 5 report what was actually supplied in the year; without the books the return only repeats GSTR-1.', 'Load Tally, or tick the sales register against GSTR-1 by hand.', { tg: '9', p: 30 });
+  const RC = C.RECON;
+  if (!S.TANN && RC && RC.books) { const rf = R.checks.filter(x => /^rc-\d/.test(x.id) && x.sev !== 'info');
+    push('Sales (Table 4, 5)', (C.reconDone ? 'Tables 4 and 5 follow the books workbook' : 'Sales compared with the books workbook') + (rf.length ? '; ' + rf.length + ' month-wise point(s): ' + rf.map(x => /^Exempt/.test(x.title) ? 'exempt sales' : x.title.split(':')[0]).join(', ') : ''), rf.some(x => x.sev === 'fix') ? 'open' : 'books',
+      'GSTR-9 reports the year\'s actual supplies. The books are taken when their tax agrees with the tax paid in GSTR-3B; a month where GSTR-1 differs is explained, not hidden.',
+      rf.length ? 'Is the working for each of those months on file (which bills, why GSTR-1 differs)?' : 'Are the books final (after audit entries)?', { tg: '9', p: 30 }); }
+  else if (!S.TANN) push('Sales (Table 4, 5)', 'Sales could not be compared with the books (Tally not loaded)', 'open', 'Tables 4 and 5 report what was actually supplied in the year; without the books the return only repeats GSTR-1.', 'Load Tally, or tick the sales register against GSTR-1 by hand.', { tg: '9', p: 30 });
   else push('Sales (Table 4, 5)', outGap ? 'Books and GSTR-1 differ: ' + outGap.title : 'Sales tax in the books agrees with GSTR-1', outGap ? 'open' : 'proven',
     'Tables 4 and 5 report what was actually supplied in the year. Supplies missed in GSTR-1 go in Table 10 with tax paid through DRC-03; they are not hidden by matching the returns.',
     outGap ? 'Which invoices make up the gap? Were they declared in April-November of next year (Table 10/11), or is tax short?' : 'None.', { tg: '9', p: 30 });
