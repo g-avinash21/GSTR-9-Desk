@@ -10,10 +10,10 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.8.0'
+const VERSION = '1.9.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
-const PROTO = 7;
+const PROTO = 8;
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -321,7 +321,7 @@ const VCH_TABLES = {
   // without bill-wise details, or one that refuses this report, simply gives none.
   bill: { route: 'Voucher.AllLedgerEntries.BillAllocations', fetch: 'AllLedgerEntries.BillAllocations', optional: true, filters: ['NOT $IsCancelled', 'NOT $IsOptional'], fields: [
     ['Guid', 'text'], ['Date', 'date'], ['LedgerName', 'text'], ['Name', 'text'], ['BillType', 'text'], ['Amount', 'amount'],
-    ['if $$IsPurchase:$VoucherTypeName then "P" else if $$IsDebitNote:$VoucherTypeName then "D" else "O"', 'expr', 1]] }
+    ['if $$IsPurchase:$VoucherTypeName then "P" else if $$IsDebitNote:$VoucherTypeName then "D" else if $$IsSales:$VoucherTypeName then "S" else if $$IsCreditNote:$VoucherTypeName then "C" else "O"', 'expr', 1]] }
 };
 function tdlSet(f, type, drop) {
   if (drop) return '""';
@@ -379,9 +379,9 @@ async function tallyLedgerSetup(company) {
   log('ledger GST set-up read for', Object.keys(out).length, 'ledgers', partial ? '(primary group / type of supply not given by this release)' : '');
   return { partial, list: Object.values(out) };
 }
-async function tallyVouchers(company, fy, nMonths) {
+async function tallyVouchers(company, fy, nMonths, start) {
   const y = +String(fy).slice(0, 4), months = [];
-  for (let k = 0; k < (nMonths || 12); k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
+  for (let k = start || 0; k < (start || 0) + (nMonths || 12); k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
   const res = { vch: [], led: [], inv: [], bill: [] }, dropped = {}, NAMES = ['vch', 'led', 'inv', 'bill'];
   for (const name of NAMES) {
     const t = VCH_TABLES[name];
@@ -433,6 +433,47 @@ async function tallyVouchers(company, fy, nMonths) {
   const bills = res.bill.map(r => ({ g: r[0], d: r[1], l: r[2], n: r[3], bt: r[4], a: +r[5] || 0, k: r[6] || '' })).filter(b => b.n);
   return { v: 2, count: vchs.length, partial: Object.keys(dropped), dropped, list: vchs, bills, ledgers };
 }
+/* ---------- Another year's vouchers: next year's April to November (Tables 8C, 10, 11, 13) and last year's October to
+   March (bills that reach 180 days this year, Rule 37). Every request carries its own dates, so the period chosen on
+   Tally's screen does not matter. What matters is where the books are: one company running over the years (the same
+   company answers), or a new company each year ("Sharma Traders 2026-27"): then the other loaded company with the
+   same GSTIN is used. If neither has a voucher in that stretch, it says so (missing) instead of passing it as nil. */
+async function tallyHasVch(company, from, to) {
+  try { const x = await tallyPost(tdlReport(VCH_TABLES.vch, from, to, company, 1), 120000); return tdlError(x) ? 0 : tdlRows(x, VCH_TABLES.vch.fields.length).length; } catch (e) { if (/Stopped|you stopped/.test(e.message)) throw e; return 0; }
+}
+let CO_CACHE = null;
+async function otherYear(company, gstin, fy, nMonths, start, what) {
+  const y = +String(fy).slice(0, 4), f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
+  const from = f8(new Date(y, 3 + start, 1)), to = f8(new Date(y, 3 + start + nMonths, 0));
+  const mon = d => new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' });
+  const span = mon(from) + ' to ' + mon(to);
+  prog('other', what + ': looking for ' + span);
+  const tried = [company || 'the company open in Tally'];
+  let use = (await tallyHasVch(company, from, to)) ? company : null;
+  if (use === null && gstin) {
+    if (!CO_CACHE || Date.now() - CO_CACHE.at > 600000) CO_CACHE = { at: Date.now(), list: await tallyCompanies().catch(() => []) };
+    for (const c of CO_CACHE.list) {
+      if (c.name === CURRENT || c.name === company || !(c.gstins || []).includes(gstin)) continue;
+      tried.push(c.name);
+      if (await tallyHasVch(c.name, from, to)) { use = c.name; break; }
+    }
+  }
+  if (use === null) { log(what, 'not found in', tried.join(', ')); return { fy, months: nMonths, start, missing: true, span, tried }; }
+  const x = await tallyVouchers(use, fy, nMonths, start);
+  log(what, 'read from', use || 'the company open in Tally', x.list.length, 'vouchers');
+  return { fy, months: nMonths, start, span, from: use || '', list: x.list, bills: x.bills };
+}
+const nextMonths = fy => { const ny = +String(fy).slice(0, 4) + 1; return Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3)); };
+async function tallyNext(company, gstin, fy) {
+  const nm = nextMonths(fy); if (!nm) return null;
+  const ny = +String(fy).slice(0, 4) + 1;
+  return otherYear(company, gstin, ny + '-' + String(ny + 1).slice(2), nm, 0, "Next year's April to November");
+}
+async function tallyPrev(company, gstin, fy) {
+  const py = +String(fy).slice(0, 4) - 1;
+  return otherYear(company, gstin, py + '-' + String(py + 1).slice(2), 6, 6, "Last year's October to March");
+}
+const otherOk = (o, nm) => !!o && !o.missing && (nm === undefined || o.months >= nm);
 async function tallySync(q) {
   const company = q.company === CURRENT ? '' : (q.company || ''), fy = q.fy;
   if (!/^\d{4}-\d{2}$/.test(fy || '')) throw new Error('FY (like 2025-26) is needed');
@@ -441,8 +482,21 @@ async function tallySync(q) {
     const dir0 = clientDir(q.name || company || q.gstin, q.gstin, fy), f0 = path.join(dir0, 'Tally_AnnualComputation_' + q.gstin + '_FY' + fy + '.json');
     // reused only when it is complete: an older helper saved the summary without the vouchers (no bill matching,
     // no duplicates, no 6A1/8C), and next year's April-November is added once it has begun
-    let full = false; try { const d0 = JSON.parse(fs.readFileSync(f0, 'utf8')); const ny = +String(fy).slice(0, 4) + 1; full = !!(d0.vch && d0.vch.list && d0.vch.list.length) && (d0.vchNext || new Date() < new Date(ny, 3, 1) || q.noNext); } catch (e) {}
+    let full = false, d0 = null; try { d0 = JSON.parse(fs.readFileSync(f0, 'utf8')); full = !!(d0.vch && d0.vch.list && d0.vch.list.length); } catch (e) {}
     if (fs.existsSync(f0) && !full) log('tally: saved read is incomplete (no vouchers), reading again', f0);
+    // this year is kept as read; only the other-year pieces still missing (or next year's months that have passed since)
+    // are read now and added to the same file
+    if (full && !q.noNext) {
+      const nm = nextMonths(fy), gst = q.gstin, co = company;
+      const needN = nm > 0 && !otherOk(d0.vchNext, nm), needP = !otherOk(d0.vchPrev);
+      if (needN || needP) {
+        try {
+          if (needN) d0.vchNext = await tallyNext(co, gst, fy);
+          if (needP) d0.vchPrev = await tallyPrev(co, gst, fy);
+          fs.writeFileSync(f0, JSON.stringify(d0)); log('tally: added the other-year pieces to', f0);
+        } catch (e) { if (/Stopped|you stopped/.test(e.message)) throw e; log('tally: other-year pieces not read now (' + e.message + '); using the saved file'); }
+      }
+    }
     if (fs.existsSync(f0) && full) { const buf = fs.readFileSync(f0); log('tally: already read, using', f0);
       return { ok: true, reused: true, savedAt: fs.statSync(f0).mtimeMs, company: q.name || company, gstin: q.gstin, gstins: [q.gstin], fy, dir: dir0, files: [{ name: path.basename(f0), b64: buf.toString('base64') }] }; }
   }
@@ -468,13 +522,13 @@ async function tallySync(q) {
   const vch = await tallyVouchers(company, fy).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
   // 8C / 13: bills of this year booked in next year's April to November. Read only once that period has begun,
   // and only the vouchers (purchases are picked in the app by the supplier's bill date).
-  let vchNext = null;
-  const ny = +String(fy).slice(0, 4) + 1, nfy = ny + '-' + String(ny + 1).slice(2), nm = Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3 + 1));
-  if (nm > 0 && !q.noNext) vchNext = await tallyVouchers(company, nfy, nm).then(x => ({ fy: nfy, months: nm, list: x.list, bills: x.bills })).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('next-year vouchers not read', e.message); return null; });
+  const keepGoing = e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('other-year vouchers not read', e.message); return null; };
+  const vchNext = q.noNext ? null : await tallyNext(company, gstin, fy).catch(keepGoing);
+  const vchPrev = q.noNext ? null : await tallyPrev(company, gstin, fy).catch(keepGoing);
   prog('save', 'Saving');
   const r = fyRange(fy);
   const coName = company || q.name || gstin || 'Tally company';
-  const doc = { app: 'GSTR-9 Desk Tally sync', v: 1, made: new Date().toISOString(), company: coName, gstin, gstins, fy, from: r.fromTxt, to: r.toTxt, report: ann.id, xml: ann.xml, books, sales, vch, vchNext };
+  const doc = { app: 'GSTR-9 Desk Tally sync', v: 1, made: new Date().toISOString(), company: coName, gstin, gstins, fy, from: r.fromTxt, to: r.toTxt, report: ann.id, xml: ann.xml, books, sales, vch, vchNext, vchPrev };
   const dir = clientDir(coName, gstin, fy), file = path.join(dir, 'Tally_AnnualComputation_' + (gstin || 'NA') + '_FY' + fy + '.json');
   fs.writeFileSync(file, JSON.stringify(doc));
   log('tally sync', coName, gstin, fy, 'report', ann.id, '->', file);
