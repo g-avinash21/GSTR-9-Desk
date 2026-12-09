@@ -10,10 +10,10 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.7.0'
+const VERSION = '1.8.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
-const PROTO = 6;
+const PROTO = 7;
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
@@ -29,7 +29,9 @@ const DEF = {
     annual: 'https://return.gst.gov.in/returns2/auth/annualreturn'
   },
   loginMinutes: 15,
-  jsonMinutes: 30
+  jsonMinutes: 30,
+  genMinutes: 25,      // files the portal prepares (8A details, HSN): tried again for this long while the rest goes on
+  portalProfile: ''    // the portal's own Edge profile (kept between runs); empty = %LOCALAPPDATA%\\GSTR9Desk\\EdgePortal
 };
 function loadConfig() {
   let c = {};
@@ -553,6 +555,33 @@ async function gotoAnnual(page) {
   await viaMenu();
   if (await rejected(page)) throw new Error('The portal refused the page');
 }
+// what is already in the client folder (or in Downloads, not yet sorted), step by step: those steps are left out
+const HAVE = { dl9: /^GSTR-?9_(?!.*9C).*\.pdf$/i, dl1: /^GSTR-?1(and1A)?_.*\.pdf$/i, dl3: /^GSTR-?3B_.*\.pdf$/i, dl8a: /(_R9_8A|8A.*document|table.?8A).*\.(zip|xlsx?)$/i, dlhsn: /(HSN|table.?12).*\.(zip|xlsx?|csv|json)$/i, json: /^(returns_|GSTR9_).*\.(json|zip)$/i };
+function portalHave(dir, gstin) {
+  const out = {}, look = d => { try { return fs.readdirSync(d); } catch (e) { return []; } };
+  const names = look(dir).concat(look(downloadsDir()).filter(n => !gstin || n.toUpperCase().includes(gstin)));
+  Object.entries(HAVE).forEach(([id, re]) => { const n = names.find(x => re.test(x) && (!gstin || !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(x) || x.toUpperCase().includes(gstin))); if (n) out[id] = n; });
+  return out;
+}
+// the portal's own Edge profile: kept between runs (saved logins, download settings), separate from everyday Edge,
+// so it runs while other Edge windows are open. A session left from another client is caught by the GSTIN check
+// and logged out at the end of each run.
+function portalProfileDir() {
+  const d = CFG.portalProfile || path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'GSTR9Desk', 'EdgePortal');
+  fs.mkdirSync(path.join(d, 'Default'), { recursive: true });
+  const pf = path.join(d, 'Default', 'Preferences'); let cur = {};
+  try { cur = JSON.parse(fs.readFileSync(pf, 'utf8')); } catch (e) {}
+  cur.plugins = Object.assign({}, cur.plugins, { always_open_pdf_externally: true });
+  cur.download = Object.assign({}, cur.download, { prompt_for_download: false, directory_upgrade: true });
+  cur.profile = Object.assign({}, cur.profile, { exit_type: 'Normal', exited_cleanly: true });
+  cur.session = Object.assign({}, cur.session, { restore_on_startup: 5 }); // open fresh, never last run's tabs
+  try { fs.writeFileSync(pf, JSON.stringify(cur)); } catch (e) {}
+  // last run's tabs and windows are not brought back (a restored tab can take the downloads)
+  // and no download history: Edge lists last run's downloads from a folder that no longer exists and closes the window
+  // on the next download (saved logins, in "Login Data", are kept)
+  for (const n of ['Sessions', 'Current Session', 'Current Tabs', 'Last Session', 'Last Tabs', 'History', 'History-journal']) { try { fs.rmSync(path.join(d, 'Default', n), { recursive: true, force: true }); } catch (e) {} }
+  return d;
+}
 async function runPortal(q) {
   const pw = playwright();
   if (!pw) throw new Error('playwright-core is not installed: run "GSTR-9 Desk Auto.bat" once with internet');
@@ -567,11 +596,12 @@ async function runPortal(q) {
   // a fresh, private Edge window each run: no cookies or tabs carried over from another client's session
   // a fresh temporary Edge profile per run: nothing carries over from another client's session, and PDFs are
   // saved as files instead of opening in Edge's viewer (the portal's summaries are PDFs)
-  const prof = path.join(os.tmpdir(), 'g9desk-edge-' + JOB.id);
-  fs.mkdirSync(path.join(prof, 'Default'), { recursive: true });
-  fs.writeFileSync(path.join(prof, 'Default', 'Preferences'), JSON.stringify({ plugins: { always_open_pdf_externally: true }, download: { prompt_for_download: false, directory_upgrade: true }, profile: { exit_type: 'Normal' } }));
+  const prof = q.fresh ? path.join(os.tmpdir(), 'g9desk-edge-' + JOB.id) : portalProfileDir();
+  if (q.fresh) { fs.mkdirSync(path.join(prof, 'Default'), { recursive: true }); fs.writeFileSync(path.join(prof, 'Default', 'Preferences'), JSON.stringify({ plugins: { always_open_pdf_externally: true }, download: { prompt_for_download: false, directory_upgrade: true }, profile: { exit_type: 'Normal' } })); }
   const ctx = await pw.chromium.launchPersistentContext(prof, opts);
-  ctx.close = (orig => async () => { await orig.call(ctx).catch(() => {}); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} })(ctx.close);
+  if (q.fresh) ctx.close = (orig => async () => { await orig.call(ctx).catch(() => {}); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} })(ctx.close);
+  const have = portalHave(dir, want), skip = new Set(q.skip || []);
+  JOB.have = Object.values(have).filter(n => fs.existsSync(path.join(dir, n)));
   JOB.ctx = ctx;
   const seen = new Set();
   // every download in this Edge window is saved into the client folder, whoever clicked it
@@ -645,11 +675,50 @@ async function runPortal(q) {
     if (want && /GSTIN\s*-\s*\d{2}[A-Z]{5}/i.test(head) && !head.toUpperCase().includes('GSTIN - ' + want)) { setStep('dl9', 'failed', 'The GSTR-9 page is of another GSTIN. Nothing saved.'); JOB.status = 'wrong_client'; return; }
     if (/FY\s*-\s*\d{4}-\d{2}/i.test(head) && !new RegExp('FY\\s*-\\s*' + fy).test(head)) { setStep('dl9', 'failed', 'The GSTR-9 page is for another year, not ' + fy + '. Nothing saved.'); JOB.status = 'failed'; return; }
     const dls = [['dl9', /GSTR-9\s*SYSTEM COMPUTED SUMMARY/i, 'DOWNLOAD GSTR-9 SYSTEM COMPUTED SUMMARY (PDF)'], ['dl1', /DOWNLOAD\s*GSTR-1[\/\w\s-]*SUMMARY/i, 'DOWNLOAD GSTR-1/1A/IFF SUMMARY (PDF)'], ['dl3', /DOWNLOAD\s*GSTR-3B\s*SUMMARY/i, 'DOWNLOAD GSTR-3B SUMMARY (PDF)'], ['dl8a', /TABLE\s*8A\s*DOCUMENT/i, 'DOWNLOAD TABLE 8A DOCUMENT DETAILS'], ['dlhsn', /TABLE\s*12\s*OF\s*GSTR-1/i, 'DOWNLOAD TABLE 12 OF GSTR-1/GSTR-1A HSN DETAILS']];
+    const later = [];
+    const portalSays = async () => /try\s*(again\s*)?after|being\s*(generated|prepared)|request\s*(has\s*been\s*)?(accepted|submitted|received)|will\s*be\s*available/i.test(await page.innerText('body').catch(() => ''));
     for (const [id, re, txt] of dls) {
+      if (have[id] && !q.again) { setStep(id, 'skipped', 'Already in the client folder: ' + have[id]); continue; }
+      if (skip.has(id)) { setStep(id, 'skipped', 'Left out (unticked).'); continue; }
       const before = nDl();
+      // files the portal prepares (8A details, HSN): one click to ask for it, then on with the rest; collected at the end
+      if (id === 'dl8a' || id === 'dlhsn') {
+        setStep(id, 'running');
+        try {
+          const btn = page.getByRole('button', { name: re }).or(page.getByRole('link', { name: re })).first();
+          await btn.waitFor({ state: 'visible', timeout: 20000 }); await safeClick(btn, txt);
+          if (await waitFor(() => nDl() > before, 20000)) { setStep(id, 'done'); continue; }
+          setStep(id, 'waiting', (await portalSays()) ? 'The portal is preparing it; the tool asks again while the rest goes on.' : 'No file yet; the tool asks again later.');
+          later.push([id, re, txt]); await page.keyboard.press('Escape').catch(() => {});
+          if (!/SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => ''))) await page.goBack().catch(() => {});
+        } catch (e) { if (/Stopped|Refused/.test(e.message)) throw e; setStep(id, 'waiting', 'Button not found yet; asked again later.'); later.push([id, re, txt]); }
+        continue;
+      }
       await stepAuto(id, page, () => clickDownload(re), 'In Edge click ' + txt + '. The file is saved automatically.', async () => nDl() > before, 5);
     }
-    if (JOB.wantJson) {
+    // back for the prepared files, every two minutes, without holding up anything else
+    const end = Date.now() + CFG.genMinutes * 60000;
+    while (later.length && Date.now() < end && !JOB.cancel) {
+      await sleep((+process.env.G9_GEN_EVERY || 120) * 1000);
+      await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      // back on the GSTR-9 page if the portal moved away (a message page, a timeout)
+      if (!/SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => ''))) {
+        await page.goBack().catch(() => {});
+        if (!/SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => ''))) {
+          try { await gotoAnnual(page); const sel = page.locator('select').filter({ has: page.locator('option', { hasText: fy }) }).first(); await sel.selectOption({ label: fy }); await safeClick(page.getByRole('button', { name: /^\s*SEARCH\s*$/i }).first(), 'SEARCH');
+            const tiles = page.locator('div').filter({ hasText: /GSTR-?9(?!C)\b/ }).filter({ has: page.getByRole('button', { name: /PREPARE[-\s]?ONLINE/i }) }); await safeClick(tiles.last().getByRole('button', { name: /PREPARE[-\s]?ONLINE/i }).first(), 'PREPARE ONLINE');
+            await page.getByText(/SYSTEM COMPUTED SUMMARY/i).first().waitFor({ timeout: 30000 }); } catch (e) { if (/Stopped|Refused/.test(e.message)) throw e; }
+        }
+      }
+      for (const it of later.slice()) {
+        const [id, re, txt] = it, before = nDl();
+        if (JOB.skip === id) { JOB.skip = null; setStep(id, 'skipped'); later.splice(later.indexOf(it), 1); continue; }
+        try { const btn = page.getByRole('button', { name: re }).or(page.getByRole('link', { name: re })).first(); if (await btn.isVisible({ timeout: 8000 }).catch(() => false)) { await safeClick(btn, txt); if (await waitFor(() => nDl() > before, 45000)) { setStep(id, 'done'); later.splice(later.indexOf(it), 1); } } } catch (e) { if (/Stopped|Refused/.test(e.message)) throw e; }
+      }
+    }
+    later.forEach(([id, , txt]) => setStep(id, 'failed', 'The portal did not have it ready in ' + CFG.genMinutes + ' minutes. Later, in Edge: ' + txt + ' (it is sorted into the client folder by itself).'));
+    if (JOB.wantJson && have.json && !q.again) setStep('json', 'skipped', 'Already in the client folder: ' + have.json);
+    else if (JOB.wantJson) {
       const before = nDl();
       await stepAuto('json', page, async () => {
         await gotoAnnual(page);
@@ -671,7 +740,9 @@ async function runPortal(q) {
         throw new Error('JSON not ready');
       }, 'In Edge: GSTR-9 tile > PREPARE OFFLINE > Download > GENERATE JSON FILE TO DOWNLOAD, then "Click here to download - File 1" when it appears.', async () => nDl() > before, CFG.jsonMinutes);
     } else setStep('json', 'skipped', 'Not asked for (tick "Also the GSTR-9 JSON" to get it).');
-    setStep('done', 'done', JOB.files.length + ' file(s) in ' + dir);
+    // log out, so the next client's login starts clean in this kept profile
+    try { const lo = page.getByRole('link', { name: /^\s*Log\s*out\s*$/i }).or(page.getByRole('button', { name: /^\s*Log\s*out\s*$/i })).first(); if (await lo.isVisible({ timeout: 3000 }).catch(() => false)) await lo.click({ timeout: 5000 }); } catch (e) {}
+    setStep('done', 'done', JOB.files.length + ' file(s) in ' + dir + (Object.keys(have).length && !q.again ? '; ' + Object.keys(have).length + ' already there' : ''));
     JOB.status = 'done';
   } catch (e) {
     log('job error', e.message);
@@ -794,12 +865,13 @@ function serve() {
           runPortal(body).catch(e => { log('portal', e.message); if (JOB) { JOB.status = 'failed'; JOB.error = e.message; } });
           await sleep(300); return send(res, 200, { started: true, job: jobView() });
         case '/quit': send(res, 200, { ok: true }); log('closing: asked to stop'); setTimeout(() => process.exit(0), 300); return;
+        case '/portal/have': { const g = String((body && body.gstin) || '').toUpperCase(), fy = (body && body.fy) || ''; return send(res, 200, { have: portalHave(clientDir((body && body.name) || g, g, fy), g) }); }
         case '/portal/job': return send(res, 200, { job: jobView() });
         case '/portal/skip': if (JOB) JOB.skip = body.step || JOB.waiting; return send(res, 200, { job: jobView() });
         case '/portal/stop': if (JOB) { JOB.cancel = true; if (JOB.ctx) JOB.ctx.close().catch(() => {}); } return send(res, 200, { job: jobView() });
         case '/portal/files': {
           if (!JOB) return send(res, 404, { error: 'no job' });
-          const files = JOB.files.map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
+          const files = [...new Set(JOB.files.concat(JOB.have || []))].map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
           return send(res, 200, { files, dir: JOB.dir });
         }
         default: return send(res, 404, { error: 'unknown ' + u.pathname });
