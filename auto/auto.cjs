@@ -1,0 +1,973 @@
+#!/usr/bin/env node
+/* GSTR-9 Desk Auto: a small local helper for Auto mode.
+   - Reads TallyPrime over its own XML port (127.0.0.1:9000), read-only.
+   - Opens Microsoft Edge on the GST portal, waits while a person logs in (password, captcha, OTP),
+     checks that the logged-in GSTIN is the client's, then downloads the GSTR-9 summaries.
+   - Talks to GSTR9_Desk.html only on 127.0.0.1 (loopback). No telemetry, nothing sent anywhere else.
+   - It never files, submits, saves or signs anything on the portal: every click goes through safeClick(),
+     which refuses buttons like FILE, SUBMIT, SAVE, PROCEED, SIGN, EVC, DSC.
+   Usage:  node auto.cjs serve      (what "GSTR-9 Desk Auto.bat" runs)
+           node auto.cjs doctor     (checks Tally, Edge and the setup) */
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const VERSION = '1.9.0'
+// what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
+// small helper change, so the office does not keep downloading it.
+const PROTO = 8;
+const HERE = __dirname;
+
+/* ---------- settings (auto/config.json overrides) ---------- */
+const DEF = {
+  port: 8765,
+  tally: 'http://127.0.0.1:9000',
+  clientsRoot: '', // empty: the Windows Downloads folder of whoever runs it (see downloadsDir)
+  sortDownloads: true,
+  channel: 'msedge',
+  portal: {
+    login: 'https://services.gst.gov.in/services/login',
+    authHint: '/services/auth/',
+    annual: 'https://return.gst.gov.in/returns2/auth/annualreturn'
+  },
+  loginMinutes: 15,
+  jsonMinutes: 30,
+  genMinutes: 25,      // files the portal prepares (8A details, HSN): tried again for this long while the rest goes on
+  portalProfile: ''    // the portal's own Edge profile (kept between runs); empty = %LOCALAPPDATA%\\GSTR9Desk\\EdgePortal
+};
+function loadConfig() {
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')); } catch (e) {}
+  const o = Object.assign({}, DEF, c); o.portal = Object.assign({}, DEF.portal, c.portal || {});
+  if (o.clientsRoot && !path.isAbsolute(o.clientsRoot)) o.clientsRoot = path.resolve(HERE, o.clientsRoot);
+  if (process.env.G9_PORTAL_BASE) { const b = process.env.G9_PORTAL_BASE; o.portal = { login: b + '/services/login', authHint: '/services/auth/', annual: b + '/returns2/auth/annualreturn' }; }
+  if (process.env.G9_TALLY) o.tally = process.env.G9_TALLY;
+  if (process.env.G9_CHANNEL !== undefined) o.channel = process.env.G9_CHANNEL;
+  return o;
+}
+/* the Downloads folder of this PC and user, wherever Windows keeps it (it can be moved to another drive):
+   the "User Shell Folders" entry in the registry, else the usual place under the user's profile */
+function downloadsDir() {
+  if (process.env.G9_DOWNLOADS) return process.env.G9_DOWNLOADS;
+  if (process.platform === 'win32') {
+    try {
+      const out = require('child_process').execSync('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders" /v {374DE290-123F-4565-9164-39C4925E467B}', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
+      const m = out.match(/REG_(?:EXPAND_)?SZ\s+(.+)/); if (m) { const d = m[1].trim().replace(/%([^%]+)%/g, (x, v) => process.env[v] || x); if (fs.existsSync(d)) return d; }
+    } catch (e) {}
+  }
+  return path.join(os.homedir(), 'Downloads');
+}
+const CFG = loadConfig();
+const DL_DIR = downloadsDir(); // where Edge saves; the portal files are sorted from here
+if (!CFG.clientsRoot) CFG.clientsRoot = DL_DIR;
+const LOGDIR = path.join(HERE, 'logs'); fs.mkdirSync(LOGDIR, { recursive: true });
+const logFile = path.join(LOGDIR, 'auto_' + new Date().toISOString().slice(0, 10) + '.log');
+function log(...a) { const line = new Date().toISOString() + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); fs.appendFileSync(logFile, line + '\n'); console.log(line); }
+
+const GSTIN_RE = /(?<![A-Z0-9])(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])(?![A-Z0-9])/g;
+const fyRange = fy => { const y = +String(fy).slice(0, 4); return { from: y + '0401', to: (y + 1) + '0331', fromTxt: '1-Apr-' + y, toTxt: '31-Mar-' + (y + 1) }; };
+const safeName = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
+/* one name per GSTIN, kept in names.json: the first real name heard (the page's trade name, a Tally company, a run).
+   The folder is that name alone, as the person asked: <Downloads>\FY25-26\GSTR-9\Sharma Traders */
+const NAMES_FILE = path.join(HERE, 'names.json');
+let NAMES = {}; try { NAMES = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch (e) {}
+const cleanCo = n => String(n || '').replace(/^The company open in Tally now\s*\((.*)\)$/i, '$1').replace(/[\s\-–(]*(F\.?Y\.?\s*)?20\d{2}\s*[-–/]\s*(20)?\d{2}\)?\s*$/i, '').replace(/\s+/g, ' ').trim();
+function learnName(gstin, name, strong) {
+  gstin = String(gstin || '').toUpperCase(); let nm = safeName(cleanCo(name));
+  if (nm === nm.toUpperCase() && /[A-Z]{3}/.test(nm)) nm = nm.toLowerCase().replace(/(^|[\s(\/.&-])([a-z])/g, (x, a, b) => a + b.toUpperCase()).replace(/\b(Llp|Pvt|Ltd|Huf|Gst)\b/g, w => ({ Llp: 'LLP', Pvt: 'Pvt', Ltd: 'Ltd', Huf: 'HUF', Gst: 'GST' })[w]);
+  if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(gstin) || !name || nm === gstin || nm === 'Client') return;
+  if (NAMES[gstin] && !(strong && NAMES[gstin].weak)) return;
+  const old = NAMES[gstin] && NAMES[gstin].name;
+  NAMES[gstin] = { name: nm, weak: !strong };
+  try { fs.writeFileSync(NAMES_FILE, JSON.stringify(NAMES, null, 2)); } catch (e) {}
+  // folders made under the GSTIN (or a weaker name) before the name was known take the name now
+  try { for (const fyd of fs.readdirSync(CFG.clientsRoot).filter(n => /^FY\d{2}-\d{2}$/.test(n))) for (const kind of ['GSTR-9', 'GSTR-9C']) for (const from of [gstin, old].filter(Boolean)) {
+    const a = path.join(CFG.clientsRoot, fyd, kind, from), b = path.join(CFG.clientsRoot, fyd, kind, nm);
+    if (a !== b && fs.existsSync(a)) { if (!fs.existsSync(b)) fs.renameSync(a, b); else { for (const f of fs.readdirSync(a)) moveInto(path.join(a, f), b); try { fs.rmdirSync(a); } catch (e) {} } log('folder', a, '->', b); }
+  } } catch (e) {}
+}
+function folderName(gstin) {
+  gstin = String(gstin || '').toUpperCase(); const n = NAMES[gstin] && NAMES[gstin].name; if (!n) return gstin || 'Client';
+  // two GSTINs under one name (same business, two States): the second keeps its GSTIN in the folder name
+  const clash = Object.keys(NAMES).some(g => g !== gstin && NAMES[g].name === n && g < gstin);
+  return clash ? n + ' ' + gstin : n;
+}
+const fyShort = fy => 'FY' + String(fy).slice(2, 4) + '-' + String(fy).slice(5, 7);
+function moveInto(src, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const ext = path.extname(src), base = path.basename(src, ext); let dst = path.join(dir, base + ext), k = 2;
+  while (fs.existsSync(dst)) { try { if (fs.statSync(dst).size === fs.statSync(src).size && fs.readFileSync(dst).equals(fs.readFileSync(src))) { fs.unlinkSync(src); return dst; } } catch (e) {} dst = path.join(dir, base + ' (' + k++ + ')' + ext); }
+  try { fs.renameSync(src, dst); } catch (e) { fs.copyFileSync(src, dst); fs.unlinkSync(src); }
+  return dst;
+}
+function clientDir(name, gstin, fy, kind) {
+  learnName(gstin, name, false);
+  const d = path.join(CFG.clientsRoot, fyShort(fy), kind || 'GSTR-9', gstin ? folderName(gstin) : safeName(cleanCo(name)));
+  fs.mkdirSync(d, { recursive: true }); return d;
+}
+/* ---------- portal downloads sorted by themselves ----------
+   Every file the GST portal names with a GSTIN (GSTR1and1A_<GSTIN>_032026.pdf, GSTR3B_..., GSTR9_..., R9_8A_<GSTIN>_1.zip,
+   GSTR-9C ..., <GSTIN>_..._R9C_Output_JSON.json and the like) is moved from Downloads into
+   <Downloads>\FY25-26\GSTR-9\<client> or ...\GSTR-9C\<client>, whenever it was downloaded: before a run, during one, or with the
+   helper closed (it sorts what is waiting when it starts). Only files with a GSTIN in the name are touched; a file still downloading
+   (.crdownload, or still growing) is left until it is complete. */
+function fyOfName(n) {
+  const fy = n.match(/FY\s*(20\d{2})\s*-\s*(\d{2})/i); if (fy) return fy[1] + '-' + fy[2];
+  const p = n.match(/_(0[1-9]|1[0-2])(20\d{2})(?!\d)/); if (p) { const m = +p[1], y = +p[2]; const s = m >= 4 ? y : y - 1; return s + '-' + String(s + 1).slice(2); }
+  return '';
+}
+function fyNow() { const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1; const s = m >= 4 ? y - 1 : y - 2; return s + '-' + String(s + 1).slice(2); } // the annual return being prepared
+const SEEN = {};
+// a file seen for the first time is normally left for one more look (it may still be growing); a run asking for its files
+// right now does not wait three seconds: sizes are taken twice, a moment apart
+function SEEN_FAST() { try { for (const n of fs.readdirSync(DL_DIR)) { try { const st = fs.statSync(path.join(DL_DIR, n)); if (st.isFile() && Date.now() - st.mtimeMs > 1500) SEEN[n] = n + '|' + st.size; } catch (e) {} } } catch (e) {} }
+function sortDownloads() {
+  if (!CFG.sortDownloads) return [];
+  const dl = DL_DIR, moved = [];
+  let names = []; try { names = fs.readdirSync(dl); } catch (e) { return moved; }
+  for (const n of names) {
+    if (!/\.(pdf|xlsx|xls|zip|json|csv)$/i.test(n) || /\.crdownload$|\.tmp$|^~\$/i.test(n)) continue;
+    const g = (n.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [])[0]; if (!g) continue;
+    if (!/^(GSTR|R\d|RET|returns|HSN|IMS|\d{2}[A-Z]{5}\d{4})/i.test(n)) continue; // portal-style names only; a person's own file that mentions a GSTIN stays put
+    const f = path.join(dl, n); let st; try { st = fs.statSync(f); } catch (e) { continue; } if (!st.isFile()) continue;
+    // complete only when the size has not changed since the last look
+    const key = n + '|' + st.size; if (SEEN[n] !== key) { SEEN[n] = key; continue; }
+    const fy = fyOfName(n) || (ACTIVE_FY[g]) || fyNow();
+    const kind = /9C|R9C/i.test(n) ? 'GSTR-9C' : 'GSTR-9';
+    try { const to = moveInto(f, path.join(CFG.clientsRoot, fyShort(fy), kind, folderName(g))); delete SEEN[n]; moved.push(to); log('sorted', n, '->', to); } catch (e) { log('could not sort', n, e.message); }
+  }
+  return moved;
+}
+/* the helper now lives in %LOCALAPPDATA%\GSTR-9 Desk Auto\app. Copies of its zip and the folders unzipped from them pile up in
+   Downloads ("GSTR-9 Desk Auto (4).zip", "GSTR-9 Desk Auto (3)"): they go to the Recycle Bin (recoverable), never deleted outright.
+   Only items with exactly that name and, for folders, the helper's own files inside are touched. */
+function binOldKits() {
+  if (process.platform !== 'win32' || !/\\GSTR-9 Desk Auto\\app$/i.test(HERE)) return;
+  let items = []; try { items = fs.readdirSync(DL_DIR); } catch (e) { return; }
+  const pick = items.filter(n => { const f = path.join(DL_DIR, n);
+    if (/^GSTR-9 Desk Auto ?(\(\d+\))?\.(zip|bat)$/i.test(n)) return true; // the zip, and a .bat saved on its own
+    if (/^GSTR-9 Desk Auto ?(\(\d+\))?$/i.test(n)) { try { return fs.statSync(f).isDirectory() && fs.existsSync(path.join(f, 'auto.cjs')) || fs.existsSync(path.join(f, 'GSTR-9 Desk Auto', 'auto.cjs')); } catch (e) { return false; } }
+    return false; }).map(n => path.join(DL_DIR, n));
+  if (!pick.length) return;
+  const ps = 'Add-Type -AssemblyName Microsoft.VisualBasic; ' + pick.map(f => { const q = f.replace(/'/g, "''"); return 'try { ' + (fs.statSync(f).isDirectory() ? "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('" + q + "','OnlyErrorDialogs','SendToRecycleBin','DoNothing')" : "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('" + q + "','OnlyErrorDialogs','SendToRecycleBin','DoNothing')") + ' } catch {}'; }).join('; ');
+  require('child_process').execFile('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 60000 }, e => log(e ? 'old helper copies: ' + e.message : 'old helper copies moved to the Recycle Bin: ' + pick.map(f => path.basename(f)).join(', ')));
+}
+// a minute after start (the installer window has closed by then), and again every half hour
+setTimeout(() => { try { binOldKits(); } catch (e) {} }, 60000).unref();
+setInterval(() => { try { binOldKits(); } catch (e) {} }, 30 * 60000).unref();
+const ACTIVE_FY = {}; // the year of the run in progress for a GSTIN: files whose name carries no period (the 8A zip) go there
+setInterval(() => { try { sortDownloads(); } catch (e) {} }, 3000).unref();
+
+/* ======================= TallyPrime (read-only XML over HTTP) ======================= */
+/* TallyPrime answers on the same thread that draws its screen, so while it builds an answer its window stops responding.
+   Two things keep that short: one request at a time (a queue, even if two pages ask at once), and a pause after each
+   answer that grows with how long Tally took, so Tally can catch up on its own screen and keystrokes in between. */
+let TALLY_Q = Promise.resolve(), TALLY_LAST = 0;
+/* a Tally read runs in the background; the page asks how far it has got (GET /tally/sync) and can stop it between two requests */
+const SYNC = { running: false, stage: '', detail: '', step: 0, steps: 0, since: 0, at: 0, result: null, error: '', cancel: false };
+const prog = (stage, detail, step, steps) => { Object.assign(SYNC, { stage, detail: detail || '', at: Date.now() }); if (step !== undefined) { SYNC.step = step; SYNC.steps = steps; } };
+function tallyPost(xml, timeoutMs) {
+  const run = TALLY_Q.then(async () => {
+    if (SYNC.running && SYNC.cancel) throw new Error('you stopped reading Tally');
+    const t0 = Date.now();
+    try { return await tallyPost1(xml, timeoutMs); }
+    finally { TALLY_LAST = Date.now() - t0; await new Promise(r => setTimeout(r, Math.min(8000, Math.max(300, TALLY_LAST)))); }
+  });
+  TALLY_Q = run.catch(() => {});
+  return run;
+}
+function tallyPost1(xml, timeoutMs) {
+  return new Promise((res, rej) => {
+    const u = new URL(CFG.tally);
+    const body = Buffer.from(xml, 'utf8');
+    const req = http.request({ hostname: u.hostname, port: u.port || 9000, method: 'POST', path: '/', headers: { 'Content-Type': 'text/xml;charset=utf-8', 'Content-Length': body.length }, timeout: timeoutMs || 60000 }, r => {
+      const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => {
+        const b = Buffer.concat(chunks);
+        // Tally answers in UTF-8, or UTF-16 with a byte-order mark on some setups
+        // Tally answers in UTF-8, or in UTF-16 (with or without a byte-order mark) depending on release and settings
+        let zeros = 0; for (let i = 1; i < Math.min(b.length, 400); i += 2) if (b[i] === 0) zeros++;
+        const t = b[0] === 0xff && b[1] === 0xfe ? b.slice(2).toString('utf16le') : zeros > 50 ? b.toString('utf16le') : b.toString('utf8');
+        res(t.replace(/&#4;/g, ''));
+      });
+    });
+    req.on('timeout', () => { req.destroy(new Error('Tally did not answer in time')); });
+    req.on('error', e => rej(new Error('Tally not reachable at ' + CFG.tally + ' (' + e.message + '). In TallyPrime: F1 Help > Settings > Connectivity > Client/Server configuration: TallyPrime acts as Both or Server, port 9000.')));
+    req.write(body); req.end();
+  });
+}
+const env = (type, id, statics, tdl) => '<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>' + type + '</TYPE><ID>' + id + '</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>' + (statics || '') + '</STATICVARIABLES>' + (tdl || '') + '</DESC></BODY></ENVELOPE>';
+const xesc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const tag = (x, t) => { const m = String(x).match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>', 'i')); return m ? m[1].trim() : ''; };
+const unx = s => String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+
+const CURRENT = '__current__';
+async function tallyCompanies() {
+  // two ways of asking, because releases answer differently; both answers are kept in auto\logs for checking
+  const a = await tallyPost(env('Collection', 'List of Companies', ''), 20000).catch(e => { throw e; });
+  const tdl = '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskCompanies" ISINITIALIZE="Yes"><TYPE>Company</TYPE><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>StartingFrom</NATIVEMETHOD><NATIVEMETHOD>BooksFrom</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>';
+  const b = await tallyPost(env('Collection', 'G9DeskCompanies', '', tdl), 20000).catch(() => '');
+  try { fs.writeFileSync(path.join(LOGDIR, 'tally_companies_raw.xml'), '<!-- List of Companies -->\n' + a + '\n<!-- TDL collection -->\n' + b); } catch (e) {}
+  const names = new Map();
+  const grab = x => {
+    let m; const r1 = /<COMPANY\b[^>]*?\bNAME="([^"]+)"[^>]*>([\s\S]*?)<\/COMPANY>/gi;
+    while ((m = r1.exec(x))) names.set(unx(m[1]).trim(), { from: tag(m[2], 'STARTINGFROM') || tag(m[2], 'BOOKSFROM'), to: tag(m[2], 'ENDINGAT') });
+    const r2 = /<COMPANY\b[^>]*>([\s\S]*?)<\/COMPANY>/gi;
+    while ((m = r2.exec(x))) { const n = unx(tag(m[1], 'NAME')).trim(); if (n && !names.has(n)) names.set(n, { from: tag(m[1], 'STARTINGFROM'), to: tag(m[1], 'ENDINGAT') }); }
+    const r3 = /<(?:COMPANYNAME|SVCURRENTCOMPANY)[^>]*>([^<]+)</gi;
+    while ((m = r3.exec(x))) { const n = unx(m[1]).trim(); if (n && !names.has(n)) names.set(n, {}); }
+  };
+  grab(a); grab(b);
+  let cur = '';
+  try {
+    const f = await tallyPost('<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Function</TYPE><ID>$$String</ID></HEADER><BODY><DESC><FUNCPARAMLIST><PARAM>@@G9DeskCur</PARAM></FUNCPARAMLIST><TDL><TDLMESSAGE><SYSTEM TYPE="Formulae" NAME="G9DeskCur">##SVCurrentCompany</SYSTEM></TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>', 15000);
+    cur = unx(tag(f, 'RESULT')).trim();
+    if (cur && !names.has(cur)) names.set(cur, {});
+  } catch (e) {}
+  const out = [{ name: CURRENT, label: 'The company open in Tally now' + (cur ? ' (' + cur + ')' : '') }].concat([...names].map(([name, v]) => Object.assign({ name, label: name }, v)));
+  for (const c of out) { try { c.gstins = await tallyGstins(c.name === CURRENT ? '' : c.name); } catch (e) { c.gstins = []; c.err = e.message; } }
+  log('tally companies', out.map(c => c.label + ' ' + (c.gstins || []).join('/')).join('; '));
+  return out;
+}
+// GST registrations of a company: TallyPrime 3+ keeps them as Tax Units; older releases on the company itself.
+// Field names differ by release, so the answer is searched for the GSTIN pattern instead of trusting one field.
+async function tallyGstins(company) {
+  const sv = company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '';
+  const a = await tallyPost(env('Collection', 'G9DeskTaxUnits', sv, '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskTaxUnits" ISINITIALIZE="Yes"><TYPE>TaxUnit</TYPE><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>GSTRegNumber</NATIVEMETHOD><NATIVEMETHOD>GSTRegistrationNumber</NATIVEMETHOD><NATIVEMETHOD>*</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>'), 20000).catch(() => '');
+  const b = await tallyPost(env('Collection', 'G9DeskCo', sv, '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskCo" ISINITIALIZE="Yes"><TYPE>Company</TYPE><FILTERS>G9Me</FILTERS><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>GSTRegistrationNumber</NATIVEMETHOD><NATIVEMETHOD>GSTIN</NATIVEMETHOD><NATIVEMETHOD>*</NATIVEMETHOD></COLLECTION><SYSTEM TYPE="Formulae" NAME="G9Me">$Name = ##SVCurrentCompany</SYSTEM></TDLMESSAGE></TDL>'), 20000).catch(() => '');
+  try { fs.writeFileSync(path.join(LOGDIR, 'tally_gstin_raw_' + safeName(company || 'current') + '.xml'), '<!-- TaxUnit -->\n' + a + '\n<!-- Company -->\n' + b); } catch (e) {}
+  return [...new Set(((a + b).toUpperCase().match(GSTIN_RE) || []))];
+}
+// The Annual Computation report, the same one as Display More Reports > GST Reports > Annual Computation.
+// Its internal name differs between releases: try the known ones and keep the answer that has the report rows.
+// 'GSTR9 Returns' is the name TallyPrime 6.2 shows in Developer mode for Display More Reports > GST Reports > Annual Computation
+const ANNUAL_BASE = (['GSTR9 Returns', 'GSTR9 Return', 'GST Annual Computation', 'Annual Computation', 'GSTR Annual Computation', 'GST Annual Computation Report', 'Annual Computation Report', 'GSTR9 Annual Computation', 'GSTR-9 Annual Computation', 'GST Annual Return Computation', 'GSTR9 Computation', 'GSTR9', 'GSTR-9', 'GST Annual Return', 'GST Annual Comp', 'GSTAnnualComputation']);
+const annualIds = () => (CFG.annualReportId ? [CFG.annualReportId] : []).concat(ANNUAL_BASE.filter(x => x !== CFG.annualReportId));
+async function tallyAnnual(company, fy, gstin) {
+  const r = fyRange(fy);
+  const base = (company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '') + '<SVFROMDATE>' + r.from + '</SVFROMDATE><SVTODATE>' + r.to + '</SVTODATE><EXPLODEFLAG>Yes</EXPLODEFLAG>';
+  const tried = [];
+  for (const id of annualIds()) {
+    let x = '';
+    // first as the report opens (the registration Tally shows), then naming the registration
+    for (const sv of [base, base + (gstin ? '<SVGSTREGISTRATION>' + xesc(gstin) + '</SVGSTREGISTRATION>' : '')]) {
+      prog('annual', 'Annual Computation: Tally works out the whole year first');
+      try { x = await tallyPost(env('Data', id, sv), 600000); }
+      catch (e) {
+        // still working after 10 minutes, or stopped: asking for another report now would only keep Tally frozen longer
+        if (/in time|Stopped|you stopped/.test(e.message)) throw new Error(/Stopped|you stopped/.test(e.message) ? e.message : 'Tally was still working out the Annual Computation after 10 minutes. Export it once by hand (Alt+E > Excel) instead.');
+        x = ''; tried.push(id + ': ' + e.message); break;
+      }
+      if (/GSTRRETVIEWPARTICULARS/i.test(x) && /Input Tax Credit/i.test(x)) {
+        try { fs.writeFileSync(path.join(LOGDIR, 'tally_annual_raw.xml'), x); } catch (e) {}
+        // remembered, so the next read asks for this report straight away (no trial of other names)
+        if (CFG.annualReportId !== id) { try { const f = path.join(HERE, 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {} c.annualReportId = id; fs.writeFileSync(f, JSON.stringify(c, null, 2)); CFG.annualReportId = id; } catch (e) {} }
+        return { id, xml: x };
+      }
+      if (!gstin) break;
+    }
+    if (!x) continue;
+    tried.push(id + ': ' + (/LINEERROR|Could not find/i.test(x) ? tag(x, 'LINEERROR') || 'report not found' : 'no report rows'));
+  }
+  throw new Error('Annual Computation could not be read from Tally (' + tried.join('; ') + '). Export it by hand: Annual Computation > Alt+E > Excel, and drop the file in GSTR-9 Desk.');
+}
+// Sales and purchases in the books (unaudited), a fallback for GSTR-9C 5A and Table 14
+async function tallyBooks(company, fy) {
+  const r = fyRange(fy);
+  const sv = (company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '') + '<SVFROMDATE>' + r.from + '</SVFROMDATE><SVTODATE>' + r.to + '</SVTODATE>';
+  const tdl = '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskGroups" ISINITIALIZE="Yes"><TYPE>Group</TYPE><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>Parent</NATIVEMETHOD><NATIVEMETHOD>ClosingBalance</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>';
+  const x = await tallyPost(env('Collection', 'G9DeskGroups', sv, tdl), 60000).catch(() => '');
+  const grp = n => { const m = x.match(new RegExp('<GROUP\\b[^>]*NAME="' + n + '"[^>]*>([\\s\\S]*?)</GROUP>', 'i')); if (!m) return null; const v = parseFloat(String(tag(m[1], 'CLOSINGBALANCE')).replace(/[^0-9.\-]/g, '')); return isFinite(v) ? Math.abs(v) : null; };
+  return { sales: grp('Sales Accounts'), purchases: grp('Purchase Accounts') };
+}
+// Sales ledgers with their year's amount, for an HSN summary when the books are kept without stock items
+// (accounting-only invoices). The rate is read from the ledger's own GST details when Tally gives them,
+// else from its name ("Sales @ 18%"). HSN set on the ledger is kept too.
+async function tallySalesLedgers(company, fy) {
+  const r = fyRange(fy);
+  const sv = (company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '') + '<SVFROMDATE>' + r.from + '</SVFROMDATE><SVTODATE>' + r.to + '</SVTODATE>';
+  const tdl = '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskSalesLedgers" ISINITIALIZE="Yes"><TYPE>Ledger</TYPE><CHILDOF>$$GroupSales</CHILDOF><BELONGSTO>Yes</BELONGSTO><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>Parent</NATIVEMETHOD><NATIVEMETHOD>ClosingBalance</NATIVEMETHOD><NATIVEMETHOD>GSTDetails</NATIVEMETHOD><NATIVEMETHOD>HSNDetails</NATIVEMETHOD><NATIVEMETHOD>GSTApplicable</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>';
+  const x = await tallyPost(env('Collection', 'G9DeskSalesLedgers', sv, tdl), 60000);
+  try { fs.writeFileSync(path.join(LOGDIR, 'tally_sales_ledgers_raw.xml'), x); } catch (e) {}
+  const out = [], re = /<LEDGER\b[^>]*NAME="([^"]*)"[^>]*>([\s\S]*?)<\/LEDGER>/gi; let m;
+  while ((m = re.exec(x))) {
+    const name = m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'"), b = m[2];
+    const amt = parseFloat(String(tag(b, 'CLOSINGBALANCE')).replace(/[^0-9.\-]/g, '')); if (!isFinite(amt) || !amt) continue;
+    const rates = [...b.matchAll(/<(?:IGSTRATE|GSTRATE|RATEOFTAX)>\s*([\d.]+)\s*</gi)].map(z => +z[1]).filter(v => v >= 0 && v <= 40);
+    const tr = [...b.matchAll(/<RATE>\s*([\d.]+)\s*</gi)].map(z => +z[1]).filter(v => v > 0 && v <= 40); // CGST and SGST halves in some releases
+    const nm = name.match(/(\d{1,2}(?:\.\d{1,2})?)\s*%/);
+    const rate = rates.length ? Math.max(...rates) : (nm ? +nm[1] : (tr.length ? Math.max(...tr) * (tr.length > 1 ? 2 : 1) : null));
+    const hsn = (b.match(/<(?:HSNCODE|HSN)>\s*(\d{4,8})\s*</i) || [])[1] || '';
+    out.push({ name, amount: Math.abs(amt), rate, hsn, rateFrom: rates.length || tr.length ? 'ledger' : nm ? 'name' : '' });
+  }
+  return out;
+}
+/* ---- Voucher registers (sales, purchases, credit and debit notes), read-only ----
+   Method adapted from tally-database-loader by Dhananjay Gokhale (MIT, github.com/dhananjay1405/tally-database-loader):
+   each request carries its own TDL report (nothing is installed in Tally); every row comes back as <F01>..<Fnn>
+   and is turned into plain values here. Fields marked opt differ between releases: if Tally rejects them,
+   the request is sent again without them and the gap is reported. Fetched month by month to keep Tally light. */
+const VCH_FILTERS = ['NOT $IsCancelled', 'NOT $IsOptional', '($$IsSales:$VoucherTypeName OR $$IsPurchase:$VoucherTypeName OR $$IsCreditNote:$VoucherTypeName OR $$IsDebitNote:$VoucherTypeName)'];
+const VCH_TABLES = {
+  vch: { route: 'Voucher', fetch: 'Reference,ReferenceDate,PartyLedgerName,PlaceOfSupply,PartyGSTIN,Narration', fields: [
+    ['Guid', 'text'], ['Date', 'date'], ['VoucherTypeName', 'text'], ['VoucherNumber', 'text'], ['Reference', 'text'], ['ReferenceDate', 'date'], ['PartyLedgerName', 'text'],
+    ['if $$IsSales:$VoucherTypeName then "S" else if $$IsPurchase:$VoucherTypeName then "P" else if $$IsCreditNote:$VoucherTypeName then "C" else "D"', 'expr'],
+    ['PartyGSTIN', 'text', 1], ['PlaceOfSupply', 'text', 1], ['$CmpGSTIN', 'expr', 2], ['$GSTRegistration', 'expr', 2], ['Narration', 'text', 1]] },
+  led: { route: 'Voucher.AllLedgerEntries', fetch: 'AllLedgerEntries', fields: [
+    ['Guid', 'text'], ['LedgerName', 'text'], ['Amount', 'amount'],
+    ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 1], ['$Parent:Ledger:$LedgerName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
+  inv: { route: 'Voucher.AllInventoryEntries', fetch: 'AllInventoryEntries', fields: [
+    ['Guid', 'text'], ['StockItemName', 'text'], ['Amount', 'amount'], ['ActualQty', 'qty'],
+    ['$BaseUnits:StockItem:$StockItemName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
+  // bill-wise details (as tally-database-loader reads them): purchase bills and the payments set against them, for
+  // the 180-day rule (Rule 37). All voucher types, since payments and journals settle bills. Optional: a Tally
+  // without bill-wise details, or one that refuses this report, simply gives none.
+  bill: { route: 'Voucher.AllLedgerEntries.BillAllocations', fetch: 'AllLedgerEntries.BillAllocations', optional: true, filters: ['NOT $IsCancelled', 'NOT $IsOptional'], fields: [
+    ['Guid', 'text'], ['Date', 'date'], ['LedgerName', 'text'], ['Name', 'text'], ['BillType', 'text'], ['Amount', 'amount'],
+    ['if $$IsPurchase:$VoucherTypeName then "P" else if $$IsDebitNote:$VoucherTypeName then "D" else if $$IsSales:$VoucherTypeName then "S" else if $$IsCreditNote:$VoucherTypeName then "C" else "O"', 'expr', 1]] }
+};
+function tdlSet(f, type, drop) {
+  if (drop) return '""';
+  if (type === 'expr') return f;
+  if (type === 'date') return 'if $$IsEmpty:$' + f + ' then "" else $$PyrlYYYYMMDDFormat:$' + f + ':"-"';
+  if (type === 'amount') return '$$StringFindAndReplace:(if $$IsDebit:$' + f + ' then -$$NumValue:$' + f + ' else $$NumValue:$' + f + '):"(-)":"-"';
+  if (type === 'qty') return 'if $$IsEmpty:$' + f + ' then 0 else $$Number:$$String:$' + f + ':"TailUnits"';
+  return '$' + f;
+}
+function tdlReport(t, from, to, company, dropOpt) {
+  const routes = t.route.split('.'), coll = routes.shift(); routes.unshift('G9Coll');
+  let x = '<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Data</TYPE><ID>G9DeskReport</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>XML (Data Interchange)</SVEXPORTFORMAT><SVFROMDATE>' + from + '</SVFROMDATE><SVTODATE>' + to + '</SVTODATE>' + (company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '') + '</STATICVARIABLES><TDL><TDLMESSAGE><REPORT NAME="G9DeskReport"><FORMS>G9Form</FORMS></REPORT><FORM NAME="G9Form"><PARTS>G9Part01</PARTS></FORM>';
+  const nn = i => String(i).padStart(2, '0');
+  routes.forEach((r, i) => { x += '<PART NAME="G9Part' + nn(i + 1) + '"><LINES>G9Line' + nn(i + 1) + '</LINES><REPEAT>G9Line' + nn(i + 1) + ' : ' + r + '</REPEAT><SCROLLED>Vertical</SCROLLED></PART>'; });
+  for (let i = 0; i < routes.length - 1; i++) x += '<LINE NAME="G9Line' + nn(i + 1) + '"><FIELDS>G9Blank</FIELDS><EXPLODE>G9Part' + nn(i + 2) + '</EXPLODE></LINE>';
+  x += '<LINE NAME="G9Line' + nn(routes.length) + '"><FIELDS>' + t.fields.map((f, i) => 'G9F' + nn(i + 1)).join(',') + '</FIELDS></LINE>';
+  // dropOpt: 0 keep all; 2 drop the fields that differ most between releases; 1 drop every optional field
+  t.fields.forEach(([f, type, opt], i) => { x += '<FIELD NAME="G9F' + nn(i + 1) + '"><SET>' + xesc(tdlSet(f, type, !!dropOpt && !!opt && opt >= dropOpt)) + '</SET><XMLTAG>F' + nn(i + 1) + '</XMLTAG></FIELD>'; });
+  const FL = t.filters || VCH_FILTERS;
+  x += '<FIELD NAME="G9Blank"><SET>""</SET></FIELD><COLLECTION NAME="G9Coll"><TYPE>' + coll + '</TYPE>' + (t.fetch ? '<FETCH>' + t.fetch + '</FETCH>' : '') + (FL.length ? '<FILTER>' + FL.map((f, i) => 'G9Flt' + nn(i + 1)).join(',') + '</FILTER>' : '') + '</COLLECTION>';
+  FL.forEach((f, i) => { x += '<SYSTEM TYPE="Formulae" NAME="G9Flt' + nn(i + 1) + '">' + xesc(f) + '</SYSTEM>'; });
+  return x + '</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>';
+}
+function tdlRows(xml, n) {
+  const un = v => v.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#\d+;/g, '').trim();
+  const out = []; const re = /<F01>([\s\S]*?)<\/F01>([\s\S]*?)(?=<F01>|<\/ENVELOPE>|$)/g; let m;
+  while ((m = re.exec(xml))) { const row = [un(m[1])]; for (let i = 2; i <= n; i++) { const k = String(i).padStart(2, '0'); const v = m[2].match(new RegExp('<F' + k + '>([\\s\\S]*?)</F' + k + '>')); row.push(v ? un(v[1]) : ''); } out.push(row); }
+  return out;
+}
+const tdlError = x => /<LINEERROR>|Could not|Unknown|not found/i.test(x) && !/<F01>/.test(x);
+/* Ledger masters: the GST set-up of every ledger the vouchers use (taxability, ineligible credit, reverse charge,
+   goods or services, primary group). Read two ways because the field names differ between releases:
+   a report for the simple fields, and the raw GST details, which are searched for the known tags. */
+async function tallyLedgerSetup(company) {
+  const t = { route: 'Ledger', fetch: '', filters: [], fields: [['Name', 'text'], ['Parent', 'text'], ['$_PrimaryGroup', 'expr', 1], ['$GSTTypeOfSupply', 'expr', 1]] };
+  const y = new Date().getFullYear();
+  let x = await tallyPost(tdlReport(t, y + '0401', y + '0401', company, 0), 120000);
+  let partial = false;
+  if (tdlError(x)) { partial = true; x = await tallyPost(tdlReport(t, y + '0401', y + '0401', company, 1), 120000); }
+  const rows = tdlRows(x, t.fields.length), out = {};
+  rows.forEach(r => { out[r[0]] = { name: r[0], parent: r[1], primary: r[2] || '', supply: r[3] || '' }; });
+  const sv = company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '';
+  const raw = await tallyPost(env('Collection', 'G9DeskLedGST', sv, '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskLedGST" ISINITIALIZE="Yes"><TYPE>Ledger</TYPE><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>GSTDetails</NATIVEMETHOD><NATIVEMETHOD>GSTTypeOfSupply</NATIVEMETHOD><NATIVEMETHOD>TaxType</NATIVEMETHOD><NATIVEMETHOD>GSTDutyHead</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>'), 120000).catch(() => '');
+  try { fs.writeFileSync(path.join(LOGDIR, 'tally_ledger_gst_raw.xml'), raw); } catch (e) {}
+  const re = /<LEDGER\b[^>]*NAME="([^"]*)"[^>]*>([\s\S]*?)<\/LEDGER>/gi; let m;
+  const yes = (b, rx) => new RegExp('<[A-Z.]*' + rx + '[A-Z.]*>\\s*Yes\\s*<', 'i').test(b);
+  while ((m = re.exec(raw))) {
+    const name = m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'"), b = m[2];
+    const o = out[name] = out[name] || { name, parent: '', primary: '', supply: '' };
+    const tx = (b.match(/<TAXABILITY>\s*([^<]+?)\s*</i) || [])[1] || '';
+    o.taxability = tx; o.ineligible = yes(b, 'INELIGIBLE'); o.rcm = yes(b, 'REVERSECHARGE'); o.nongst = yes(b, 'NONGST') || /non.?gst/i.test(tx);
+    if (!o.supply) o.supply = (b.match(/<GSTTYPEOFSUPPLY>\s*([^<]+?)\s*</i) || [])[1] || '';
+    o.duty = (b.match(/<GSTDUTYHEAD>\s*([^<]+?)\s*</i) || [])[1] || '';
+  }
+  log('ledger GST set-up read for', Object.keys(out).length, 'ledgers', partial ? '(primary group / type of supply not given by this release)' : '');
+  return { partial, list: Object.values(out) };
+}
+async function tallyVouchers(company, fy, nMonths, start) {
+  const y = +String(fy).slice(0, 4), months = [];
+  for (let k = start || 0; k < (start || 0) + (nMonths || 12); k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
+  const res = { vch: [], led: [], inv: [], bill: [] }, dropped = {}, NAMES = ['vch', 'led', 'inv', 'bill'];
+  for (const name of NAMES) {
+    const t = VCH_TABLES[name];
+    try {
+    // each month is read in pieces sized to how fast this Tally answers: it starts with weeks, goes to halves or whole months
+    // when the answers come back quickly, and down to two days when they are slow. A piece that gets no answer in two
+    // minutes is read again in smaller pieces instead of being given up. Each answer is short, so Tally's window stops
+    // responding for seconds at a time, not minutes.
+    let parts = 4;
+    const f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
+    const cut = (mf, mt, n) => { const y0 = +mf.slice(0, 4), m0 = +mf.slice(4, 6) - 1, days = +mt.slice(6, 8), out = []; for (let k = 0; k < n; k++) { const a = Math.floor(k * days / n) + 1, b = Math.floor((k + 1) * days / n); if (b >= a) out.push([f8(new Date(y0, m0, a)), f8(new Date(y0, m0, b))]); } return out; };
+    const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines', bill: 'Bill-wise details' }[name], ti = NAMES.indexOf(name);
+    const mname = mf => new Date(+mf.slice(0, 4), +mf.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' });
+    let mi = 0;
+    for (const [mf, mt] of months) {
+      mi++;
+      const queue = cut(mf, mt, parts); let done = 0;
+      while (queue.length) {
+        const [from, to] = queue.shift(), total = done + queue.length + 1;
+        prog('vouchers', label + ', ' + mname(mf) + ' · ' + (+from.slice(6)) + '–' + (+to.slice(6)) + (total > 1 ? ' (piece ' + (done + 1) + ' of ' + total + ')' : ''), ti * months.length + (mi - 1) + done / total, NAMES.length * months.length);
+        let x;
+        try { x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 120000); }
+        catch (e) {
+          if (!/in time/.test(e.message) || from === to) throw e;
+          // no answer in two minutes: Tally is still working on it. Ask for this stretch again in two smaller pieces.
+          const days = Math.round((new Date(+to.slice(0, 4), +to.slice(4, 6) - 1, +to.slice(6)) - new Date(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6))) / 864e5) + 1, h = Math.floor(days / 2);
+          const mid = new Date(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6) + h - 1);
+          queue.unshift([from, f8(mid)], [f8(new Date(mid.getTime() + 864e5)), to]);
+          parts = Math.min(16, parts * 2); log('vouchers: no answer in 2 minutes for', from, '-', to, '; reading it in smaller pieces'); continue;
+        }
+        done++;
+        // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
+        for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 120000); }
+        if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
+        res[name].push(...tdlRows(x, t.fields.length));
+        // the size of the next pieces follows this answer's time
+        if (TALLY_LAST > 8000 && parts < 16) parts *= 2; else if (TALLY_LAST < 1500 && parts > 1) parts = Math.max(1, parts / 2);
+      }
+    }
+    } catch (e) { if (!t.optional || /Stopped|you stopped/.test(e.message)) throw e; log('vouchers: ' + name + ' not read (' + e.message + ')'); res[name] = []; }
+  }
+  // stitch: one record per voucher with its ledger and stock lines
+  const by = {}, vchs = [];
+  res.vch.forEach(r => { const v = { g: r[0], d: r[1], type: r[2], no: r[3], ref: r[4], rdt: r[5], party: r[6], k: r[7], gstin: (r[8] || '').toUpperCase(), pos: r[9], cmp: ((r[10] || '').toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [''])[0], reg: r[11] || '', nar: String(r[12] || '').slice(0, 160), led: [], inv: [] }; by[v.g] = v; vchs.push(v); });
+  res.led.forEach(r => { const v = by[r[0]]; if (v) v.led.push({ n: r[1], a: +r[2] || 0, h: r[3] || '', grp: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
+  res.inv.forEach(r => { const v = by[r[0]]; if (v) v.inv.push({ i: r[1], a: +r[2] || 0, q: +r[3] || 0, u: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
+  const ledgers = await tallyLedgerSetup(company).catch(e => { log('ledger set-up not read', e.message); return { error: e.message, list: [] }; });
+  log('vouchers read', vchs.length, 'for', fy, Object.keys(dropped).length ? '(fields left out: ' + Object.entries(dropped).map(([k, l]) => k + ' level ' + l).join(', ') + ')' : '');
+  const bills = res.bill.map(r => ({ g: r[0], d: r[1], l: r[2], n: r[3], bt: r[4], a: +r[5] || 0, k: r[6] || '' })).filter(b => b.n);
+  return { v: 2, count: vchs.length, partial: Object.keys(dropped), dropped, list: vchs, bills, ledgers };
+}
+/* ---------- Another year's vouchers: next year's April to November (Tables 8C, 10, 11, 13) and last year's October to
+   March (bills that reach 180 days this year, Rule 37). Every request carries its own dates, so the period chosen on
+   Tally's screen does not matter. What matters is where the books are: one company running over the years (the same
+   company answers), or a new company each year ("Sharma Traders 2026-27"): then the other loaded company with the
+   same GSTIN is used. If neither has a voucher in that stretch, it says so (missing) instead of passing it as nil. */
+async function tallyHasVch(company, from, to) {
+  try { const x = await tallyPost(tdlReport(VCH_TABLES.vch, from, to, company, 1), 120000); return tdlError(x) ? 0 : tdlRows(x, VCH_TABLES.vch.fields.length).length; } catch (e) { if (/Stopped|you stopped/.test(e.message)) throw e; return 0; }
+}
+let CO_CACHE = null;
+async function otherYear(company, gstin, fy, nMonths, start, what) {
+  const y = +String(fy).slice(0, 4), f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
+  const from = f8(new Date(y, 3 + start, 1)), to = f8(new Date(y, 3 + start + nMonths, 0));
+  const mon = d => new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' });
+  const span = mon(from) + ' to ' + mon(to);
+  prog('other', what + ': looking for ' + span);
+  const tried = [company || 'the company open in Tally'];
+  let use = (await tallyHasVch(company, from, to)) ? company : null;
+  if (use === null && gstin) {
+    if (!CO_CACHE || Date.now() - CO_CACHE.at > 600000) CO_CACHE = { at: Date.now(), list: await tallyCompanies().catch(() => []) };
+    for (const c of CO_CACHE.list) {
+      if (c.name === CURRENT || c.name === company || !(c.gstins || []).includes(gstin)) continue;
+      tried.push(c.name);
+      if (await tallyHasVch(c.name, from, to)) { use = c.name; break; }
+    }
+  }
+  if (use === null) { log(what, 'not found in', tried.join(', ')); return { fy, months: nMonths, start, missing: true, span, tried }; }
+  const x = await tallyVouchers(use, fy, nMonths, start);
+  log(what, 'read from', use || 'the company open in Tally', x.list.length, 'vouchers');
+  return { fy, months: nMonths, start, span, from: use || '', list: x.list, bills: x.bills };
+}
+const nextMonths = fy => { const ny = +String(fy).slice(0, 4) + 1; return Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3)); };
+async function tallyNext(company, gstin, fy) {
+  const nm = nextMonths(fy); if (!nm) return null;
+  const ny = +String(fy).slice(0, 4) + 1;
+  return otherYear(company, gstin, ny + '-' + String(ny + 1).slice(2), nm, 0, "Next year's April to November");
+}
+async function tallyPrev(company, gstin, fy) {
+  const py = +String(fy).slice(0, 4) - 1;
+  return otherYear(company, gstin, py + '-' + String(py + 1).slice(2), 6, 6, "Last year's October to March");
+}
+const otherOk = (o, nm) => !!o && !o.missing && (nm === undefined || o.months >= nm);
+async function tallySync(q) {
+  const company = q.company === CURRENT ? '' : (q.company || ''), fy = q.fy;
+  if (!/^\d{4}-\d{2}$/.test(fy || '')) throw new Error('FY (like 2025-26) is needed');
+  // already read for this GSTIN and year (saved in the client folder): use that file, Tally is not touched again
+  if (q.gstin && !q.fresh) {
+    const dir0 = clientDir(q.name || company || q.gstin, q.gstin, fy), f0 = path.join(dir0, 'Tally_AnnualComputation_' + q.gstin + '_FY' + fy + '.json');
+    // reused only when it is complete: an older helper saved the summary without the vouchers (no bill matching,
+    // no duplicates, no 6A1/8C), and next year's April-November is added once it has begun
+    let full = false, d0 = null; try { d0 = JSON.parse(fs.readFileSync(f0, 'utf8')); full = !!(d0.vch && d0.vch.list && d0.vch.list.length); } catch (e) {}
+    if (fs.existsSync(f0) && !full) log('tally: saved read is incomplete (no vouchers), reading again', f0);
+    // this year is kept as read; only the other-year pieces still missing (or next year's months that have passed since)
+    // are read now and added to the same file
+    if (full && !q.noNext) {
+      const nm = nextMonths(fy), gst = q.gstin, co = company;
+      const needN = nm > 0 && !otherOk(d0.vchNext, nm), needP = !otherOk(d0.vchPrev);
+      if (needN || needP) {
+        try {
+          if (needN) d0.vchNext = await tallyNext(co, gst, fy);
+          if (needP) d0.vchPrev = await tallyPrev(co, gst, fy);
+          fs.writeFileSync(f0, JSON.stringify(d0)); log('tally: added the other-year pieces to', f0);
+        } catch (e) { if (/Stopped|you stopped/.test(e.message)) throw e; log('tally: other-year pieces not read now (' + e.message + '); using the saved file'); }
+      }
+    }
+    if (fs.existsSync(f0) && full) { const buf = fs.readFileSync(f0); log('tally: already read, using', f0);
+      return { ok: true, reused: true, savedAt: fs.statSync(f0).mtimeMs, company: q.name || company, gstin: q.gstin, gstins: [q.gstin], fy, dir: dir0, files: [{ name: path.basename(f0), b64: buf.toString('base64') }] }; }
+  }
+  prog('gstin', 'Company and GSTIN');
+  const gstins = await tallyGstins(company);
+  let gstin = q.gstin || (gstins.length === 1 ? gstins[0] : '');
+  if (q.gstin && gstins.length && !gstins.includes(q.gstin)) throw new Error('Tally company "' + (company || 'open in Tally') + '" has GSTIN ' + gstins.join(', ') + ', not ' + q.gstin + '. Open the right company in Tally.');
+  if (!gstin && gstins.length > 1) throw new Error('Company "' + (company || 'open in Tally') + '" has ' + gstins.length + ' GST registrations (' + gstins.join(', ') + '). Choose one.');
+  let ann;
+  try { ann = await tallyAnnual(company, fy, gstin); }
+  catch (e) {
+    if (/Stopped|you stopped/.test(e.message)) throw e;
+    // this Tally release does not give the report over its port: the person exports it once (Alt+E) into the client folder,
+    // and the helper picks the file up from there by itself
+    const dir = clientDir(q.name || company || gstin, gstin, fy);
+    log('annual not readable live; waiting for an export in', dir, e.message);
+    return { ok: false, needExport: true, company: q.name || company, gstin, gstins, fy, dir, since: Date.now(), reason: e.message };
+  }
+  prog('books', 'Trial balance figures');
+  const books = await tallyBooks(company, fy).catch(() => ({}));
+  prog('sales', 'Sales ledgers and their GST rates');
+  const sales = await tallySalesLedgers(company, fy).catch(e => { log('sales ledgers not read', e.message); return []; });
+  const vch = await tallyVouchers(company, fy).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
+  // 8C / 13: bills of this year booked in next year's April to November. Read only once that period has begun,
+  // and only the vouchers (purchases are picked in the app by the supplier's bill date).
+  const keepGoing = e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('other-year vouchers not read', e.message); return null; };
+  const vchNext = q.noNext ? null : await tallyNext(company, gstin, fy).catch(keepGoing);
+  const vchPrev = q.noNext ? null : await tallyPrev(company, gstin, fy).catch(keepGoing);
+  prog('save', 'Saving');
+  const r = fyRange(fy);
+  const coName = company || q.name || gstin || 'Tally company';
+  const doc = { app: 'GSTR-9 Desk Tally sync', v: 1, made: new Date().toISOString(), company: coName, gstin, gstins, fy, from: r.fromTxt, to: r.toTxt, report: ann.id, xml: ann.xml, books, sales, vch, vchNext, vchPrev };
+  const dir = clientDir(coName, gstin, fy), file = path.join(dir, 'Tally_AnnualComputation_' + (gstin || 'NA') + '_FY' + fy + '.json');
+  fs.writeFileSync(file, JSON.stringify(doc));
+  log('tally sync', coName, gstin, fy, 'report', ann.id, '->', file);
+  return { ok: true, company: coName, gstin, gstins, fy, dir, files: [{ name: path.basename(file), b64: Buffer.from(JSON.stringify(doc)).toString('base64') }] };
+}
+
+/* ======================= GST portal in Microsoft Edge ======================= */
+let JOB = null, ASSIST = null;
+const STEPS = [
+  ['open', 'Open the GST portal in Edge'],
+  ['login', 'You log in (user name, password, captcha, OTP)'],
+  ['identity', 'Check the logged-in GSTIN is the client\'s'],
+  ['annual', 'Annual Return: choose the year, SEARCH'],
+  ['gstr9', 'GSTR-9 tile: PREPARE ONLINE'],
+  ['dl9', 'Download GSTR-9 system computed summary (PDF)'],
+  ['dl1', 'Download GSTR-1/IFF summary (PDF)'],
+  ['dl3', 'Download GSTR-3B summary (PDF)'],
+  ['dl8a', 'Download Table 8A document details (invoice-wise GSTR-2B, Excel)'],
+  ['dlhsn', 'Download Table 12 HSN details of GSTR-1/1A (for Table 17)'],
+  ['json', 'GSTR-9 JSON (PREPARE OFFLINE > Download), optional'],
+  ['done', 'Hand the files to GSTR-9 Desk']
+];
+const BLOCK = /\b(FILE|SUBMIT|SAVE|PROCEED|SIGN|EVC|DSC|COMPUTE LIABILIT|PAY|OFFSET|RESET|DELETE|UPLOAD)\b/i;
+async function safeClick(loc, label) {
+  const txt = ((await loc.innerText().catch(() => '')) || (await loc.getAttribute('value').catch(() => '')) || label || '').trim();
+  if (BLOCK.test(txt) && !/DOWNLOAD|GENERATE JSON|SEARCH|PREPARE (ONLINE|OFFLINE)/i.test(txt)) throw new Error('Refused to click "' + txt + '": GSTR-9 Desk never files or saves on the portal');
+  await loc.scrollIntoViewIfNeeded().catch(() => {});
+  await loc.click({ timeout: 15000 });
+}
+function setStep(id, status, msg) {
+  if (!JOB) return; const s = JOB.steps.find(x => x.id === id); if (!s) return;
+  s.status = status; if (msg !== undefined) s.msg = msg; s.at = new Date().toISOString();
+  JOB.updated = s.at; log('step', id, status, msg || '');
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(cond, ms, every) { const end = Date.now() + ms; while (Date.now() < end) { if (JOB && JOB.cancel) throw new Error('Stopped'); try { if (await cond()) return true; } catch (e) {} await sleep(every || 1000); } return false; }
+async function shot(page, name) { try { const f = path.join(LOGDIR, new Date().toISOString().replace(/[:.]/g, '-') + '_' + name + '.png'); await page.screenshot({ path: f }); return path.basename(f); } catch (e) { return ''; } }
+function edgePath() {
+  const c = [process.env['ProgramFiles(x86)'] && path.join(process.env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe'), process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe')].filter(Boolean);
+  return c.find(p => fs.existsSync(p)) || '';
+}
+function playwright() { for (const p of [process.env.G9_DEPS && path.join(process.env.G9_DEPS, 'node_modules', 'playwright-core'), path.join(HERE, 'node_modules', 'playwright-core'), 'playwright-core'].filter(Boolean)) { try { return require(p); } catch (e) {} } return null; }
+
+// a step done by the tool; if the page is not as expected, the person does that one click and the job carries on
+async function stepAuto(id, page, fn, help, doneWhen, waitMin) {
+  setStep(id, 'running');
+  try { await fn(); setStep(id, 'done'); return true; }
+  catch (e) {
+    if (/Stopped|Refused/.test(e.message)) throw e;
+    const pic = await shot(page, id);
+    setStep(id, 'needs_you', help + (pic ? ' (screenshot ' + pic + ' in auto\\logs)' : ''));
+    JOB.waiting = id;
+    const ok = await waitFor(async () => JOB.skip === id || (doneWhen && await doneWhen()), (waitMin || 10) * 60000, 1500);
+    JOB.waiting = null;
+    if (JOB.skip === id) { JOB.skip = null; setStep(id, 'skipped'); return false; }
+    if (!ok) { setStep(id, 'failed', 'Not done in time: ' + help); return false; }
+    setStep(id, 'done', 'Done by you'); return true;
+  }
+}
+
+// Services > Returns > Annual Return through the menu, like a person: the portal rejects a typed address
+// ("The requested URL was rejected") when the visit does not come from its own pages
+const rejected = async page => /requested URL was rejected|Access Denied/i.test(await page.innerText('body').catch(() => '')) || /error\/accessdenied/i.test(page.url());
+async function gotoAnnual(page) {
+  const viaMenu = async () => {
+    if (!/gst\.gov\.in|127\.0\.0\.1|localhost/.test(page.url()) || await rejected(page)) await page.goBack().catch(() => {});
+    // the dashboard has its own ANNUAL RETURN button: the shortest way, like a person
+    const ar = page.getByRole('button', { name: /^\s*ANNUAL RETURN/i }).or(page.getByRole('link', { name: /^\s*ANNUAL RETURN\s*›?\s*$/i })).first();
+    if (await ar.isVisible({ timeout: 3000 }).catch(() => false)) { await ar.click(); await page.waitForLoadState('domcontentloaded'); return; }
+    const svc = page.getByRole('link', { name: /^\s*Services\s*$/i }).or(page.getByRole('button', { name: /^\s*Services\s*$/i })).first();
+    await svc.click({ timeout: 8000 });
+    const ret = page.getByRole('link', { name: /^\s*Returns\s*$/i }).first();
+    await ret.hover({ timeout: 5000 }).catch(() => {}); await ret.click({ timeout: 5000 }).catch(() => {});
+    await page.getByRole('link', { name: /Annual Return/i }).first().click({ timeout: 8000 });
+    await page.waitForLoadState('domcontentloaded');
+  };
+  // menu only: a typed address after login is refused by the portal ("Request Rejected" / "Access Denied")
+  await viaMenu();
+  if (await rejected(page)) throw new Error('The portal refused the page');
+}
+// what is already in the client folder (or in Downloads, not yet sorted), step by step: those steps are left out
+const HAVE = { dl9: /^GSTR-?9_(?!.*9C).*\.pdf$/i, dl1: /^GSTR-?1(and1A)?_.*\.pdf$/i, dl3: /^GSTR-?3B_.*\.pdf$/i, dl8a: /(_R9_8A|8A.*document|table.?8A).*\.(zip|xlsx?)$/i, dlhsn: /(HSN|table.?12).*\.(zip|xlsx?|csv|json)$/i, json: /^(returns_|GSTR9_).*\.(json|zip)$/i };
+function portalHave(dir, gstin) {
+  const out = {}, look = d => { try { return fs.readdirSync(d); } catch (e) { return []; } };
+  const names = look(dir).concat(look(downloadsDir()).filter(n => !gstin || n.toUpperCase().includes(gstin)));
+  Object.entries(HAVE).forEach(([id, re]) => { const n = names.find(x => re.test(x) && (!gstin || !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(x) || x.toUpperCase().includes(gstin))); if (n) out[id] = n; });
+  return out;
+}
+// the portal's own Edge profile: kept between runs (saved logins, download settings), separate from everyday Edge,
+// so it runs while other Edge windows are open. A session left from another client is caught by the GSTIN check
+// and logged out at the end of each run.
+function portalProfileDir() {
+  const d = CFG.portalProfile || path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'GSTR9Desk', 'EdgePortal');
+  fs.mkdirSync(path.join(d, 'Default'), { recursive: true });
+  const pf = path.join(d, 'Default', 'Preferences'); let cur = {};
+  try { cur = JSON.parse(fs.readFileSync(pf, 'utf8')); } catch (e) {}
+  cur.plugins = Object.assign({}, cur.plugins, { always_open_pdf_externally: true });
+  cur.download = Object.assign({}, cur.download, { prompt_for_download: false, directory_upgrade: true });
+  cur.profile = Object.assign({}, cur.profile, { exit_type: 'Normal', exited_cleanly: true });
+  cur.session = Object.assign({}, cur.session, { restore_on_startup: 5 }); // open fresh, never last run's tabs
+  try { fs.writeFileSync(pf, JSON.stringify(cur)); } catch (e) {}
+  // last run's tabs and windows are not brought back (a restored tab can take the downloads)
+  // and no download history: Edge lists last run's downloads from a folder that no longer exists and closes the window
+  // on the next download (saved logins, in "Login Data", are kept)
+  for (const n of ['Sessions', 'Current Session', 'Current Tabs', 'Last Session', 'Last Tabs', 'History', 'History-journal']) { try { fs.rmSync(path.join(d, 'Default', n), { recursive: true, force: true }); } catch (e) {} }
+  return d;
+}
+async function runPortal(q) {
+  const pw = playwright();
+  if (!pw) throw new Error('playwright-core is not installed: run "GSTR-9 Desk Auto.bat" once with internet');
+  // the Edge profile can be used by one window at a time: let the last run's window close fully first
+  if (JOB && JOB.closing) await JOB.closing.catch(() => {});
+  const fy = q.fy, want = String(q.gstin || '').toUpperCase(), dir = clientDir(q.name || q.company || want, want, fy);
+  if (want) ACTIVE_FY[want] = fy;
+  JOB = { id: Date.now().toString(36), fy, gstin: want, name: q.name || '', dir, steps: STEPS.map(([id, label]) => ({ id, label, status: 'pending', msg: '' })), files: [], started: new Date().toISOString(), status: 'running', wantJson: !!q.json };
+  const opts = { chromiumSandbox: !process.env.G9_HEADLESS, headless: !!process.env.G9_HEADLESS, acceptDownloads: true, viewport: null, args: ['--start-maximized'] };
+  if (CFG.channel) { opts.channel = CFG.channel; const p = edgePath(); if (p && CFG.channel === 'msedge') { delete opts.channel; opts.executablePath = p; } }
+  if (process.env.G9_EXE) { delete opts.channel; opts.executablePath = process.env.G9_EXE; }
+  // a fresh, private Edge window each run: no cookies or tabs carried over from another client's session
+  // a fresh temporary Edge profile per run: nothing carries over from another client's session, and PDFs are
+  // saved as files instead of opening in Edge's viewer (the portal's summaries are PDFs)
+  const prof = q.fresh ? path.join(os.tmpdir(), 'g9desk-edge-' + JOB.id) : portalProfileDir();
+  if (q.fresh) { fs.mkdirSync(path.join(prof, 'Default'), { recursive: true }); fs.writeFileSync(path.join(prof, 'Default', 'Preferences'), JSON.stringify({ plugins: { always_open_pdf_externally: true }, download: { prompt_for_download: false, directory_upgrade: true }, profile: { exit_type: 'Normal' } })); }
+  const ctx = await pw.chromium.launchPersistentContext(prof, opts);
+  if (q.fresh) ctx.close = (orig => async () => { await orig.call(ctx).catch(() => {}); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} })(ctx.close);
+  const have = portalHave(dir, want), skip = new Set(q.skip || []);
+  JOB.have = Object.values(have).filter(n => fs.existsSync(path.join(dir, n)));
+  JOB.ctx = ctx;
+  const seen = new Set();
+  // every download in this Edge window is saved into the client folder, whoever clicked it
+  const hook = pg => pg.on('download', async d => {
+    try {
+      const n = safeName(d.suggestedFilename()) || 'download.pdf'; let f = path.join(dir, n); let i = 1;
+      while (fs.existsSync(f) && !seen.has(f)) f = path.join(dir, n.replace(/(\.[^.]+)?$/, ' (' + (i++) + ')$1'));
+      try { await d.saveAs(f); }
+      catch (e1) { const tmp = await d.path().catch(() => null); if (!tmp) throw e1; fs.copyFileSync(tmp, f); }
+      if (!fs.existsSync(f) || fs.statSync(f).size === 0) throw new Error('empty file');
+      seen.add(f); JOB.files.push(path.basename(f)); log('saved', f);
+    } catch (e) { log('download failed', e.message, 'pageClosed=' + d.page().isClosed(), 'ctxPages=' + ctx.pages().length, 'url=' + d.url()); }
+  });
+  ctx.pages().forEach(hook); ctx.on('page', hook);
+  const page = ctx.pages()[0] || await ctx.newPage();
+  const nDl = () => JOB.files.length;
+  const clickDownload = async (re) => {
+    const before = nDl();
+    const btn = page.getByRole('button', { name: re }).or(page.getByRole('link', { name: re })).first();
+    await btn.waitFor({ state: 'visible', timeout: 20000 });
+    await safeClick(btn, String(re));
+    if (!await waitFor(() => nDl() > before, 90000)) throw new Error('No file came');
+  };
+  try {
+    await stepAuto('open', page, async () => { await page.goto(CFG.portal.login, { waitUntil: 'domcontentloaded', timeout: 60000 }); }, 'Open services.gst.gov.in in this Edge window.', async () => /gst\.gov\.in|services\/login/.test(page.url()));
+    // login is the person's: wait for the portal to show the logged-in pages
+    setStep('login', 'needs_you', 'In Edge: user name, password, captcha, then OTP. The tool waits ' + CFG.loginMinutes + ' minutes.');
+    const loggedIn = await waitFor(async () => page.url().includes(CFG.portal.authHint) || ctx.pages().some(p => p.url().includes(CFG.portal.authHint)), CFG.loginMinutes * 60000, 1500);
+    if (!loggedIn) { setStep('login', 'failed', 'No login in ' + CFG.loginMinutes + ' minutes.'); throw new Error('Login not completed'); }
+    setStep('login', 'done');
+    await page.waitForLoadState('domcontentloaded').catch(() => {});
+    // identity: the GSTIN shown on the logged-in pages must be the client's
+    setStep('identity', 'running');
+    await waitFor(async () => ((await page.innerText('body').catch(() => '')).toUpperCase().match(GSTIN_RE) || []).length > 0, 20000);
+    const shown = [...new Set(((await page.innerText('body').catch(() => '')).toUpperCase().match(GSTIN_RE) || []))];
+    JOB.portalGstin = shown.length === 1 ? shown[0] : shown.join(', ');
+    if (want && shown.length && !shown.includes(want)) {
+      setStep('identity', 'failed', 'Logged in as ' + shown.join(', ') + ', but the client is ' + want + '. Log out in Edge and log in with the client\'s user name. Nothing was downloaded.');
+      JOB.status = 'wrong_client'; return;
+    }
+    setStep('identity', shown.length ? 'done' : 'done', shown.length ? 'Portal GSTIN ' + shown.join(', ') + ' matches.' : 'GSTIN not shown on this page; each downloaded PDF is checked by GSTR-9 Desk instead.');
+
+    await stepAuto('annual', page, async () => {
+      await gotoAnnual(page);
+      const sel = page.locator('select').filter({ has: page.locator('option', { hasText: fy }) }).first();
+      await sel.waitFor({ timeout: 20000 });
+      await sel.selectOption({ label: fy }).catch(async () => { const v = await sel.locator('option', { hasText: fy }).first().getAttribute('value'); await sel.selectOption(v); });
+      await safeClick(page.getByRole('button', { name: /^\s*SEARCH\s*$/i }).first(), 'SEARCH');
+      await page.getByText(/PREPARE[-\s]?ONLINE/i).first().waitFor({ timeout: 30000 });
+    }, 'In Edge: click Dashboard, then Services > Returns > Annual Return, choose ' + fy + ', click SEARCH. (If the portal shows Access Denied, click Dashboard first.)', async () => /PREPARE[-\s]?ONLINE/i.test(await page.innerText('body').catch(() => '')));
+
+    await stepAuto('gstr9', page, async () => {
+      // the GSTR-9 tile, not the GSTR-9C one
+      const tiles = page.locator('div').filter({ hasText: /GSTR-?9(?!C)\b/ }).filter({ has: page.getByRole('button', { name: /PREPARE[-\s]?ONLINE/i }) });
+      const n = await tiles.count(); let tile = null;
+      for (let i = n - 1; i >= 0; i--) { const t = tiles.nth(i); const tx = await t.innerText(); if (!/GSTR-?9C/i.test(tx)) { tile = t; break; } }
+      await safeClick((tile || page).getByRole('button', { name: /PREPARE[-\s]?ONLINE/i }).first(), 'PREPARE ONLINE');
+      // first visit asks "file NIL return?": answer No and go on
+      await page.waitForLoadState('domcontentloaded').catch(() => {});
+      await page.waitForURL(/gstr9\/(questionnaire|dashboard)/i, { timeout: 30000 }).catch(() => {});
+      if (await page.getByText(/file a Nil return/i).first().isVisible({ timeout: 5000 }).catch(() => false)) {
+        const no = page.getByRole('radio', { name: /^\s*No\s*$/i }).first();
+        if (!(await no.isChecked().catch(() => false))) await no.check({ timeout: 5000 }).catch(async () => { await page.getByText(/^\s*No\s*$/).first().click(); });
+        const nx = page.getByRole('button', { name: /NEXT/i }).first(); if (await nx.isVisible().catch(() => false)) await safeClick(nx, 'NEXT');
+      }
+      await page.getByText(/SYSTEM COMPUTED SUMMARY/i).first().waitFor({ timeout: 30000 });
+    }, 'In Edge: in the GSTR-9 tile click PREPARE ONLINE (answer No to the NIL return question).', async () => /SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => '')));
+
+    // the GSTR-9 page must be the client's and the year's before anything is saved
+    const head = await page.innerText('body').catch(() => '');
+    if (want && /GSTIN\s*-\s*\d{2}[A-Z]{5}/i.test(head) && !head.toUpperCase().includes('GSTIN - ' + want)) { setStep('dl9', 'failed', 'The GSTR-9 page is of another GSTIN. Nothing saved.'); JOB.status = 'wrong_client'; return; }
+    if (/FY\s*-\s*\d{4}-\d{2}/i.test(head) && !new RegExp('FY\\s*-\\s*' + fy).test(head)) { setStep('dl9', 'failed', 'The GSTR-9 page is for another year, not ' + fy + '. Nothing saved.'); JOB.status = 'failed'; return; }
+    const dls = [['dl9', /GSTR-9\s*SYSTEM COMPUTED SUMMARY/i, 'DOWNLOAD GSTR-9 SYSTEM COMPUTED SUMMARY (PDF)'], ['dl1', /DOWNLOAD\s*GSTR-1[\/\w\s-]*SUMMARY/i, 'DOWNLOAD GSTR-1/1A/IFF SUMMARY (PDF)'], ['dl3', /DOWNLOAD\s*GSTR-3B\s*SUMMARY/i, 'DOWNLOAD GSTR-3B SUMMARY (PDF)'], ['dl8a', /TABLE\s*8A\s*DOCUMENT/i, 'DOWNLOAD TABLE 8A DOCUMENT DETAILS'], ['dlhsn', /TABLE\s*12\s*OF\s*GSTR-1/i, 'DOWNLOAD TABLE 12 OF GSTR-1/GSTR-1A HSN DETAILS']];
+    const later = [];
+    const portalSays = async () => /try\s*(again\s*)?after|being\s*(generated|prepared)|request\s*(has\s*been\s*)?(accepted|submitted|received)|will\s*be\s*available/i.test(await page.innerText('body').catch(() => ''));
+    for (const [id, re, txt] of dls) {
+      if (have[id] && !q.again) { setStep(id, 'skipped', 'Already in the client folder: ' + have[id]); continue; }
+      if (skip.has(id)) { setStep(id, 'skipped', 'Left out (unticked).'); continue; }
+      const before = nDl();
+      // files the portal prepares (8A details, HSN): one click to ask for it, then on with the rest; collected at the end
+      if (id === 'dl8a' || id === 'dlhsn') {
+        setStep(id, 'running');
+        try {
+          const btn = page.getByRole('button', { name: re }).or(page.getByRole('link', { name: re })).first();
+          await btn.waitFor({ state: 'visible', timeout: 20000 }); await safeClick(btn, txt);
+          if (await waitFor(() => nDl() > before, 20000)) { setStep(id, 'done'); continue; }
+          setStep(id, 'waiting', (await portalSays()) ? 'The portal is preparing it; the tool asks again while the rest goes on.' : 'No file yet; the tool asks again later.');
+          later.push([id, re, txt]); await page.keyboard.press('Escape').catch(() => {});
+          if (!/SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => ''))) await page.goBack().catch(() => {});
+        } catch (e) { if (/Stopped|Refused/.test(e.message)) throw e; setStep(id, 'waiting', 'Button not found yet; asked again later.'); later.push([id, re, txt]); }
+        continue;
+      }
+      await stepAuto(id, page, () => clickDownload(re), 'In Edge click ' + txt + '. The file is saved automatically.', async () => nDl() > before, 5);
+    }
+    // back for the prepared files, every two minutes, without holding up anything else
+    const end = Date.now() + CFG.genMinutes * 60000;
+    while (later.length && Date.now() < end && !JOB.cancel) {
+      await sleep((+process.env.G9_GEN_EVERY || 120) * 1000);
+      await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      // back on the GSTR-9 page if the portal moved away (a message page, a timeout)
+      if (!/SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => ''))) {
+        await page.goBack().catch(() => {});
+        if (!/SYSTEM COMPUTED SUMMARY/i.test(await page.innerText('body').catch(() => ''))) {
+          try { await gotoAnnual(page); const sel = page.locator('select').filter({ has: page.locator('option', { hasText: fy }) }).first(); await sel.selectOption({ label: fy }); await safeClick(page.getByRole('button', { name: /^\s*SEARCH\s*$/i }).first(), 'SEARCH');
+            const tiles = page.locator('div').filter({ hasText: /GSTR-?9(?!C)\b/ }).filter({ has: page.getByRole('button', { name: /PREPARE[-\s]?ONLINE/i }) }); await safeClick(tiles.last().getByRole('button', { name: /PREPARE[-\s]?ONLINE/i }).first(), 'PREPARE ONLINE');
+            await page.getByText(/SYSTEM COMPUTED SUMMARY/i).first().waitFor({ timeout: 30000 }); } catch (e) { if (/Stopped|Refused/.test(e.message)) throw e; }
+        }
+      }
+      for (const it of later.slice()) {
+        const [id, re, txt] = it, before = nDl();
+        if (JOB.skip === id) { JOB.skip = null; setStep(id, 'skipped'); later.splice(later.indexOf(it), 1); continue; }
+        try { const btn = page.getByRole('button', { name: re }).or(page.getByRole('link', { name: re })).first(); if (await btn.isVisible({ timeout: 8000 }).catch(() => false)) { await safeClick(btn, txt); if (await waitFor(() => nDl() > before, 45000)) { setStep(id, 'done'); later.splice(later.indexOf(it), 1); } } } catch (e) { if (/Stopped|Refused/.test(e.message)) throw e; }
+      }
+    }
+    later.forEach(([id, , txt]) => setStep(id, 'failed', 'The portal did not have it ready in ' + CFG.genMinutes + ' minutes. Later, in Edge: ' + txt + ' (it is sorted into the client folder by itself).'));
+    if (JOB.wantJson && have.json && !q.again) setStep('json', 'skipped', 'Already in the client folder: ' + have.json);
+    else if (JOB.wantJson) {
+      const before = nDl();
+      await stepAuto('json', page, async () => {
+        await gotoAnnual(page);
+        const sel = page.locator('select').filter({ has: page.locator('option', { hasText: fy }) }).first(); await sel.selectOption({ label: fy });
+        await safeClick(page.getByRole('button', { name: /^\s*SEARCH\s*$/i }).first(), 'SEARCH');
+        const tiles = page.locator('div').filter({ hasText: /GSTR-?9(?!C)\b/ }).filter({ has: page.getByRole('button', { name: /PREPARE[-\s]?OFFLINE/i }) });
+        await safeClick(tiles.last().getByRole('button', { name: /PREPARE[-\s]?OFFLINE/i }).first(), 'PREPARE OFFLINE');
+        await page.getByText(/^\s*Download\s*$/i).first().click().catch(() => {});
+        const gen = page.getByRole('button', { name: /GENERATE JSON FILE TO DOWNLOAD/i }).first();
+        if (await gen.isVisible({ timeout: 8000 }).catch(() => false)) await safeClick(gen, 'GENERATE JSON FILE TO DOWNLOAD');
+        setStep('json', 'running', 'The portal prepares the JSON (about 20 minutes). Checking every minute; you can leave this running.');
+        const end = Date.now() + CFG.jsonMinutes * 60000;
+        while (Date.now() < end) {
+          if (JOB.cancel || JOB.skip === 'json') break;
+          const link = page.getByText(/Click here to download\s*-?\s*File\s*1/i).first();
+          if (await link.isVisible().catch(() => false)) { await safeClick(link, 'download File 1'); if (await waitFor(() => nDl() > before, 90000)) return; }
+          await sleep(60000); await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await page.getByText(/^\s*Download\s*$/i).first().click().catch(() => {});
+        }
+        throw new Error('JSON not ready');
+      }, 'In Edge: GSTR-9 tile > PREPARE OFFLINE > Download > GENERATE JSON FILE TO DOWNLOAD, then "Click here to download - File 1" when it appears.', async () => nDl() > before, CFG.jsonMinutes);
+    } else setStep('json', 'skipped', 'Not asked for (tick "Also the GSTR-9 JSON" to get it).');
+    // log out, so the next client's login starts clean in this kept profile
+    try { const lo = page.getByRole('link', { name: /^\s*Log\s*out\s*$/i }).or(page.getByRole('button', { name: /^\s*Log\s*out\s*$/i })).first(); if (await lo.isVisible({ timeout: 3000 }).catch(() => false)) await lo.click({ timeout: 5000 }); } catch (e) {}
+    setStep('done', 'done', JOB.files.length + ' file(s) in ' + dir + (Object.keys(have).length && !q.again ? '; ' + Object.keys(have).length + ' already there' : ''));
+    JOB.status = 'done';
+  } catch (e) {
+    log('job error', e.message);
+    JOB.status = /Stopped|you stopped/.test(e.message) ? 'stopped' : 'failed'; JOB.error = e.message;
+  } finally {
+    JOB.finished = new Date().toISOString();
+    if (!q.keepOpen) { const me = JOB; await sleep(1500); me.closing = ctx.close().catch(() => {}); await me.closing; await sleep(1000); }
+  }
+}
+
+/* ======================= doctor ======================= */
+async function doctor() {
+  const r = { version: VERSION, node: process.version, platform: process.platform, tally: CFG.tally, clientsRoot: CFG.clientsRoot };
+  r.playwright = !!playwright();
+  r.edge = edgePath() || (process.platform === 'win32' ? 'not found' : 'n/a');
+  try { const cs = await tallyCompanies(); r.tallyOk = true; r.companies = cs.map(c => ({ name: c.name, gstins: c.gstins })); } catch (e) { r.tallyOk = false; r.tallyError = e.message; }
+  return r;
+}
+
+/* ======================= loopback server for GSTR9_Desk.html ======================= */
+// who may call the helper: the page opened from a file (Origin: null), a page on this PC, or a local tool (no Origin).
+// Any website is refused, so an open web page cannot read Tally data or cancel vouchers through the browser.
+// plus the tool's own GitHub Pages address, so the online copy can reach the helper on this PC
+const okOrigin = o => !o || o === 'null' || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(o) || /^https:\/\/g-avinash21\.github\.io$/i.test(o);
+function send(res, code, obj) {
+  const o = res.req && res.req.headers && res.req.headers.origin;
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': okOrigin(o) ? (o || 'null') : 'null', 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Private-Network': 'true', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+const jobView = () => JOB ? { id: JOB.id, fy: JOB.fy, gstin: JOB.gstin, portalGstin: JOB.portalGstin || '', status: JOB.status, error: JOB.error || '', waiting: JOB.waiting || '', steps: JOB.steps, files: JOB.files, dir: JOB.dir, started: JOB.started, finished: JOB.finished || '' } : null;
+function serve() {
+  const srv = http.createServer(async (req, res) => {
+    if (!okOrigin(req.headers.origin)) { res.writeHead(403, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'not allowed from ' + req.headers.origin })); }
+    if (req.method === 'OPTIONS') return send(res, 204, {});
+    // loopback only, and only for pages opened from a file or from this PC
+    const ra = req.socket.remoteAddress || '';
+    if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ra)) return send(res, 403, { error: 'loopback only' });
+    const u = new URL(req.url, 'http://127.0.0.1');
+    let body = {};
+    if (req.method === 'POST') { body = await new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > 1e6) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch (e) { r({}); } }); }); }
+    try {
+      switch (u.pathname) {
+        case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, proto: PROTO, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
+        case '/doctor': return send(res, 200, await doctor());
+        case '/tally/companies': {
+          const cos = await tallyCompanies();
+          // Tally company names carry the year and odd spellings ("Sharma Traders 2025-2026"): show the trade name on the
+          // returns when it is known for that GSTIN, else the Tally name without the year
+          cos.forEach(c => { const g = (c.gstins || [])[0]; if ((c.gstins || []).length === 1) learnName(g, c.label || c.name, false);
+            const now = /^The company open in Tally now/i.test(c.label || ''), nice = (g && NAMES[g] && !NAMES[g].weak && NAMES[g].name) || cleanCo(c.label || c.name);
+            c.tallyName = cleanCo(c.label || c.name); c.label = nice + (now ? ' · open in Tally now' : ''); });
+          return send(res, 200, { companies: cos });
+        }
+        case '/clients/name': learnName(body && body.gstin, body && body.name, true); if (body && body.gstin && body.fy) ACTIVE_FY[String(body.gstin).toUpperCase()] = String(body.fy); try { sortDownloads(); } catch (e) {} return send(res, 200, { ok: true, folder: body && body.gstin && body.fy ? path.join(CFG.clientsRoot, fyShort(body.fy), 'GSTR-9', folderName(body.gstin)) : '' });
+        case '/tally/sync': {
+          if (req.method === 'GET') return send(res, 200, { running: SYNC.running, stage: SYNC.stage, detail: SYNC.detail, step: SYNC.step, steps: SYNC.steps, secs: SYNC.since ? Math.round((Date.now() - SYNC.since) / 1000) : 0, stageSecs: SYNC.at ? Math.round((Date.now() - SYNC.at) / 1000) : 0, result: SYNC.running ? null : SYNC.result, error: SYNC.running ? '' : SYNC.error });
+          if (SYNC.running) return send(res, 409, { error: 'Tally is already being read. Wait for it, or stop it first.' });
+          Object.assign(SYNC, { running: true, cancel: false, result: null, error: '', since: Date.now(), step: 0, steps: 0 }); prog('start', 'Starting');
+          tallySync(body).then(r => { SYNC.result = r; }).catch(e => { SYNC.error = e.message; log('tally sync', e.message); }).finally(() => { SYNC.running = false; });
+          return send(res, 200, { started: true });
+        }
+        case '/tally/sync/stop': SYNC.cancel = true; return send(res, 200, { stopping: SYNC.running });
+        case '/tally/watch': {
+          // newest Tally export (Excel / XML) saved into the client folder after "since"
+          const dir = u.searchParams.get('dir') || '', since = +u.searchParams.get('since') || 0;
+          if (!dir || !path.resolve(dir).startsWith(path.resolve(CFG.clientsRoot))) return send(res, 400, { error: 'folder outside the clients folder' });
+          const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(n => /\.(xlsx|xls|xml)$/i.test(n) && !/^~\$/.test(n)).map(n => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).filter(x => x.t >= since - 2000).sort((a, b) => b.t - a.t) : [];
+          if (!files.length) return send(res, 200, { files: [] });
+          await sleep(800); // let Tally finish writing
+          return send(res, 200, { files: files.slice(0, 10).map(f => ({ name: f.n, b64: fs.readFileSync(path.join(dir, f.n)).toString('base64') })) });
+        }
+        case '/open-folder': {
+          const dir = (body && body.dir) || '';
+          if (dir && path.resolve(dir).startsWith(path.resolve(CFG.clientsRoot)) && process.platform === 'win32') require('child_process').spawn('explorer', [dir], { detached: true, stdio: 'ignore' }).unref();
+          return send(res, 200, { ok: true });
+        }
+        case '/tally/import': {
+          // write access is limited to one thing: cancelling vouchers the person confirmed in GSTR-9 Desk
+          const xml = String((body && body.xml) || '');
+          const actions = xml.match(/ACTION="[^"]*"/gi) || [];
+          if (!actions.length || actions.some(a => !/ACTION="Cancel"/i.test(a)) || /<(LEDGER|GROUP|STOCKITEM|COMPANY)\b/i.test(xml) || !/<TALLYREQUEST>Import Data<\/TALLYREQUEST>/i.test(xml)) return send(res, 400, { error: 'Only voucher cancellations are accepted' });
+          try { fs.writeFileSync(path.join(LOGDIR, 'tally_import_' + Date.now() + '.xml'), xml); } catch (e) {}
+          const r = await tallyPost(xml, 300000);
+          try { fs.writeFileSync(path.join(LOGDIR, 'tally_import_result_' + Date.now() + '.xml'), r); } catch (e) {}
+          const n = t => +(tag(r, t) || 0);
+          log('tally import (cancel)', actions.length, 'vouchers ->', r.slice(0, 300));
+          return send(res, 200, { created: n('CREATED'), altered: n('ALTERED'), deleted: n('DELETED'), cancelled: n('CANCELLED'), errors: n('ERRORS'), lineError: unx(tag(r, 'LINEERROR')) });
+        }
+        case '/assist/start': {
+          // the person's own Edge, not controlled by anything: open the portal, then pick up what they download
+          const fy = String((body && body.fy) || ''), want = String((body && body.gstin) || '').toUpperCase();
+          const dir = clientDir((body && body.name) || want, want, fy);
+          const dl = (body && body.downloads) || process.env.G9_DOWNLOADS || path.join(os.homedir(), 'Downloads');
+          ASSIST = { since: Date.now(), dl, dir, files: [], gstin: want };
+          if (want) ACTIVE_FY[want] = fy;
+          if (process.platform === 'win32' && !(body && body.check)) require('child_process').spawn('cmd', ['/c', 'start', '', 'msedge', CFG.portal.login], { detached: true, stdio: 'ignore' }).unref();
+          log('assist: watching', dl, 'into', dir);
+          return send(res, 200, { ok: true, dl, dir });
+        }
+        case '/assist/files': {
+          if (!ASSIST) return send(res, 200, { files: [] });
+          // portal files named with a GSTIN are already sorted into the client's folder (also those downloaded before the run)
+          try { SEEN_FAST(); sortDownloads(); } catch (e) {}
+          try { for (const n of fs.readdirSync(ASSIST.dir)) if (/\.(pdf|xlsx|xls|zip|json)$/i.test(n) && !/^Tally_/i.test(n) && !ASSIST.files.includes(n)) { ASSIST.files.push(n); log('assist: in the folder', n); } } catch (e) {}
+          // GST portal downloads made since the start: PDFs, Excel, zip, JSON (each one is checked by GSTR-9 Desk for client and year)
+          const fresh = fs.existsSync(ASSIST.dl) ? fs.readdirSync(ASSIST.dl).filter(n => /\.(pdf|xlsx|xls|zip|json)$/i.test(n) && !/\.crdownload$|^~\$/i.test(n) && !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(n)).map(n => ({ n, t: fs.statSync(path.join(ASSIST.dl, n)).mtimeMs })).filter(x => x.t >= ASSIST.since - 2000) : [];
+          for (const f of fresh) { if (!ASSIST.files.includes(f.n)) { try { fs.copyFileSync(path.join(ASSIST.dl, f.n), path.join(ASSIST.dir, f.n)); ASSIST.files.push(f.n); log('assist: picked', f.n); } catch (e) {} } }
+          return send(res, 200, { dir: ASSIST.dir, files: ASSIST.files.map(n => ({ name: n, b64: fs.readFileSync(path.join(ASSIST.dir, n)).toString('base64') })) });
+        }
+        case '/config': {
+          // the Annual Computation report's internal name, as Tally shows it in Developer mode (tooltip on the report)
+          const name = String((body && body.annualReportId) || '').trim().slice(0, 80);
+          if (!/^[\w .\-&()]+$/.test(name)) return send(res, 400, { error: 'Type the report name as Tally shows it' });
+          const f = path.join(HERE, 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {}
+          c.annualReportId = name; fs.writeFileSync(f, JSON.stringify(c, null, 2)); CFG.annualReportId = name; log('annualReportId set to', name);
+          return send(res, 200, { ok: true, annualReportId: name });
+        }
+        case '/portal/start':
+          if (JOB && JOB.status === 'running') return send(res, 409, { error: 'A portal run is already going', job: jobView() });
+          runPortal(body).catch(e => { log('portal', e.message); if (JOB) { JOB.status = 'failed'; JOB.error = e.message; } });
+          await sleep(300); return send(res, 200, { started: true, job: jobView() });
+        case '/quit': send(res, 200, { ok: true }); log('closing: asked to stop'); setTimeout(() => process.exit(0), 300); return;
+        case '/portal/have': { const g = String((body && body.gstin) || '').toUpperCase(), fy = (body && body.fy) || ''; return send(res, 200, { have: portalHave(clientDir((body && body.name) || g, g, fy), g) }); }
+        case '/portal/job': return send(res, 200, { job: jobView() });
+        case '/portal/skip': if (JOB) JOB.skip = body.step || JOB.waiting; return send(res, 200, { job: jobView() });
+        case '/portal/stop': if (JOB) { JOB.cancel = true; if (JOB.ctx) JOB.ctx.close().catch(() => {}); } return send(res, 200, { job: jobView() });
+        case '/portal/files': {
+          if (!JOB) return send(res, 404, { error: 'no job' });
+          const files = [...new Set(JOB.files.concat(JOB.have || []))].map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
+          return send(res, 200, { files, dir: JOB.dir });
+        }
+        default: return send(res, 404, { error: 'unknown ' + u.pathname });
+      }
+    } catch (e) { log('error', u.pathname, e.message); return send(res, 500, { error: e.message }); }
+  });
+  srv.listen(CFG.port, '127.0.0.1', () => {
+    log('GSTR-9 Desk Auto ' + VERSION + ' listening on http://127.0.0.1:' + CFG.port + ' (this PC only). Keep this window open; GSTR-9 Desk finds it by itself.');
+    log('Client files are saved under ' + CFG.clientsRoot);
+  });
+  srv.on('error', e => { log(e.code === 'EADDRINUSE' ? 'Already running (port ' + CFG.port + ' in use). Close the other window or just use it.' : e.message); process.exit(1); });
+}
+
+// Headless read: no screen, no clicks. node auto.cjs fetch 2025-26 [company words...]
+// Reads every company Tally has loaded (or those matching the words), one after another, and saves each Annual Computation
+// in the client folder (same place the app reads from). Drop those files in GSTR-9 Desk, or send them for analysis.
+async function fetchAll() {
+  const fy = process.argv[3] || '', want = process.argv.slice(4).map(x => x.toLowerCase());
+  if (!/^\d{4}-\d{2}$/.test(fy)) { console.log('Usage: node auto.cjs fetch 2025-26 [part of company name ...]'); return; }
+  const out = [], t0 = Date.now();
+  let cos = []; try { cos = await tallyCompanies(); } catch (e) { console.log('Tally not reachable: ' + e.message); return; }
+  cos = cos.filter(c => !want.length || want.some(w => String(c.label || c.name).toLowerCase().includes(w)));
+  console.log(cos.length + ' company(ies) to read for FY ' + fy);
+  for (const c of cos) {
+    const gs = (c.gstins && c.gstins.length) ? c.gstins : [''];
+    for (const g of gs) {
+      const nm = cleanCo(c.label || c.name);
+      try {
+        Object.assign(SYNC, { running: true, cancel: false, result: null, error: '', since: Date.now(), step: 0, steps: 0 });
+        const r = await tallySync({ company: c.name, fy, gstin: g, name: nm });
+        out.push(nm + ' ' + (r.gstin || g) + ': ' + (r.needExport ? 'this Tally needs one manual export into ' + r.dir : 'saved in ' + r.dir));
+      } catch (e) { out.push(nm + ' ' + g + ': FAILED - ' + e.message); }
+      SYNC.running = false; console.log(out[out.length - 1]);
+      await sleep(3000);
+    }
+  }
+  const rep = path.join(CFG.clientsRoot, 'Tally_Fetch_Report.txt');
+  try { fs.mkdirSync(CFG.clientsRoot, { recursive: true }); fs.writeFileSync(rep, new Date().toLocaleString('en-IN') + ' FY ' + fy + '\n' + out.join('\n') + '\n'); console.log('Report: ' + rep + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)'); } catch (e) {}
+}
+const cmd = process.argv[2] || 'serve';
+if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, null, 2)); });
+else if (cmd === 'serve') serve();
+else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
+else console.log('Usage: node auto.cjs serve | doctor');
+module.exports = { tallySync, tallyCompanies, runPortal, BLOCK };

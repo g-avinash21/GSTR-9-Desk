@@ -1,0 +1,7 @@
+{
+  "port": 8765,
+  "tally": "http://127.0.0.1:9000",
+  "clientsRoot": "..\\Clients",
+  "loginMinutes": 15,
+  "jsonMinutes": 30
+}

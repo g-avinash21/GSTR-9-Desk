@@ -1,0 +1,109 @@
+# GSTR-9 Desk
+
+Prepare **GSTR-9** (annual return) and **GSTR-9C** (reconciliation statement) from the GST portal's own summaries, in one HTML file that runs offline in Chrome or Edge.
+
+Drop a client's folder. The tool reads the PDFs and Excel files by what is inside them (names don't matter), fills every GSTR-9 table the way the portal does, corrects the usual mismatches, lists what must be fixed before filing with the rupee amount, and gives you:
+
+- an **Excel working** where every figure is a formula over the source figures,
+- the **GSTR-9C upload JSON** in the GSTN offline-utility format (FY 2024-25 onwards, self-certified),
+- a **portal entry list**: only the cells to change on the portal,
+- an A4 **working paper** to print or save as PDF.
+
+## Open the tool
+
+- **Online:** https://g-avinash21.github.io/GSTR-9-Desk/ (runs in your browser; client files never leave your PC).
+- **Offline:** [download `index.html`](https://github.com/g-avinash21/GSTR-9-Desk/raw/main/index.html) (or Code > Download ZIP), save it anywhere, double-click to open in Chrome or Edge.
+
+Clicking `index.html` in the file list above only shows its source code: GitHub does not run pages from the file view.
+
+## New in this version (December 2026)
+- **Works offline without the helper**: with no helper running the page opens in Manual mode; a Download button (online copy) saves the page for offline use, with its last updated date.
+- **Helper installs once, runs without a window**: the .bat installs it in your profile, starts it in the background (and with Windows if you choose), and old copies of its zip in Downloads go to the Recycle Bin.
+- **Downloads sorted by client**: every GST portal file downloaded in Edge goes by itself into `Downloads\FY25-26\GSTR-9\<Client name>` (GSTR-9C files under `GSTR-9C`), on any PC, named after the trade name on the returns.
+- **Dashboard** (own tab): the year as a story: tax from payable to cash, credit from GSTR-2B to the return, whether books, GSTR-1, GSTR-3B and GSTR-2B agree, what is open part by part, and a month strip when the months are known.
+- **HSN split for accounts-only books from last year's mix**: drop last year's HSN working or HSN summary; each rate's sales are shared over the same codes in the same proportion (no randomness), with codes placed at their rate before / from 22 September 2025.
+- **Practice run**: from Learn, *Start practice* loads Bharat Traders (practice), a dummy client held only in memory, and a coach walks every screen in order (14 stops) with the purpose, the logic, why it matters and what next, pointing at the thing on screen. Your clients are not touched; nothing is saved; End or Esc puts you back where you were.
+- **Learn tab (built in)**: the whole GSTR-9 / 9C job in the order you do it, 22 short steps: what to do in the tool (with a Take me there button), why in plain words, what next, what people miss, and the ICAI guide's own wording for the point. "You are here" reads the open client and points at the next step. Plus the ten things most often missed and a one-line glossary.
+- **Portal downloads by themselves (Playwright)**: you log in (captcha, OTP); the helper clicks every download on the GSTR-9 page at a human pace in the portal's own Edge profile (kept between runs, separate from everyday Edge). Files already in the client folder are skipped; files the portal has to prepare (Table 8A details, HSN) are asked for first and collected later while the rest goes on. It never clicks File, Submit, Save, Sign or Pay, and logs out at the end.
+- **Reads the "GSTR-3B vs GSTR-1 vs Books" workbook (Office Desk)**: month by month, what GSTR-3B and GSTR-1 say as filed and what the books say. Each month's gap is explained (GSTR-1 short but tax paid in 3B; 3B value entered differently; exempt sales reported as taxable), and when the books' tax agrees with GSTR-3B for every head, Tables 4 and 5 follow the books (taxable in 4A, exempt / nil in 5D), once, with a note. Tax is never added this way.
+- **Rule 37 from Tally's bill-wise details**: every purchase bill is followed through the payments and debit notes set against it; credit on the part unpaid 180 days after the bill date is compared with Table 7A, and what was paid later in the year with 6H. No database or server needed (the idea of reading bill allocations comes from tally-database-loader; the GST logic is the tool's own).
+- **Filing pack PDF**: one page-numbered PDF for the records: Senior review, Double-check, what changed, key GSTR-9 / 9C figures, open findings, then the audited accounts and portal summaries read in the session.
+- **What changed**: a snapshot is kept when the GSTR-9 JSON is exported (and when the client is opened); Output and the Senior review list every figure that moved since, and whether it was typed, filled from Tally or came from the files.
+- **Safer storage**: saved work lives in the browser's IndexedDB (idb-keyval) as well as localStorage, so nothing is lost when the small store is full.
+- **Senior review (automatic)**: before filing, the questions a senior asks, answered from the file: where each figure came from, why that treatment, how strong the evidence is (Proven / From the books / Estimate / Open), and what is still open, with the ICAI wording for each point. Verdict: Not ready / Ready with estimates on record / Ready to file.
+- **Double-check (automatic, rules only)**: the GSTR-9 JSON you will upload is read back by a separate reader and compared with the screen line by line (about 330 comparisons); the form's sums (4H to 8D) and the GSTR-9C reconciliations (5P, 5Q, 5R, 7G, 12D, 12E, 12F, 9R) are added up again. Checked against filed returns of 40+ clients.
+- **6A1, 8C and 13 from Tally**: from the supplier's bill date on each purchase voucher; the helper also reads next year's April to November vouchers. Filled once with a note; typing replaces it.
+- **Learns from past years**: every client's final Table 17 and item list are kept on the PC by GSTIN and year. Next year the HSN builder starts from them by itself (same codes, same proportions, last year's items in the box); a working dropped in the folder still wins.
+- **Item list per rate**: on the HSN builder, list what the client sells under each rate ("5%: pepper, dry ginger…"). Each rate's sales are shared over those items (your weights, else last year's HSN pattern, else equal), with the HSN suggested from the item's own words. Every rate total and Table 4 / 5 still agree to the paisa; the working says how the split was made.
+- **HSN for accounts-only books, from the narrations**: when sales bills are entered without stock items, each voucher's narration ("Being black pepper 50 kg sold") is read for the item (wink-nlp picks the nouns in the office copy), matched to the office's own earlier code or the HSN master, and Table 17 is split by those values. A code is taken only when the words alone point to it; the GST rate never picks it.
+- **Scanned P&L read on the PC (office copy)**: a balance sheet / P&L scanned as an image is read by OCR (Tesseract, offline). The sales go into GSTR-9C 5A only when they agree to the rupee with the Tally sales or the GSTR-9 turnover, so a misread digit can never slip in; otherwise they are shown as a hint.
+- **Simple view (optional, off by default)**: three steps (files, the list, file the return), each item in one plain sentence with *why it matters* and *what next*; "Why?" opens the full reasoning and the ICAI wording. On the GSTR-9 and GSTR-9C tabs it shows only the tables a finding points to, with those rows marked; "Show all tables" brings back the full form.
+- **Table 8A nil caught**: when 8A is nil but credit was taken, the tool says the 8A file is missing instead of calling all the credit excess.
+- **Smart HSN finder**: spelling-tolerant ("peper" finds pepper), remembers the codes your office used before (from every HSN summary / HSN working loaded, with client and year), and checks the GST rate you charged against the notified rate. All on the PC, from the official GSTN HSN master.
+- **6-digit HSN by itself**: above ₹5 crore, a 4-digit code is made 6 digits only when the answer is clear (one code under it, one at the line's rate, or one that clearly fits the item); otherwise Table 17 offers the codes under it for one click.
+- **GSTR-9C 5A and 12A from the books**: audited P&L PDF (Tally / Excel / Word print, whole rupees or paise), else the Tally sales ledgers; 12A from the Tally Annual Computation. A scanned P&L is used only when its figure agrees with Tally to the rupee.
+- **Nothing fetched twice**: if the client's folder already has the Tally read and the portal PDFs (GSTR-9, GSTR-1, GSTR-3B), Start uses them: Tally is not read again and Edge is not opened. Tick *Read Tally again* after changing entries in Tally.
+- **Screen-free Tally read**: `node auto.cjs fetch 2025-26` reads every company Tally has loaded, one after another, saves each Annual Computation in its client folder and writes `Tally_Fetch_Report.txt`. No clicks, no browser.
+- **Tally stays usable while it is read**: the helper reads in the background one request at a time, shows what Tally is busy with and for how long, and can be stopped; its window sits on the taskbar and can start with Windows.
+- **ICAI Technical Guides, November 2026** (GSTR-9 4th edition, GSTR-9C 3rd edition): every page reference remapped; checked chapter by chapter. Table 17 is mandatory (only 18 is optional); 5F stays separate; 7H not used for all reversals together; section 44(2) time bar; section 17(5)(d) amendment; Circular 251/08/2025 on post-sale discounts.
+- **Tally vouchers, read-only**: the helper reads every sales, purchase, credit and debit note voucher of the year. Purchases are matched with GSTR-2B / Table 8A invoice by invoice; sales give the rate-wise breakup and HSN summary, even when the books have no stock items (provision stores, supermarkets with exempt and taxed goods on one bill). Each line says whether it is exact, approximate or estimated from a sample.
+- **Done from the books**: each ledger's GST set-up in Tally (fixed asset, service, ineligible for ITC, reverse charge, exempt / nil / non-GST) is read with the vouchers, so the year's credit split (6B), blocked credit (7E), reverse-charge purchases (4G) and exempt sales (5D–5F) are worked out from the books and set against the return. If a Tally release does not give a field, the reader carries on without it and says so.
+- **Optional Tally add-on** (`tally/GSTR9-Desk.tdl`): not needed with Auto mode, which sends the same read-only instructions to Tally by itself. For exporting by hand: load it in TallyPrime (F1 Help > TDLs & Add-ons), open the three *GSTR-9 Desk* reports on the Gateway, set 1 April to 31 March (F2), export each as XML (Alt+E) into the client's folder.
+- **Checks on what the books say about themselves**: a Tally company holding two GST registrations (only this GSTIN's vouchers are used, or a warning if Tally cannot tell them apart), months with no vouchers (split company or books not entered), vouchers dated outside the year.
+- **Rate on a date (22 September 2025)**: the HSN finder shows each code's notified rate before and from 22 September 2025; Table 17 lines at a rate the notification does not give are flagged; HSN suggestions prefer a code whose rate agrees. Rates are learned from the client's vouchers separately for each half of FY 2025-26, and bills still at 12% or 28% after the change are flagged (with the legitimate exceptions named).
+- **Machine learning on the client's own books, offline and explained**: fuzzy matching finds the same bill written two ways in the books and GSTR-2B; an Isolation Forest learns what a normal bill looks like for the client and lists the ones that stand out, each with the reason. Same books, same result every time.
+- **Learn while you file**: a plain note and ICAI page on every row; a step-by-step example (Bharat Traders) in the Handbook; the zero checks (6J, 8D by head, Table 9, 9C 5R/7G, 9R/12F) live with the client's own figures; the business profile read from the figures, with checks that fit it (e.g. Rule 42/43 when exempt sales exist).
+- **Export Excel**: *With notes* (for you) or *To share* (for a client or reviewer); both keep live formulas.
+
+## What it needs
+
+From the GST portal (Services > Returns > Annual Return > GSTR-9 > Prepare online):
+
+1. `DOWNLOAD GSTR-1 SUMMARY (PDF)`
+2. `DOWNLOAD GSTR-3B SUMMARY (PDF)`, or the twelve monthly GSTR-3B PDFs
+3. `PREVIEW DRAFT GSTR-9 (PDF)` before changing anything (it carries Table 8A, credit as per GSTR-2B)
+4. Optional: last year's filed GSTR-9 PDF (for Table 6A1)
+
+From Tally, only above Rs 5 crore turnover: `GSTR-1 > HSN/SAC Summary` exported to Excel, and the audited P&L / Balance Sheet as a PDF (printed, not scanned) for GSTR-9C.
+
+## What it checks
+
+- Tax in GSTR-1 against tax paid in GSTR-3B (short payment by DRC-03 with interest)
+- Exempt or nil-rated sales filed in GSTR-1 at 0% inside B2B / B2C (moved to 5D when the tax agrees with GSTR-3B)
+- Credit taken above GSTR-2B (Table 8D negative), reverse-charge credit above RCM tax paid
+- 6A1 from last year's Table 13, the 6B / 6C / 6D and Table 7 splits, Table 9 payable against Table 4N
+- Liquor and fuel sales that belong in Non-GST (5F), late fee u/s 47(2), HSN digits above Rs 5 crore
+- GSTR-9C: turnover, taxable turnover, rate-wise tax and ITC reconciliations
+
+Tested on 46 real FY 2024-25 returns (client data not included here).
+
+## Handbook and HSN finder
+
+- **Handbook** (tab, and `GSTR-9-Desk-Handbook.pdf`): GST basics and the logic of every GSTR-9 / 9C table in plain English, with black-and-white flowcharts and a worked example, for first-time preparers.
+- **HSN finder**: searches the official GSTN HSN / SAC master (21,790 goods and 681 service codes) on your PC. Type an item in trade words (atta, toor dal, rava, PVC pipe), choose the line of business, and it ranks the closest official descriptions. It can also check a client's Tally HSN summary line by line. It does not show GST rates: since 22 September 2025 the rate depends on the entry and its conditions in Notification 9/2025-CT(Rate), so check the notification.
+
+## A whole year at once
+
+Put one folder per client inside a year folder and click **Open a year folder**. You get every client with turnover, whether GSTR-9 / 9C apply, missing files and items to fix, exportable to Excel. In Chrome / Edge the folder is remembered: next time click **Re-read folder**.
+
+## Privacy
+
+Everything runs inside the HTML file. No data is uploaded; the page loads nothing from the internet. Choices you type are kept in your browser for that GSTIN and year; **Save backup** moves them to another PC.
+
+## Limits
+
+- The GSTR-1 summary gives credit and debit notes as one net figure, so 4I / 4J show the net.
+- Turnover decides GSTR-9 / 9C for the whole PAN; the tool sees one GSTIN at a time.
+- It reads the portal PDF layouts as of FY 2024-25. If a portal change makes a figure come in blank, please open an issue.
+- It is a working aid. Verify every figure against the books and the portal before filing.
+
+## References
+
+ICAI Technical Guide on GST Annual Return (Form GSTR-9), December 2025, and Technical Guide on Form GSTR-9C, from the GST & Indirect Taxes Committee (https://idtc.icai.org). The tool cites page numbers; it does not reproduce the text.
+
+## Credits
+
+Concept, GST logic and testing: Avinash G. Code written with Claude (Anthropic). Licence: MIT. Third-party libraries: see THIRD_PARTY_NOTICES.md.
+
+## Auto mode (default)
+With the optional helper in `auto/` running (`GSTR-9 Desk Auto.bat`), GSTR-9 Desk reads the open TallyPrime company over Tally's XML port, opens Microsoft Edge on the GST portal, waits while **you** log in, checks the logged-in GSTIN against Tally, downloads the GSTR-9 summaries and reads everything. It never files or submits anything. Without the helper, switch to **Manual** and drop the files; the results are the same. See `auto/README.txt`.
