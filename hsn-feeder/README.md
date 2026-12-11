@@ -7,7 +7,7 @@ Built for clients kept in Tally *accounting-only* mode, where Tally has no item 
 - It **never invents a code**. It only reuses codes found in your lists, and leaves the cell **blank** when it is not sure.
 - Codes from a **supplier invoice** or that **you confirmed** are trusted. Codes from an old, unchecked list are never filled in automatically (marked CHECK).
 - Lines that look like typing mistakes (a mobile-phone code on a spice, a 3-digit code, a missing leading zero) are kept out of learning. `python hsn_feeder.py audit` lists them.
-- A person must check every code against the supplier invoice. 6-digit HSN is needed above Rs 5 crore turnover (Notification 78/2020-Central Tax; verify).
+- A person must check every code against the supplier invoice. 6-digit HSN is needed above Rs 5 crore turnover (Notification 78/2020-Central Tax dated 15 Oct 2020, under rule 46 CGST Rules, effective 1 Apr 2021: 4 digits up to Rs 5 crore, 6 digits above, by the preceding year's turnover; read from the notification text).
 
 ## Status words
 EXACT = same item found in a trusted list. SUGGEST = very like a trusted item. CHECK = a guess, do not use without checking. BLANK = not sure.
