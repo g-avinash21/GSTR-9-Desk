@@ -26893,7 +26893,7 @@ function renderChecks() {
   const flt = APP.chkFilter || 'all';
   document.querySelectorAll('#chkFilter button').forEach(b => { b.classList.toggle('on', b.dataset.f === flt); b.onclick = () => { APP.chkFilter = b.dataset.f; renderChecks(); }; });
   $('chkSub').textContent = 'Fix: wrong or missing until settled. Check: the tool assumed something only you can confirm. Info: for the file.';
-  $('chkList').innerHTML = L.filter(x => (APP.chkFilter || 'all') === 'all' || x.sev === APP.chkFilter).map(x => '<div class="chk"><div><span class="sev ' + x.sev + '">' + ({ fix: 'Fix', check: 'Check', info: 'Info' })[x.sev] + '</span></div><div><h4>' + esc(x.title) + '</h4>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + '<div class="row go">' + (tabOf(x.tab) ? '<button class="sm" data-go="' + tabOf(x.tab) + '">Open ' + TAB_NAMES[tabOf(x.tab)] + '</button>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</div></div><div class="amt">' + (x.amt != null ? '₹ ' + fmt0(Math.abs(x.amt)) + '<small>amount involved</small>' : '') + '</div></div>').join('') || '<p class="hint">No findings.</p>';
+  $('chkList').innerHTML = L.filter(x => (APP.chkFilter || 'all') === 'all' || x.sev === APP.chkFilter).map(x => '<div class="chk"><div><span class="sev ' + x.sev + '">' + ({ fix: 'Fix', check: 'Check', info: 'Info' })[x.sev] + '</span></div><div><h4>' + esc(x.title) + '</h4>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + '<div class="row go">' + (tabOf(x.tab) ? '<button class="sm" data-go="' + tabOf(x.tab) + '"' + chkAt(x.id) + '>Open ' + TAB_NAMES[tabOf(x.tab)] + '</button>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</div></div><div class="amt">' + (x.amt != null ? '₹ ' + fmt0(Math.abs(x.amt)) + '<small>amount involved</small>' : '') + '</div></div>').join('') || '<p class="hint">No findings.</p>';
 }
 
 /* ---------- 4 GSTR-9C ---------- */
@@ -26979,7 +26979,14 @@ function renderPortalList() {
 }
 
 /* ---------- shell ---------- */
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go]'); if (b) showTab(+b.dataset.go); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-go]'); if (b) { showTab(+b.dataset.go); if (b.dataset.part) goPart(b.dataset.part, b.dataset.at); } });
+/* a finding that lives in one part of GSTR-9 opens that part and scrolls to its table (Table 17 is in Pt VI) */
+const CHK_AT = { 'h-6': ['VI', 't17'], 'h-6a': ['VI', 't17'], 'h-17': ['VI', 't17'] };
+function chkAt(id) { const t = CHK_AT[id]; return t ? ' data-part="' + t[0] + '" data-at="' + t[1] + '"' : ''; }
+function goPart(part, at) {
+  APP.part = part; document.querySelectorAll('#partNav [data-part]').forEach(x => x.classList.toggle('on', x.dataset.part === part)); renderG9();
+  setTimeout(() => { const el = at && $(at); if (el) el.scrollIntoView({ block: 'start' }); }, 60);
+}
 /* where a finding is settled: checks name a tab by key (files, g9, g9c, c9) or by number */
 const TAB_NAMES = { 1: 'Files', 2: 'GSTR-9', 3: 'Checks', 4: 'GSTR-9C', 5: 'Output', 6: 'Learn', 7: 'Handbook', 8: 'HSN Finder', 9: 'Dashboard' };
 function tabOf(t) { const n = { files: 1, g9: 2, checks: 3, g9c: 4, c9: 4, out: 5, hsn: 8 }[t] || +t; return n >= 1 && n <= 9 ? n : 0; }
@@ -30221,7 +30228,7 @@ renderChecks = function () {
   const R = APP.R; if (!APP.ez || !R) return;
   const L = R.checks, act = L.filter(x => x.sev !== 'info'), info = L.filter(x => x.sev === 'info');
   $('chkSub').textContent = 'Simple view. Work down the list; "Why?" shows the reasoning and what the ICAI guide says.';
-  $('chkList').innerHTML = ezSteps(R) + '<ol class="ez-list">' + act.map(x => { const e = ezOf(x.id); return '<li class="ez-item ' + x.sev + '"><div class="ez-t">' + esc(e ? e[1] : x.title) + (x.amt != null && Math.abs(x.amt) >= 1 ? ' <span class="ez-amt">₹' + fmt0(Math.abs(x.amt)) + '</span>' : '') + '</div>' + (e && e[2] ? '<div class="ez-why1"><b>Why it matters:</b> ' + esc(e[2]) + '</div>' : '') + '<div class="ez-do"><b>Next:</b> ' + esc(e ? e[3] : (x.action || x.title)) + '</div><div class="row go">' + (tabOf(x.tab) ? '<button class="sm p" data-go="' + tabOf(x.tab) + '">Go there</button>' : '') + '<details class="ez-why"><summary>Why?</summary><p><b>' + esc(x.title) + '</b></p>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</details></div></li>'; }).join('') + '</ol>' +
+  $('chkList').innerHTML = ezSteps(R) + '<ol class="ez-list">' + act.map(x => { const e = ezOf(x.id); return '<li class="ez-item ' + x.sev + '"><div class="ez-t">' + esc(e ? e[1] : x.title) + (x.amt != null && Math.abs(x.amt) >= 1 ? ' <span class="ez-amt">₹' + fmt0(Math.abs(x.amt)) + '</span>' : '') + '</div>' + (e && e[2] ? '<div class="ez-why1"><b>Why it matters:</b> ' + esc(e[2]) + '</div>' : '') + '<div class="ez-do"><b>Next:</b> ' + esc(e ? e[3] : (x.action || x.title)) + '</div><div class="row go">' + (tabOf(x.tab) ? '<button class="sm p" data-go="' + tabOf(x.tab) + '"' + chkAt(x.id) + '>Go there</button>' : '') + '<details class="ez-why"><summary>Why?</summary><p><b>' + esc(x.title) + '</b></p>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</details></div></li>'; }).join('') + '</ol>' +
     (info.length ? '<details class="ez-info"><summary>' + info.length + ' note' + (info.length > 1 ? 's' : '') + ' for the file (no action needed)</summary><ul>' + info.map(x => '<li>' + esc(x.title) + '</li>').join('') + '</ul></details>' : '') + (act.length ? '' : '<p class="hint">Nothing to do. Go to Output.</p>');
   $('chkList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => showTab(+b.dataset.go));
 };
