@@ -25132,19 +25132,22 @@ function parse3CD(j) {
 function parse3CDpdf(rows) {
   const lines = rows.map(r => r.text);
   const all = lines.join('\n');
-  if (!/FORM 3C[AB]/i.test(all) || !/section 44AB/i.test(all)) return null;
-  const pan = (all.match(/Permanent Account Number \(PAN\)\s*([A-Z]{5}\d{4}[A-Z])/) || all.match(/\bPAN\s+([A-Z]{5}\d{4}[A-Z])\b/) || [])[1] || '';
+  if (!/FORM\s+(?:NO\.?\s*)?3C[AB]/i.test(all) || !/section 44AB/i.test(all)) return null;
+  const pan = (all.match(/Permanent Account Number \(PAN\)\s*([A-Z]{5}\d{4}[A-Z])/) || all.match(/\bPAN\s*:?\s*([A-Z]{5}\d{4}[A-Z])\b/) || [])[1] || '';
   const per = all.match(/beginning from\s*(\d{2}-[A-Za-z]{3}-\d{4})\s*to ending on\s*(\d{2}-[A-Za-z]{3}-\d{4})/i);
   const MON = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
   const iso = d => { const m = String(d || '').match(/(\d{2})-([A-Za-z]{3})-(\d{4})/); return m ? m[3] + '-' + MON[m[2].toLowerCase()] + '-' + m[1] : ''; };
-  const gst = [...new Set((all.match(/\b\d{2}\s?[A-Z]{5}\d{4}[A-Z]\s?[0-9A-Z]Z[0-9A-Z]\b/g) || []).map(x => x.replace(/\s+/g, '')))];
-  const tl = lines.find(x => /Total turnover of the assessee/i.test(x)) || '';
-  const tn = (tl.replace(/.*Total turnover of the assessee/i, '').match(/-?[\d,]+(?:\.\d+)?/) || [])[0];
-  const name = ((all.match(/Name of the Assessee\s+(.+)/) || [])[1] || '').trim();
-  const form = (all.match(/FORM (3C[AB])/i) || [])[1];
+  const gst = [...new Set((all.match(/\b\d{2}\s{0,3}[A-Z]{5}\d{4}[A-Z]\s{0,3}[0-9A-Z]Z[0-9A-Z]\b/g) || []).map(x => x.replace(/\s+/g, '')))];
+  if (!gst.length) { const g2 = all.match(/\b(\d{2})\s*\n[^\n]{0,120}?\b([A-Z]{5}\d{4}[A-Z])\s*([0-9A-Z]Z[0-9A-Z])\b/); if (g2) gst.push(g2[1] + g2[2] + g2[3]); } // the number wraps: the State code ends one row, the rest starts the next
+  // the figures sit on the line of clause 40's schedule: this year first, last year second (the clause's own heading line carries none)
+  const tnums = lines.filter(x => /Total turnover of the assessee/i.test(x)).map(x => (x.replace(/.*Total turnover of the assessee/i, '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map(v => +v.replace(/,/g, ''))).find(a => a.length && a[0] > 0) || [];
+  const tn = tnums[0], pt = tnums[1];
+  const name = ((all.match(/Name of the assessee\s*:?\s*(.+)/i) || [])[1] || '').trim();
+  const form = (all.match(/FORM\s+(?:NO\.?\s*)?(3C[AB])/i) || [])[1];
+  const sg = all.match(/Date:\s*(\d{2}-[A-Za-z]{3}-\d{4})/);
   const end = iso(per && per[2]), y = +end.slice(0, 4);
   return { kind: 'TAR', form: 'Form ' + (form || '3CB') + '-3CD', pan, name, from: iso(per && per[1]), to: end, head: { gstin: gst.length === 1 ? gst[0] : '', fy: y ? (y - 1) + '-' + String(y).slice(2) : '', legal: name },
-    gstins: gst, turnover: tn ? +tn.replace(/,/g, '') : 0, signed: '', ack: (all.match(/Acknowledgement Number:\s*(\d+)/) || [])[1] || '' };
+    gstins: gst, turnover: tn || 0, prevTurnover: pt || 0, signed: sg ? iso(sg[1]) : '', ack: (all.match(/Acknowledgement Number:\s*(\d+)/) || [])[1] || '' };
 }
 
 /* ---------- Portal GSTR-9 JSON (Annual Return > GSTR-9 > PREPARE OFFLINE > Download tab) ----------
@@ -25903,7 +25906,7 @@ function checks(R) {
     const d = R2(hs.total.val - taxable);
     if (Math.abs(d) > Math.max(100, taxable * 0.001)) add('check', 'h-tot', 'HSN summary total differs from Tables 4 and 5 by ₹' + fmt(d), 'HSN taxable value ₹' + fmt(hs.total.val) + ' against ₹' + fmt(taxable) + '.', 'Usually credit notes, amendments, a different period, or non-GST supplies (5F) left out of the HSN summary. Correct the HSN summary before uploading Table 17.', d, { tg: '9', p: 101 }, 'g9');
     // digits by the preceding year's turnover (last year's GSTR-9 5N if in the folder, else this year's as a proxy)
-    const prevT = S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0, basisT = prevT || R.turnover, need6 = basisT > 5e7;
+    const prevT = (S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0) || (S.TAR && +S.TAR.prevTurnover) || 0, basisT = prevT || R.turnover, need6 = basisT > 5e7;
     if (S.HSN.via === 'builder') add('check', 'h-b', 'Table 17 drafted from rate-wise turnover (books without stock items)', 'The HSN codes are suggestions from item names you typed or the sales ledger names. Confirm each code and rate on the HSN finder tab before filing; the portal also pre-fills Table 17 from GSTR-1 Table 12, so file the same codes there.');
     if (!need6 && hs.short4) add('check', 'h-4', hs.short4 + ' HSN lines have fewer than 4 digits', 'At least 4 digits are needed when the preceding year\'s turnover is up to ₹5 crore' + (prevT ? '' : ' (this year\'s turnover used, as last year\'s GSTR-9 is not in the folder)') + '.', 'Correct the HSN codes in Tally stock items and export again.', null, { tg: '9', p: 102 }, 'g9');
     // same HSN at two rates: expected only where the rate changed on 22-Sep-2025 (Notification 9/2025-CT(Rate))
@@ -28414,7 +28417,7 @@ const HB_SPLIT = [0.25, 3, 5, 12, 18, 28, 40]; // the usual slabs, used when the
 const hbClean = n => String(n || '').replace(/\b(sales?|exempt(ed)?|nil|rated|non|supply|supplies|goods|accounts?|a\/c|local|interstate|inter-?state|intra-?state|igst|cgst|sgst|gst|@|taxable)\b/gi, ' ').replace(/\d{1,2}(\.\d{1,2})?\s*%/g, ' ').replace(/[-_()@,]+/g, ' ').replace(/\s+/g, ' ').trim();
 function hbLedgers(C) { return (C.SLED && C.SLED.list) || (C.TANN && C.TANN.sales) || []; }
 // 6 digits when the PRECEDING year's turnover was above ₹5 crore (Notification 78/2020-CT); this year's turnover only if that is unknown
-function hbNeed6(R) { if (!R) return false; const S = R.S || {}, p = S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0; return p > 0 ? p > 5e7 : R.turnover > 5e7; } // same basis as the engine's h-6 check
+function hbNeed6(R) { if (!R) return false; const S = R.S || {}, p = (S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0) || (S.TAR && +S.TAR.prevTurnover) || 0; return p > 0 ? p > 5e7 : R.turnover > 5e7; } // same basis as the engine's h-6 check
 // do the lines cover the sales the books show? (the sales ledgers' own total, when known) - catches a partial or old Tally read
 function hbCover(C) {
   const B = C && C.hsnb; if (!B || !B.lines || !B.lines.length) return null;
