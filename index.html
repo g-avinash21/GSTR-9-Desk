@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 11 Dec 2026, 9:45 pm (load HSN database file)</span>
+        <span class="cd-date">Last updated 11 Dec 2026, 8:20 pm IST (HSN database button on 9C Table 9)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -25584,7 +25584,8 @@ function default9Rows(S, rows) {
   const hs = hsnSummary(S.HSN && S.HSN.list);
   // rate-wise liability is a books figure: when the HSN summary covers under 95% of Table 4 (net of 4G), use the sales ledgers' own rate totals
   const tv4 = v(rows['4N'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val');
-  const led = ((S.SLED && S.SLED.list) || (S.TANN && S.TANN.sales) || []).filter(x => x.amount > 0 && x.rate !== null && x.rate !== undefined && x.rate !== '' && +x.rate > 0);
+  let led = ((S.SLED && S.SLED.list) || (S.TANN && S.TANN.sales) || []).filter(x => x.amount > 0 && x.rate !== null && x.rate !== undefined && x.rate !== '' && +x.rate > 0);
+  if (!led.length && S.HSN && S.HSN.db && S.HSN.db.rateBooks) led = Object.keys(S.HSN.db.rateBooks).map(r => ({ amount: +S.HSN.db.rateBooks[r], rate: +r })).filter(x => x.amount > 0 && x.rate > 0); // rate totals of Tally's sales ledgers kept in the HSN database file
   const ledTot = led.reduce((a, x) => a + x.amount, 0), hsPos = hs ? Object.values(hs.byRate).filter(b => b.rate > 0).reduce((a, b) => a + b.val, 0) : 0;
   if (hs && tv4 > 0 && hsPos < tv4 * 0.95 && ledTot > 0 && Math.abs(ledTot - tv4) <= tv4 * 0.05) {
     const ig = v(rows['4N'], 'igst') - v(rows['4G'], 'igst') - v(rows['4G1'], 'igst'), tt = HEADS.slice(0, 3).reduce((a, h) => a + v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h), 0), igShare = tt ? ig / tt : 0;
@@ -26866,9 +26867,18 @@ function h6Cell(r) {
   return '<small class="why-in">' + (h.how === 'choose' ? '<b>Pick the 6-digit code</b> (was ' + esc(h.from) + ')' : 'From ' + esc(h.from) + ' · ' + esc(h.how)) + '</small>' +
     (h.opts.length > 1 || h.how === 'choose' ? '<select class="h6sel" data-h6="' + esc(h.key) + '" aria-label="6-digit HSN for ' + esc(r.desc || h.from) + '"><option value="">' + (h.how === 'picked' ? 'Undo my pick' : 'Choose…') + '</option>' + h.opts.map(c => '<option value="' + c + '"' + (c === r.hsn && h.how === 'picked' ? ' selected' : '') + '>' + c + esc(nm(c)) + '</option>').join('') + '</select>' : '');
 }
+async function loadHsnDbFile(fl) {
+  if (!fl) return;
+  try { const j = JSON.parse(await fl.text()), C = APP.clients[APP.cur];
+    if (!j || j.app !== 'GSTR-9 Desk HSN database') return alert('This is not an HSN database file made for this tool.');
+    if (C.gstin && j.gstin && C.gstin !== j.gstin) return alert('This file is for GSTIN ' + j.gstin + ', not this client (' + C.gstin + ').');
+    if (C.fy && j.fy && C.fy !== j.fy) return alert('This file is for FY ' + j.fy + ', this client is on FY ' + C.fy + '.');
+    applyHsnDb(C, j); changed('g9c');
+  } catch (e) { alert('Could not read the file: ' + e.message); }
+}
 function hsnDbBar(R) {
   const C = APP.clients[APP.cur], gaps = hsnGapByRate(R.S, R.rows || (R.ev && R.ev.rows));
-  let h = '<div class="row" style="margin:6px 0"><button class="sm" id="hsnDbBtn">Load HSN database (JSON)</button><input type="file" id="hsnDbFile" accept=".json" class="hide"><span class="hint" style="margin:0">A file made from the billing system\'s item-wise reports. It replaces the lines of the months it holds.</span></div>';
+  let h = '';
   if (C && C.HSN && C.HSN.via === 'database' && gaps.length) {
     h += '<div class="card" style="margin:6px 0"><div class="card-title">Sales with no HSN yet: ₹' + fmt(gaps.reduce((a, g) => a + g.gap, 0)) + '</div><p class="hint">Tally books less the HSN lines, by rate. No file gives the code for these. Type the code from the invoices and add it; nothing is filled in for you.</p><table class="g9"><thead><tr><th>Rate</th><th>Books</th><th>HSN lines</th><th>Not covered</th><th>HSN</th><th>UQC</th><th></th></tr></thead><tbody>' +
       gaps.map(g => '<tr><td>' + g.rate + '%</td><td>' + fmt(g.books) + '</td><td>' + fmt(g.have) + '</td><td>' + fmt(g.gap) + '</td><td><input data-gh="' + g.rate + '" size="9" maxlength="8" placeholder="6 or 8 digits"></td><td><input data-gu="' + g.rate + '" size="4" value="PAC"></td><td><button class="sm" data-gadd="' + g.rate + '" data-gv="' + g.gap + '">Add line</button></td></tr>').join('') + '</tbody></table></div>';
@@ -26920,12 +26930,7 @@ function wireG9() {
   box.querySelectorAll('[data-adjnote]').forEach(inp => inp.onchange = () => { const k = inp.dataset.adjnote; C.adj[k] = C.adj[k] || {}; C.adj[k].note = inp.value; saveUser(C); });
   box.querySelectorAll('[data-clear]').forEach(b => b.onclick = e => { e.stopPropagation(); delete C.adj[b.dataset.clear]; changed('g9'); });
   box.querySelectorAll('[data-choice]').forEach(s => s.onchange = () => { C.choices[s.dataset.choice] = s.value; changed('g9'); });
-  { const b = box.querySelector('#hsnDbBtn'), f = box.querySelector('#hsnDbFile');
-    if (b && f) { b.onclick = () => f.click(); f.onchange = async () => { const fl = f.files[0]; f.value = ''; if (!fl) return; try { const j = JSON.parse(await fl.text()); const C = APP.clients[APP.cur];
-      if (!j || j.app !== 'GSTR-9 Desk HSN database') return alert('This is not an HSN database file made for this tool.');
-      if (C.gstin && j.gstin && C.gstin !== j.gstin) return alert('This file is for GSTIN ' + j.gstin + ', not this client (' + C.gstin + ').');
-      if (C.fy && j.fy && C.fy !== j.fy) return alert('This file is for FY ' + j.fy + ', this client is on FY ' + C.fy + '.');
-      applyHsnDb(C, j); changed('g9'); } catch (e) { alert('Could not read the file: ' + e.message); } }; }
+  {
     box.querySelectorAll('[data-gadd]').forEach(bt => bt.onclick = () => { const C = APP.clients[APP.cur], r = +bt.dataset.gadd, v = +bt.dataset.gv, code = (box.querySelector('[data-gh="' + r + '"]').value || '').replace(/\D/g, ''), u = (box.querySelector('[data-gu="' + r + '"]').value || 'PAC').trim().toUpperCase();
       if (!/^\d{6}$|^\d{8}$/.test(code)) return alert('Type a 6 or 8 digit HSN code from the invoices.');
       const half = R2(v * r / 200); C.HSN.list.push({ hsn: code, desc: '', uqc: u, qty: 0, rate: r, val: v, igst: 0, cgst: half, sgst: half, cess: 0, per: '', mine: true }); changed('g9'); });
@@ -26984,7 +26989,7 @@ function renderC9() {
     [['A', 'Annual turnover after adjustments (5P)', c.t7.A], ['B', 'Value of exempted, nil rated, non-GST and no-supply turnover (5D+5E+5F, with their notes)', c.t7.B], ['C', 'Zero rated supplies without payment of tax (5A+5B)', c.t7.C], ['D', 'Supplies on which tax is paid by the recipient on reverse charge (5C)', c.t7.D], ['D1', 'Supplies on which e-commerce operator pays tax u/s 9(5) (5C1)', c.t7.D1], ['E', 'Taxable turnover as per adjustments (A−B−C−D−D1)', c.t7.E, 1], ['F', 'Taxable turnover as per GSTR-9 (4N − 4G − 4G1 + 10 − 11)', c.t7.F, 1], ['G', 'Unreconciled taxable turnover (F − E)', c.t7.G, 1]].map(([k, l, x, s]) => '<tr' + (s ? ' class="sub"' : '') + '><td>' + k + '</td><td class="nm">' + esc(l) + '</td><td class="' + (k === 'G' && Math.abs(x) > 1 ? 'difp' : '') + '">' + fmt(x) + '</td></tr>').join('') + '</tbody></table>' + rsnBox('t8', 'Table 8 · Reasons for un-reconciled taxable turnover', in9) + '</div>';
   // Table 9
   const rows9 = c.t9.rows;
-  h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (R.hs ? 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.' : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
+  h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9hdb">Load HSN database (JSON)</button><input type="file" id="c9hdbf" accept=".json" class="hide"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (R.hs ? (R.S.HSN && R.S.HSN.via === 'database' ? 'HSN database loaded. Rows come by rate from the sales ledgers when the HSN lines cover under 95% of Table 4, else from the HSN lines; reverse charge from Table 4G.' : 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.') : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
     rows9.map((r, i) => '<tr><td><select data-r9="' + i + '" data-f="desc">' + GE2.RATES9.map(([d, l]) => '<option value="' + d + '"' + (d === r.desc ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' + (r.from ? '<div class="mini">' + esc(r.from) + '</div>' : '') + '</td>' + ['val', 'cgst', 'sgst', 'igst', 'cess'].map(f => '<td><input type="number" step="0.01" data-r9="' + i + '" data-f="' + f + '" value="' + (r[f] ? R2(r[f]) : '') + '"></td>').join('') + '<td><button class="sm" data-r9del="' + i + '">×</button></td></tr>').join('') +
     '<tr class="sub"><td>P Total</td><td></td><td>' + fmt(c.t9.P.cgst) + '</td><td>' + fmt(c.t9.P.sgst) + '</td><td>' + fmt(c.t9.P.igst) + '</td><td>' + fmt(c.t9.P.cess) + '</td><td></td></tr><tr class="sub"><td>Q GSTR-9 Table 9</td><td></td><td>' + fmt(c.t9.Q.cgst) + '</td><td>' + fmt(c.t9.Q.sgst) + '</td><td>' + fmt(c.t9.Q.igst) + '</td><td>' + fmt(c.t9.Q.cess) + '</td><td></td></tr><tr class="sub"><td>R (Q − P)</td><td></td>' + ['cgst', 'sgst', 'igst', 'cess'].map(x => '<td class="' + (Math.abs(c.t9.R[x]) > 1 ? 'difp' : '') + '">' + fmt(c.t9.R[x]) + '</td>').join('') + '<td></td></tr></tbody></table></div>' + rsnBox('t10', 'Table 10 · Reasons for un-reconciled payment of tax', in9) + '</div>';
   // Table 12
@@ -27014,6 +27019,7 @@ function wireC9() {
   const take9 = () => { if (!in9.t9rows || !in9.t9rows.length) in9.t9rows = R.c9.t9.rows.map(r => Object.assign({}, r, { from: '' })); };
   box.querySelectorAll('[data-r9]').forEach(inp => inp.onchange = () => { take9(); const i = +inp.dataset.r9, f = inp.dataset.f; in9.t9rows[i][f] = f === 'desc' ? inp.value : R2(inp.value); changed('c9'); });
   box.querySelectorAll('[data-r9del]').forEach(b => b.onclick = () => { take9(); in9.t9rows.splice(+b.dataset.r9del, 1); if (!in9.t9rows.length) in9.t9rows = [{ desc: '18', val: 0 }]; changed('c9'); });
+  if ($('c9hdb')) { $('c9hdb').onclick = () => $('c9hdbf').click(); $('c9hdbf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; loadHsnDbFile(f); }; }
   if ($('c9add')) $('c9add').onclick = () => { take9(); in9.t9rows.push({ desc: '18', val: 0 }); changed('c9'); };
   if ($('c9auto')) $('c9auto').onclick = () => { delete in9.t9rows; changed('c9'); };
   const take14 = () => { if (!in9.t14 || !in9.t14.length) in9.t14 = R.c9.t14.items.map(r => ({ code: r.code, val: r.val, itc_amt: r.itc_amt, itc_avail: r.itc_avail })); };
