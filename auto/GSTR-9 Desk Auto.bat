@@ -59,6 +59,7 @@ if not exist "%DEPS%\node_modules\playwright-core\package.json" (
 echo  [2/3] Edge driver ............ ready
 set "G9_DEPS=%DEPS%"
 if /i "%~1"=="doctor" ( "%NODE%" "%BASE%auto.cjs" doctor & pause & exit /b 0 )
+if /i "%~1"=="speedtest" ( "%NODE%" "%BASE%auto.cjs" speedtest %2 %3 & pause & exit /b 0 )
 rem ---- 3. install in one fixed place (%LOCALAPPDATA%\GSTR-9 Desk Auto\app) and run there without a window ----
 rem    From then on the downloaded zip and its folder are not needed: the helper puts them in the Recycle Bin by itself.
 set "APP=%DEPS%\app"

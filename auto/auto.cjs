@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.9.0'
+const VERSION = '1.9.5'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 8;
@@ -169,7 +169,7 @@ function tallyPost(xml, timeoutMs) {
     if (SYNC.running && SYNC.cancel) throw new Error('you stopped reading Tally');
     const t0 = Date.now();
     try { return await tallyPost1(xml, timeoutMs); }
-    finally { TALLY_LAST = Date.now() - t0; await new Promise(r => setTimeout(r, Math.min(8000, Math.max(300, TALLY_LAST)))); }
+    finally { TALLY_LAST = Date.now() - t0; const pr = CFG.pauseRatio !== undefined ? +CFG.pauseRatio : 0.3, pc = CFG.pauseMaxMs !== undefined ? +CFG.pauseMaxMs : 2000; await new Promise(r => setTimeout(r, Math.min(pc, Math.max(150, TALLY_LAST * pr)))); }
   });
   TALLY_Q = run.catch(() => {});
   return run;
@@ -312,10 +312,10 @@ const VCH_TABLES = {
     ['PartyGSTIN', 'text', 1], ['PlaceOfSupply', 'text', 1], ['$CmpGSTIN', 'expr', 2], ['$GSTRegistration', 'expr', 2], ['Narration', 'text', 1]] },
   led: { route: 'Voucher.AllLedgerEntries', fetch: 'AllLedgerEntries', fields: [
     ['Guid', 'text'], ['LedgerName', 'text'], ['Amount', 'amount'],
-    ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 1], ['$Parent:Ledger:$LedgerName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
+    ['$GSTDutyHead:Ledger:$LedgerName', 'expr', 3], ['$Parent:Ledger:$LedgerName', 'expr', 3], ['$GSTHSNName', 'expr', 2]] },
   inv: { route: 'Voucher.AllInventoryEntries', fetch: 'AllInventoryEntries', fields: [
     ['Guid', 'text'], ['StockItemName', 'text'], ['Amount', 'amount'], ['ActualQty', 'qty'],
-    ['$BaseUnits:StockItem:$StockItemName', 'expr', 1], ['$GSTHSNName', 'expr', 2]] },
+    ['$BaseUnits:StockItem:$StockItemName', 'expr', 3], ['$GSTHSNName', 'expr', 2]] },
   // bill-wise details (as tally-database-loader reads them): purchase bills and the payments set against them, for
   // the 180-day rule (Rule 37). All voucher types, since payments and journals settle bills. Optional: a Tally
   // without bill-wise details, or one that refuses this report, simply gives none.
@@ -379,18 +379,26 @@ async function tallyLedgerSetup(company) {
   log('ledger GST set-up read for', Object.keys(out).length, 'ledgers', partial ? '(primary group / type of supply not given by this release)' : '');
   return { partial, list: Object.values(out) };
 }
+async function tallyStockUnits(company) {
+  const sv = company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '';
+  const x = await tallyPost(env('Collection', 'G9DeskStock', sv, '<TDL><TDLMESSAGE><COLLECTION NAME="G9DeskStock" ISINITIALIZE="Yes"><TYPE>StockItem</TYPE><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>BaseUnits</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>'), 120000);
+  const out = {}, re = /<STOCKITEM\b[^>]*NAME="([^"]*)"[^>]*>([\s\S]*?)<\/STOCKITEM>/gi; let m;
+  while ((m = re.exec(x))) out[unx(m[1])] = unx(tag(m[2], 'BASEUNITS'));
+  return out;
+}
 async function tallyVouchers(company, fy, nMonths, start) {
   const y = +String(fy).slice(0, 4), months = [];
   for (let k = start || 0; k < (start || 0) + (nMonths || 12); k++) { const d = new Date(y, 3 + k, 1), e = new Date(y, 4 + k, 0); const f = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0'); months.push([f(d), f(e)]); }
   const res = { vch: [], led: [], inv: [], bill: [] }, dropped = {}, NAMES = ['vch', 'led', 'inv', 'bill'];
   for (const name of NAMES) {
     const t = VCH_TABLES[name];
+    if (name === 'bill' && CFG.skipBills !== false) { log('vouchers: bill-wise details skipped (set "skipBills": false in config.json to read them)'); continue; }
     try {
     // each month is read in pieces sized to how fast this Tally answers: it starts with weeks, goes to halves or whole months
     // when the answers come back quickly, and down to two days when they are slow. A piece that gets no answer in two
     // minutes is read again in smaller pieces instead of being given up. Each answer is short, so Tally's window stops
     // responding for seconds at a time, not minutes.
-    let parts = 4;
+    let parts = 4; const lean = CFG.fastRead === false ? 0 : 3; // lean: no per-line master lookups (the slowest part for Tally)
     const f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
     const cut = (mf, mt, n) => { const y0 = +mf.slice(0, 4), m0 = +mf.slice(4, 6) - 1, days = +mt.slice(6, 8), out = []; for (let k = 0; k < n; k++) { const a = Math.floor(k * days / n) + 1, b = Math.floor((k + 1) * days / n); if (b >= a) out.push([f8(new Date(y0, m0, a)), f8(new Date(y0, m0, b))]); } return out; };
     const label = { vch: 'Vouchers', led: 'Ledger lines', inv: 'Stock lines', bill: 'Bill-wise details' }[name], ti = NAMES.indexOf(name);
@@ -403,7 +411,7 @@ async function tallyVouchers(company, fy, nMonths, start) {
         const [from, to] = queue.shift(), total = done + queue.length + 1;
         prog('vouchers', label + ', ' + mname(mf) + ' · ' + (+from.slice(6)) + '–' + (+to.slice(6)) + (total > 1 ? ' (piece ' + (done + 1) + ' of ' + total + ')' : ''), ti * months.length + (mi - 1) + done / total, NAMES.length * months.length);
         let x;
-        try { x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || 0), 120000); }
+        try { x = await tallyPost(tdlReport(t, from, to, company, dropped[name] || lean), 120000); }
         catch (e) {
           if (!/in time/.test(e.message) || from === to) throw e;
           // no answer in two minutes: Tally is still working on it. Ask for this stretch again in two smaller pieces.
@@ -412,13 +420,13 @@ async function tallyVouchers(company, fy, nMonths, start) {
           queue.unshift([from, f8(mid)], [f8(new Date(mid.getTime() + 864e5)), to]);
           parts = Math.min(16, parts * 2); log('vouchers: no answer in 2 minutes for', from, '-', to, '; reading it in smaller pieces'); continue;
         }
-        done++;
+        done++; log('vouchers', name, from + '-' + to, TALLY_LAST + ' ms', x.length + ' bytes');
         // refused: first drop only the release-dependent fields (level 2), then every optional field (level 1)
         for (const lvl of [2, 1]) { if (!tdlError(x) || (dropped[name] && dropped[name] <= lvl)) continue; dropped[name] = lvl; log('vouchers: fields refused for', name, '- retrying without level', lvl, 'fields'); x = await tallyPost(tdlReport(t, from, to, company, lvl), 120000); }
         if (tdlError(x)) throw new Error('Tally refused the voucher report (' + name + '): ' + (tag(x, 'LINEERROR') || 'no rows'));
         res[name].push(...tdlRows(x, t.fields.length));
         // the size of the next pieces follows this answer's time
-        if (TALLY_LAST > 8000 && parts < 16) parts *= 2; else if (TALLY_LAST < 1500 && parts > 1) parts = Math.max(1, parts / 2);
+        if (TALLY_LAST > 40000 && parts < 8) parts *= 2; else if (TALLY_LAST < 3000 && parts > 1) parts = Math.max(1, parts / 2);
       }
     }
     } catch (e) { if (!t.optional || /Stopped|you stopped/.test(e.message)) throw e; log('vouchers: ' + name + ' not read (' + e.message + ')'); res[name] = []; }
@@ -429,6 +437,11 @@ async function tallyVouchers(company, fy, nMonths, start) {
   res.led.forEach(r => { const v = by[r[0]]; if (v) v.led.push({ n: r[1], a: +r[2] || 0, h: r[3] || '', grp: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   res.inv.forEach(r => { const v = by[r[0]]; if (v) v.inv.push({ i: r[1], a: +r[2] || 0, q: +r[3] || 0, u: r[4] || '', hsn: (r[5] || '').replace(/\D/g, '') }); });
   const ledgers = await tallyLedgerSetup(company).catch(e => { log('ledger set-up not read', e.message); return { error: e.message, list: [] }; });
+  try {
+    const lm = {}; (ledgers.list || []).forEach(l => { lm[l.name] = l; });
+    let su = {}; su = await tallyStockUnits(company).catch(e => { log('stock units not read', e.message); return {}; });
+    vchs.forEach(v => { v.led.forEach(l => { const m = lm[l.n]; if (m) { if (!l.h) l.h = m.duty || ''; if (!l.grp) l.grp = m.parent || ''; } }); v.inv.forEach(l => { if (!l.u) l.u = su[l.i] || ''; }); });
+  } catch (e) { log('masters not applied to voucher lines', e.message); }
   log('vouchers read', vchs.length, 'for', fy, Object.keys(dropped).length ? '(fields left out: ' + Object.entries(dropped).map(([k, l]) => k + ' level ' + l).join(', ') + ')' : '');
   const bills = res.bill.map(r => ({ g: r[0], d: r[1], l: r[2], n: r[3], bt: r[4], a: +r[5] || 0, k: r[6] || '' })).filter(b => b.n);
   return { v: 2, count: vchs.length, partial: Object.keys(dropped), dropped, list: vchs, bills, ledgers };
@@ -463,13 +476,15 @@ async function otherYear(company, gstin, fy, nMonths, start, what) {
   log(what, 'read from', use || 'the company open in Tally', x.list.length, 'vouchers');
   return { fy, months: nMonths, start, span, from: use || '', list: x.list, bills: x.bills };
 }
-const nextMonths = fy => { const ny = +String(fy).slice(0, 4) + 1; return Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3)); };
+const nextMonths = fy => { if (CFG.skipOtherYears !== false) return 0;
+   const ny = +String(fy).slice(0, 4) + 1; return Math.min(8, Math.max(0, (new Date().getFullYear() - ny) * 12 + new Date().getMonth() - 3)); };
 async function tallyNext(company, gstin, fy) {
   const nm = nextMonths(fy); if (!nm) return null;
   const ny = +String(fy).slice(0, 4) + 1;
   return otherYear(company, gstin, ny + '-' + String(ny + 1).slice(2), nm, 0, "Next year's April to November");
 }
 async function tallyPrev(company, gstin, fy) {
+  if (CFG.skipOtherYears !== false) return null;
   const py = +String(fy).slice(0, 4) - 1;
   return otherYear(company, gstin, py + '-' + String(py + 1).slice(2), 6, 6, "Last year's October to March");
 }
@@ -482,11 +497,11 @@ async function tallySync(q) {
     const dir0 = clientDir(q.name || company || q.gstin, q.gstin, fy), f0 = path.join(dir0, 'Tally_AnnualComputation_' + q.gstin + '_FY' + fy + '.json');
     // reused only when it is complete: an older helper saved the summary without the vouchers (no bill matching,
     // no duplicates, no 6A1/8C), and next year's April-November is added once it has begun
-    let full = false, d0 = null; try { d0 = JSON.parse(fs.readFileSync(f0, 'utf8')); full = !!(d0.vch && d0.vch.list && d0.vch.list.length); } catch (e) {}
+    let full = false, d0 = null; try { d0 = JSON.parse(fs.readFileSync(f0, 'utf8')); full = !!(d0.xml && d0.vch && (d0.vch.v >= 2 || (d0.vch.list && d0.vch.list.length) || d0.vch.error || d0.vch.skipped)); } catch (e) {}
     if (fs.existsSync(f0) && !full) log('tally: saved read is incomplete (no vouchers), reading again', f0);
     // this year is kept as read; only the other-year pieces still missing (or next year's months that have passed since)
     // are read now and added to the same file
-    if (full && !q.noNext) {
+    if (full && !q.noNext && !CFG.skipVouchers) {
       const nm = nextMonths(fy), gst = q.gstin, co = company;
       const needN = nm > 0 && !otherOk(d0.vchNext, nm), needP = !otherOk(d0.vchPrev);
       if (needN || needP) {
@@ -519,12 +534,12 @@ async function tallySync(q) {
   const books = await tallyBooks(company, fy).catch(() => ({}));
   prog('sales', 'Sales ledgers and their GST rates');
   const sales = await tallySalesLedgers(company, fy).catch(e => { log('sales ledgers not read', e.message); return []; });
-  const vch = await tallyVouchers(company, fy).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
+  const vch = CFG.skipVouchers ? { v: 2, count: 0, skipped: true, list: [], bills: [], ledgers: { list: [] } } : await tallyVouchers(company, fy).catch(e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
   // 8C / 13: bills of this year booked in next year's April to November. Read only once that period has begun,
   // and only the vouchers (purchases are picked in the app by the supplier's bill date).
   const keepGoing = e => { if (/Stopped|you stopped/.test(e.message)) throw e; log('other-year vouchers not read', e.message); return null; };
-  const vchNext = q.noNext ? null : await tallyNext(company, gstin, fy).catch(keepGoing);
-  const vchPrev = q.noNext ? null : await tallyPrev(company, gstin, fy).catch(keepGoing);
+  const vchNext = (q.noNext || CFG.skipVouchers) ? null : await tallyNext(company, gstin, fy).catch(keepGoing);
+  const vchPrev = (q.noNext || CFG.skipVouchers) ? null : await tallyPrev(company, gstin, fy).catch(keepGoing);
   prog('save', 'Saving');
   const r = fyRange(fy);
   const coName = company || q.name || gstin || 'Tally company';
@@ -965,8 +980,57 @@ async function fetchAll() {
   const rep = path.join(CFG.clientsRoot, 'Tally_Fetch_Report.txt');
   try { fs.mkdirSync(CFG.clientsRoot, { recursive: true }); fs.writeFileSync(rep, new Date().toLocaleString('en-IN') + ' FY ' + fy + '\n' + out.join('\n') + '\n'); console.log('Report: ' + rep + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)'); } catch (e) {}
 }
+
+/* ---- speedtest: times this PC's Tally on one week, three ways, and checks they give the same vouchers ----
+   Run:  "GSTR-9 Desk Auto.bat" speedtest   (optional: a company name, then a from date like 20250401). Read-only. */
+function tdlReportAll(from, to, company) {
+  const nn = i => String(i).padStart(2, '0'), T = VCH_TABLES, parts = [['V', T.vch], ['L', T.led], ['I', T.inv]];
+  let x = '<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Data</TYPE><ID>G9DeskReport</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>XML (Data Interchange)</SVEXPORTFORMAT><SVFROMDATE>' + from + '</SVFROMDATE><SVTODATE>' + to + '</SVTODATE>' + (company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '') + '</STATICVARIABLES><TDL><TDLMESSAGE><REPORT NAME="G9DeskReport"><FORMS>G9Form</FORMS></REPORT><FORM NAME="G9Form"><PARTS>G9PartV</PARTS></FORM>';
+  x += '<PART NAME="G9PartV"><LINES>G9LineV</LINES><REPEAT>G9LineV : G9Coll</REPEAT><SCROLLED>Vertical</SCROLLED></PART>';
+  x += '<PART NAME="G9PartL"><LINES>G9LineL</LINES><REPEAT>G9LineL : AllLedgerEntries</REPEAT><SCROLLED>Vertical</SCROLLED></PART>';
+  x += '<PART NAME="G9PartI"><LINES>G9LineI</LINES><REPEAT>G9LineI : AllInventoryEntries</REPEAT><SCROLLED>Vertical</SCROLLED></PART>';
+  x += '<LINE NAME="G9LineV"><FIELDS>' + ['G9FV00'].concat(T.vch.fields.map((f, i) => 'G9FV' + nn(i + 1))).join(',') + '</FIELDS><EXPLODE>G9PartL</EXPLODE><EXPLODE>G9PartI</EXPLODE></LINE>';
+  parts.slice(1).forEach(([k, t]) => { x += '<LINE NAME="G9Line' + k + '"><FIELDS>' + ['G9F' + k + '00'].concat(t.fields.map((f, i) => 'G9F' + k + nn(i + 1))).join(',') + '</FIELDS></LINE>'; });
+  parts.forEach(([k, t]) => {
+    x += '<FIELD NAME="G9F' + k + '00"><SET>"' + k + '"</SET><XMLTAG>F01</XMLTAG></FIELD>';
+    t.fields.forEach(([f, type, opt], i) => { x += '<FIELD NAME="G9F' + k + nn(i + 1) + '"><SET>' + xesc(tdlSet(f, type, opt >= 3)) + '</SET><XMLTAG>F' + nn(i + 2) + '</XMLTAG></FIELD>'; });
+  });
+  x += '<COLLECTION NAME="G9Coll"><TYPE>Voucher</TYPE><FETCH>' + T.vch.fetch + ',AllLedgerEntries,AllInventoryEntries</FETCH><FILTER>' + VCH_FILTERS.map((f, i) => 'G9Flt' + nn(i + 1)).join(',') + '</FILTER></COLLECTION>';
+  VCH_FILTERS.forEach((f, i) => { x += '<SYSTEM TYPE="Formulae" NAME="G9Flt' + nn(i + 1) + '">' + xesc(f) + '</SYSTEM>'; });
+  return x + '</TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>';
+}
+async function speedtest(company, from) {
+  const out = [], say = (...a) => { const l = a.join(' '); console.log(l); out.push(l); };
+  const f8 = z => z.getFullYear() + String(z.getMonth() + 1).padStart(2, '0') + String(z.getDate()).padStart(2, '0');
+  from = from || '20250401'; const d = new Date(+from.slice(0, 4), +from.slice(4, 6) - 1, +from.slice(6) + 6), to = f8(d);
+  say('GSTR-9 Desk Auto ' + VERSION + ' speed test of Tally ' + CFG.tally + '. Company: ' + (company || '(the one open in Tally)') + '. Week ' + from + ' to ' + to);
+  const run = async (label, xml) => {
+    const t0 = Date.now();
+    try { const x = await tallyPost(xml, 100000); const ms = Date.now() - t0; say(label.padEnd(44), String(ms).padStart(7) + ' ms', String(x.length).padStart(9) + ' bytes'); return { x, ms }; }
+    catch (e) { say(label.padEnd(44), 'FAILED after ' + (Date.now() - t0) + ' ms: ' + e.message.slice(0, 120)); return null; }
+  };
+  const mk = (t, dropOpt, filt) => tdlReport(Object.assign({}, t, filt === false ? { filters: [] } : {}), from, to, company, dropOpt);
+  const a = await run('1 vouchers, date only, no filter', tdlReport({ route: 'Voucher', fetch: '', filters: [], fields: [['Guid', 'text'], ['Date', 'date']] }, from, to, company, 0));
+  if (a) say('   rows:', tdlRows(a.x, 2).length);
+  const b = await run('2 vouchers as the helper reads them (1.9.2)', mk(VCH_TABLES.vch, 3));
+  const nb = b && !tdlError(b.x) ? tdlRows(b.x, VCH_TABLES.vch.fields.length).length : null; if (b) say('   rows:', nb, tdlError(b.x) ? ' (Tally refused: ' + tag(b.x, 'LINEERROR') + ')' : '');
+  const l = await run('3 ledger lines, separate request (1.9.2)', mk(VCH_TABLES.led, 3));
+  const nl = l && !tdlError(l.x) ? tdlRows(l.x, VCH_TABLES.led.fields.length).length : null; if (l) say('   rows:', nl);
+  const i = await run('4 stock lines, separate request (1.9.2)', mk(VCH_TABLES.inv, 3));
+  const ni = i && !tdlError(i.x) ? tdlRows(i.x, VCH_TABLES.inv.fields.length).length : null; if (i) say('   rows:', ni);
+  const o = await run('5 ONE request for all three (experimental)', tdlReportAll(from, to, company));
+  if (o) {
+    if (tdlError(o.x)) say('   Tally refused it:', tag(o.x, 'LINEERROR') || 'no rows');
+    else { const r = tdlRows(o.x, 14), c = k => r.filter(z => z[0] === k).length; say('   rows: vouchers', c('V'), ' ledger lines', c('L'), ' stock lines', c('I'));
+      const ok = c('V') === nb && c('L') === nl && c('I') === ni; say('   same counts as 2+3+4 :', ok ? 'YES' : 'NO (do not use the one-request method)'); }
+  }
+  const sep = [b, l, i].every(Boolean) ? b.ms + l.ms + i.ms : null;
+  say(sep !== null && o ? 'Separate requests total ' + sep + ' ms; one request ' + o.ms + ' ms' : 'Some tests failed: see above');
+  try { const f = path.join(LOGDIR, 'speedtest.txt'); fs.writeFileSync(f, out.join('\n')); say('Saved: ' + f); } catch (e) {}
+}
 const cmd = process.argv[2] || 'serve';
-if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, null, 2)); });
+if (cmd === 'speedtest') speedtest(process.argv[3] || '', process.argv[4] || '').then(() => process.exit(0)).catch(e => { console.log('speedtest stopped: ' + e.message); process.exit(1); });
+else if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, null, 2)); });
 else if (cmd === 'serve') serve();
 else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
 else console.log('Usage: node auto.cjs serve | doctor');
