@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 11 Dec 2026, 9:00 pm (HSN month check)</span>
+        <span class="cd-date">Last updated 11 Dec 2026, 9:45 pm (load HSN database file)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -25916,7 +25916,7 @@ function checks(R) {
     const taxable = v(rows['4N'], 'val') - v(rows['4F'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val') + v(rows['5M'], 'val');
     const d = R2(hs.total.val - taxable);
     // month by month (portal Table 12 report carries the return period): a month with no lines, or far below the others, is where the gap sits
-    { const MON = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'], y0 = +String(S.fy || '').slice(0, 4), L = (S.HSN && S.HSN.list) || [];
+    { const MON = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'], y0 = +String(S.fy || '').slice(0, 4), L = (S.HSN && (S.HSN.monthly || S.HSN.list)) || [];
       if (y0 && L.some(r => r.per)) {
         const lab = MON.map((m, i) => m + '-' + String((i < 9 ? y0 : y0 + 1) % 100).padStart(2, '0')), by = {};
         L.forEach(r => { const k = String(r.per || '').trim(); if (k) by[k] = R2((by[k] || 0) + (+r.val || 0)); });
@@ -25924,7 +25924,7 @@ function checks(R) {
         const low = lab.filter(k => by[k] && med && by[k] < med * 0.8);
         if (none.length || low.length) add('check', 'h-mon', 'HSN report has no lines for ' + (none.length ? none.join(', ') : 'no month') + (low.length ? ' and is low for ' + low.map(k => k + ' (₹' + fmt(by[k]) + ')').join(', ') : ''), 'Months in the portal\'s Table 12 report with no HSN lines add nothing to Table 17. The middle month has ₹' + fmt(med) + '.', 'Open GSTR-1 for the month on the portal and look at Table 12. If the HSN was filed there but is missing from the report, add it to Table 17 yourself from your invoices; if it was never filed, the HSN for that month has to come from your books.', null, { tg: '9', p: 101 }, 'g9');
       } }
-    if (Math.abs(d) > Math.max(100, taxable * 0.001)) add('check', 'h-tot', 'HSN summary total differs from Tables 4 and 5 by ₹' + fmt(d), 'HSN taxable value ₹' + fmt(hs.total.val) + ' against ₹' + fmt(taxable) + '.', 'Usually credit notes, amendments, a different period, or non-GST supplies (5F) left out of the HSN summary. Correct the HSN summary before uploading Table 17.', d, { tg: '9', p: 101 }, 'g9');
+    if (Math.abs(d) > Math.max(100, taxable * 0.001)) add('check', 'h-tot', 'HSN summary total differs from Tables 4 and 5 by ₹' + fmt(d), 'HSN taxable value ₹' + fmt(hs.total.val) + ' against ₹' + fmt(taxable) + '.' + (S.HSN.via === 'database' ? (hsnGapByRate(S, rows).length ? ' Not covered by any HSN line: ' + hsnGapByRate(S, rows).map(g => '₹' + fmt(g.gap) + ' at ' + g.rate + '%').join(', ') + ' (type the codes on Table 17).' : '') : ''), 'Usually credit notes, amendments, a different period, or non-GST supplies (5F) left out of the HSN summary. Correct the HSN summary before uploading Table 17.', d, { tg: '9', p: 101 }, 'g9');
     // digits by the preceding year's turnover (last year's GSTR-9 5N if in the folder, else this year's as a proxy)
     const prevT = (S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0) || (S.TAR && +S.TAR.prevTurnover) || 0, basisT = prevT || R.turnover, need6 = basisT > 5e7;
     if (S.HSN.via === 'builder') add('check', 'h-b', 'Table 17 drafted from rate-wise turnover (books without stock items)', 'The HSN codes are suggestions from item names you typed or the sales ledger names. Confirm each code and rate on the HSN finder tab before filing; the portal also pre-fills Table 17 from GSTR-1 Table 12, so file the same codes there.');
@@ -26145,6 +26145,7 @@ async function readOne(file, path) {
         const ta = GP.parseTallyAnnualXML(j.xml, { gstin: j.gstin, company: j.company, from: j.from, to: j.to, books: j.books, sales: j.sales, vch: j.vch, vchNext: j.vchNext, vchPrev: j.vchPrev, gstins: j.gstins, via: 'Tally (live, ' + (j.report || '') + ')' });
         if (ta) { rec.kind = 'TANN'; rec.data = ta; rec.label = 'Tally Annual Computation, read live from ' + j.company + ' (' + j.from + ' to ' + j.to + ')'; rec.gstin = j.gstin || ''; rec.fy = j.fy || tallyFY(ta.head); return rec; }
       }
+      if (j && j.app === 'GSTR-9 Desk HSN database' && Array.isArray(j.months)) { rec.kind = 'HSNDB'; rec.data = j; rec.label = 'HSN database (' + j.months.length + ' months, ' + j.months.reduce((a, m) => a + (m.lines || []).length, 0) + ' lines)'; rec.gstin = j.gstin; rec.fy = j.fy; return rec; }
       if (j && j.app === 'GSTR-9 Desk') { rec.kind = 'BACKUP'; rec.data = j; rec.label = 'GSTR-9 Desk backup'; rec.gstin = j.gstin; rec.fy = j.fy; }
       else if (GP.parse3CD(j)) { const t = GP.parse3CD(j); rec.kind = 'TAR'; rec.data = t; rec.label = 'Tax audit report (' + t.form + '), ' + t.from + ' to ' + t.to + (t.turnover ? ', turnover ' + fmt(t.turnover) : ''); rec.gstin = t.head.gstin; rec.fy = t.head.fy; }
       else { const x = GP.parse9CJson(j); if (x) { rec.kind = 'J9C'; rec.data = x; rec.label = 'GSTR-9C JSON (offline utility)'; rec.gstin = x.head.gstin; rec.fy = x.head.fy; } else { rec.kind = 'skip'; rec.note = 'Unknown JSON'; } }
@@ -26195,7 +26196,7 @@ function nameLike(a, b) {
 function buildClient(recs, folderName) {
   const issues = [];
   const issue = (sev, title, detail) => issues.push({ sev, title, detail });
-  const gst = recs.filter(r => CORE.concat(['HSN', 'HSNIN', 'BOOKS', 'TANN', 'TG1', 'TG3', 'TAR', 'TUNC']).includes(r.kind));
+  const gst = recs.filter(r => CORE.concat(['HSN', 'HSNDB', 'HSNIN', 'BOOKS', 'TANN', 'TG1', 'TG3', 'TAR', 'TUNC']).includes(r.kind));
   const gstin = mode(gst.filter(r => CORE.includes(r.kind)).map(r => r.gstin)) || mode(gst.map(r => r.gstin)) || mode(recs.map(r => r.gstin));
   // the year being prepared: the latest year among GSTR-1 / 3B / GSTR-9 of this GSTIN
   const fys = recs.filter(r => ['G1', 'G1M', 'G3Y', 'G3M'].includes(r.kind) && (!gstin || r.gstin === gstin)).map(r => r.fy).filter(Boolean).sort();
@@ -26225,6 +26226,7 @@ function buildClient(recs, folderName) {
       case 'HSN': if (!r.fy || sameFY) { C.HSN = r.data; f.used = 'used'; }
         else if (+String(r.fy).slice(0, 4) < +String(fy).slice(0, 4)) { addHsnPattern(C, r.data.list, 'HSN summary of FY ' + r.fy); f.used = 'used'; f.label = 'Earlier year\'s HSN summary (FY ' + r.fy + ')'; f.note = 'Not this year\'s figures: its HSN mix is the pattern for this year\'s HSN split (Table 17)'; }
         else { f.used = 'other'; f.note = 'Period is year ' + r.fy + '. Not used.'; issue('check', 'Tally HSN summary is for FY ' + r.fy, 'Export it again for 1-Apr to 31-Mar of FY ' + fy + '.'); } break;
+      case 'HSNDB': if (!r.fy || sameFY) { applyHsnDb(C, r.data); f.used = 'used'; f.note = 'Table 17 lines come from this file'; } else { f.used = 'other'; f.note = 'Period is year ' + r.fy + '. Not used.'; } break;
       case 'HSNW': {
         const prev = C.files.find(x => x.kind === 'HSNW' && x.used === 'used');
         if (addHsnPattern(C, r.data.list, r.name) === false) { f.used = 'ref'; f.note = 'Another HSN working with more lines is the pattern'; break; }
@@ -26436,6 +26438,27 @@ async function intake(list, opts) {
   else { APP.year = []; renderYear(); openClient(built[0].key); const C = built[0]; const sk = C.files.filter(f => f.used !== 'used'); importMsg(C.G1 || C.G3 ? 'ok' : 'warn', 'Read ' + C.files.length + ' file' + (C.files.length > 1 ? 's' : '') + ' for <b>' + esc(C.name || C.gstin) + '</b>, FY ' + esc(C.fy || '?') + '.' + (sk.length ? ' ' + sk.length + ' not used (see the list below).' : '')); }
 }
 /* HSN pattern: HSN + rate + share of value, from an earlier year's HSN summary or the office's own HSN working */
+/* HSN database file (JSON made from the billing system's item-wise reports): replaces the lines of the months it holds;
+   months it does not hold keep their lines. Without a return period on the old lines the whole summary is replaced. */
+function applyHsnDb(C, j) {
+  const per = j.months.map(m => m.per), fresh = [];
+  j.months.forEach(m => (m.lines || []).forEach(l => fresh.push({ hsn: String(l.hsn), desc: l.desc || '', uqc: l.uqc || '', qty: +l.qty || 0, rate: +l.rate || 0, val: +l.val || 0, igst: +l.igst || 0, cgst: +l.cgst || 0, sgst: +l.sgst || 0, cess: +l.cess || 0, per: m.per })));
+  const old = (C.HSN && (C.HSN.monthly || C.HSN.list)) || [], keep = old.length && old.every(x => x.per || x.mine) ? old.filter(x => x.per && !per.includes(x.per)) : [];
+  const monthly = keep.concat(fresh), by = {};
+  monthly.forEach(x => { const k = x.hsn + '|' + x.uqc + '|' + x.rate, b = by[k] = by[k] || { hsn: x.hsn, desc: x.desc, uqc: x.uqc, rate: x.rate, qty: 0, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0, per: '' }; ['qty', 'val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => b[h] = R2(b[h] + x[h])); });
+  const list = Object.values(by).sort((a, b) => a.hsn < b.hsn ? -1 : a.hsn > b.hsn ? 1 : a.rate - b.rate);
+  C.HSN = { kind: 'HSN', via: 'database', head: {}, list, monthly, db: { built: j.built, months: per, rateBooks: (j.books && j.books.rateTotals) || null, kept: keep.length } };
+}
+/* sales (by rate) still without an HSN line: sales ledgers of the client, else the file's own books figures */
+function hsnGapByRate(S, rows) {
+  if (!S.HSN || S.HSN.via !== 'database') return [];
+  const led = ((S.SLED && S.SLED.list) || (S.TANN && S.TANN.sales) || []).filter(x => x.amount > 0 && +x.rate > 0), by = {};
+  led.forEach(x => by[+x.rate] = (by[+x.rate] || 0) + x.amount);
+  const src = Object.keys(by).length ? by : (S.HSN.db && S.HSN.db.rateBooks) || null;
+  if (!src) return [];
+  const have = {}; (S.HSN.list || []).forEach(x => have[+x.rate || 0] = (have[+x.rate || 0] || 0) + (+x.val || 0));
+  return Object.keys(src).map(Number).sort((a, b) => a - b).map(r => ({ rate: r, books: R2(src[r]), have: R2(have[r] || 0), gap: R2(src[r] - (have[r] || 0)) })).filter(g => g.gap > 1);
+}
 function addHsnPattern(C, list, from) {
   // one pattern only: two workings of the same year would count the mix twice. The fuller one is kept.
   const n = (list || []).filter(x => +x.val > 0).length;
@@ -26843,11 +26866,22 @@ function h6Cell(r) {
   return '<small class="why-in">' + (h.how === 'choose' ? '<b>Pick the 6-digit code</b> (was ' + esc(h.from) + ')' : 'From ' + esc(h.from) + ' · ' + esc(h.how)) + '</small>' +
     (h.opts.length > 1 || h.how === 'choose' ? '<select class="h6sel" data-h6="' + esc(h.key) + '" aria-label="6-digit HSN for ' + esc(r.desc || h.from) + '"><option value="">' + (h.how === 'picked' ? 'Undo my pick' : 'Choose…') + '</option>' + h.opts.map(c => '<option value="' + c + '"' + (c === r.hsn && h.how === 'picked' ? ' selected' : '') + '>' + c + esc(nm(c)) + '</option>').join('') + '</select>' : '');
 }
+function hsnDbBar(R) {
+  const C = APP.clients[APP.cur], gaps = hsnGapByRate(R.S, R.rows || (R.ev && R.ev.rows));
+  let h = '<div class="row" style="margin:6px 0"><button class="sm" id="hsnDbBtn">Load HSN database (JSON)</button><input type="file" id="hsnDbFile" accept=".json" class="hide"><span class="hint" style="margin:0">A file made from the billing system\'s item-wise reports. It replaces the lines of the months it holds.</span></div>';
+  if (C && C.HSN && C.HSN.via === 'database' && gaps.length) {
+    h += '<div class="card" style="margin:6px 0"><div class="card-title">Sales with no HSN yet: ₹' + fmt(gaps.reduce((a, g) => a + g.gap, 0)) + '</div><p class="hint">Tally books less the HSN lines, by rate. No file gives the code for these. Type the code from the invoices and add it; nothing is filled in for you.</p><table class="g9"><thead><tr><th>Rate</th><th>Books</th><th>HSN lines</th><th>Not covered</th><th>HSN</th><th>UQC</th><th></th></tr></thead><tbody>' +
+      gaps.map(g => '<tr><td>' + g.rate + '%</td><td>' + fmt(g.books) + '</td><td>' + fmt(g.have) + '</td><td>' + fmt(g.gap) + '</td><td><input data-gh="' + g.rate + '" size="9" maxlength="8" placeholder="6 or 8 digits"></td><td><input data-gu="' + g.rate + '" size="4" value="PAC"></td><td><button class="sm" data-gadd="' + g.rate + '" data-gv="' + g.gap + '">Add line</button></td></tr>').join('') + '</tbody></table></div>';
+  }
+  const mine = C && C.HSN && (C.HSN.list || []).filter(x => x.mine);
+  if (mine && mine.length) h += '<p class="hint">Lines you added: ' + mine.map(x => esc(x.hsn) + ' @' + x.rate + '% ₹' + fmt(x.val) + ' <a href="#" data-gdel="' + esc(x.hsn + '|' + x.rate) + '">remove</a>').join(' · ') + '</p>';
+  return h;
+}
 function t17Html(R) {
   const C = APP.clients[APP.cur], hs = R.hs;
   if (!hs) return '<p class="hint">The portal fills Table 17 from GSTR-1 Table 12 (HSN summary of outward supplies). It is mandatory: 6-digit HSN when the preceding year\'s turnover is above ₹5 crore, 4-digit for B2B supplies up to ₹5 crore (only Table 18, inward HSN, is optional). From FY 2025-26 the portal fills it from GSTR-1 Table 12; an HSN whose rate changed on 22 September 2025 goes in two lines, one per rate. Books kept without stock items (accounting-only invoices)? Use the <a href="#" onclick="showTab(8);return false">HSN builder</a> on the HSN finder tab. To check it here, drop the Tally <b>GSTR-1 HSN/SAC Summary</b> Excel export. ' + refLink({ tg: '9', p: 101 }) + '</p>';
   const fromB = !C.HSN, list = R.S.HSN.list;
-  return '<p class="hint">' + (fromB ? 'Drafted by the HSN builder (books without stock items): ' + hs.count + ' lines. Change it on the <a href="#" onclick="showTab(8);return false">HSN finder</a> tab. ' : (C.HSN.via === 'portal' ? 'From the portal (GSTR-1 Table 12): ' : 'From the Tally HSN/SAC summary: ') + hs.count + ' lines. ') + (R.turnover > 5e7 ? 'Six-digit HSN is mandatory for this turnover.' : 'Four-digit HSN is enough up to ₹5 crore.') + ' ' + refLink({ tg: '9', p: 101 }) + '</p><div class="scroll" style="max-height:420px"><table class="g9"><thead><tr><th>HSN</th><th>Description</th><th>UQC</th><th>Quantity</th><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th></tr></thead><tbody>' +
+  return hsnDbBar(R) + '<p class="hint">' + (fromB ? 'Drafted by the HSN builder (books without stock items): ' + hs.count + ' lines. Change it on the <a href="#" onclick="showTab(8);return false">HSN finder</a> tab. ' : (C.HSN.via === 'database' ? 'From the HSN database file (' + esc((C.HSN.db.months || []).join(', ')) + '): ' : C.HSN.via === 'portal' ? 'From the portal (GSTR-1 Table 12): ' : 'From the Tally HSN/SAC summary: ') + hs.count + ' lines. ') + (R.turnover > 5e7 ? 'Six-digit HSN is mandatory for this turnover.' : 'Four-digit HSN is enough up to ₹5 crore.') + ' ' + refLink({ tg: '9', p: 101 }) + '</p><div class="scroll" style="max-height:420px"><table class="g9"><thead><tr><th>HSN</th><th>Description</th><th>UQC</th><th>Quantity</th><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th></tr></thead><tbody>' +
     list.map(r => '<tr><td style="color:var(--ink);text-align:left">' + esc(r.hsn) + (r.h6 ? '' : R.turnover > 5e7 && String(r.hsn).length < 6 ? ' <span class="tag-p">6 digits</span>' : '') + (r.h6 ? h6Cell(r) : '') + '</td><td class="nm">' + esc(r.desc) + '</td><td>' + esc(r.uqc) + '</td><td>' + fmt(r.qty) + '</td><td>' + (r.rate || 0) + '%</td><td>' + fmt(r.val) + '</td><td>' + fmt(r.cgst) + '</td><td>' + fmt(r.sgst) + '</td><td>' + fmt(r.igst) + '</td><td>' + fmt(r.cess) + '</td></tr>').join('') +
     '</tbody><tfoot><tr class="tot"><td></td><td class="nm">Total</td><td></td><td></td><td></td><td>' + fmt(hs.total.val) + '</td><td>' + fmt(hs.total.cgst) + '</td><td>' + fmt(hs.total.sgst) + '</td><td>' + fmt(hs.total.igst) + '</td><td>' + fmt(hs.total.cess) + '</td></tr></tfoot></table></div>';
 }
@@ -26886,6 +26920,16 @@ function wireG9() {
   box.querySelectorAll('[data-adjnote]').forEach(inp => inp.onchange = () => { const k = inp.dataset.adjnote; C.adj[k] = C.adj[k] || {}; C.adj[k].note = inp.value; saveUser(C); });
   box.querySelectorAll('[data-clear]').forEach(b => b.onclick = e => { e.stopPropagation(); delete C.adj[b.dataset.clear]; changed('g9'); });
   box.querySelectorAll('[data-choice]').forEach(s => s.onchange = () => { C.choices[s.dataset.choice] = s.value; changed('g9'); });
+  { const b = box.querySelector('#hsnDbBtn'), f = box.querySelector('#hsnDbFile');
+    if (b && f) { b.onclick = () => f.click(); f.onchange = async () => { const fl = f.files[0]; f.value = ''; if (!fl) return; try { const j = JSON.parse(await fl.text()); const C = APP.clients[APP.cur];
+      if (!j || j.app !== 'GSTR-9 Desk HSN database') return alert('This is not an HSN database file made for this tool.');
+      if (C.gstin && j.gstin && C.gstin !== j.gstin) return alert('This file is for GSTIN ' + j.gstin + ', not this client (' + C.gstin + ').');
+      if (C.fy && j.fy && C.fy !== j.fy) return alert('This file is for FY ' + j.fy + ', this client is on FY ' + C.fy + '.');
+      applyHsnDb(C, j); changed('g9'); } catch (e) { alert('Could not read the file: ' + e.message); } }; }
+    box.querySelectorAll('[data-gadd]').forEach(bt => bt.onclick = () => { const C = APP.clients[APP.cur], r = +bt.dataset.gadd, v = +bt.dataset.gv, code = (box.querySelector('[data-gh="' + r + '"]').value || '').replace(/\D/g, ''), u = (box.querySelector('[data-gu="' + r + '"]').value || 'PAC').trim().toUpperCase();
+      if (!/^\d{6}$|^\d{8}$/.test(code)) return alert('Type a 6 or 8 digit HSN code from the invoices.');
+      const half = R2(v * r / 200); C.HSN.list.push({ hsn: code, desc: '', uqc: u, qty: 0, rate: r, val: v, igst: 0, cgst: half, sgst: half, cess: 0, per: '', mine: true }); changed('g9'); });
+    box.querySelectorAll('[data-gdel]').forEach(a => a.onclick = e => { e.preventDefault(); const C = APP.clients[APP.cur], k = a.dataset.gdel; C.HSN.list = C.HSN.list.filter(x => !(x.mine && (x.hsn + '|' + x.rate) === k)); changed('g9'); }); }
   box.querySelectorAll('[data-h6]').forEach(s => s.onclick = e => e.stopPropagation());
   box.querySelectorAll('[data-h6]').forEach(s => s.onchange = () => hsn6Set(s.dataset.h6, s.value));
   box.querySelectorAll('[data-split]').forEach(inp => inp.onchange = () => {
@@ -27432,7 +27476,7 @@ function exportExcel(mode) {
   let hs = null;
   const hsList = R.S.HSN && R.S.HSN.list;
   if (hsList && hsList.length) {
-    hs = new Sheet(); head(hs, 1, 'Table 17 · HSN summary of outward supplies' + (C.HSN ? (C.HSN.via === 'portal' ? ' (portal, GSTR-1 Table 12)' : ' (Tally)') : ' (drafted from rate-wise turnover)'));
+    hs = new Sheet(); head(hs, 1, 'Table 17 · HSN summary of outward supplies' + (C.HSN ? (C.HSN.via === 'database' ? ' (HSN database file)' : C.HSN.via === 'portal' ? ' (portal, GSTR-1 Table 12)' : ' (Tally)') : ' (drafted from rate-wise turnover)'));
     hdr(hs, 4, ['HSN', 'Description', 'UQC', 'Quantity', 'Rate %', 'Taxable value', 'Central tax', 'State/UT tax', 'Integrated tax', 'Cess']); r = 5;
     hsList.forEach(x => { hs.v('A' + r, x.hsn, st.txt); hs.v('B' + r, x.desc, st.txt); hs.v('C' + r, x.uqc, st.txt); hs.v('D' + r, x.qty || 0, st.inp); hs.v('E' + r, x.rate || 0, st.inp); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.v(cc + r, +x[['val', 'cgst', 'sgst', 'igst', 'cess'][i]] || 0, st.inp)); r++; });
     hs.v('A' + r, 'Total', st.txtB); ['B', 'C', 'D', 'E'].forEach(cc => hs.v(cc + r, '', st.txtB)); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.f(cc + r, 'SUM(' + cc + '5:' + cc + (r - 1) + ')', R.hs.total[['val', 'cgst', 'sgst', 'igst', 'cess'][i]], st.calcB));
@@ -28568,7 +28612,7 @@ function hbHtml() {
   const C = APP.clients[APP.cur], R = APP.R;
   let h = '<div class="card" id="hbCard"><div class="card-title">HSN summary for books without stock items <span class="badge">Table 17 · accounting-only invoices</span></div>';
   if (!C || !R) return h + '<p class="hint">Load a client first. For a client whose Tally invoices are in accounting mode (no stock items), this drafts Table 17 from rate-wise turnover.</p></div>';
-  if (C.HSN) return h + '<p class="hint">This client already has an HSN summary (' + esc(C.HSN.via === 'portal' ? 'portal Table 12' : 'Tally HSN/SAC summary') + '), so Table 17 uses that. This builder is for books without stock items.</p></div>';
+  if (C.HSN) return h + '<p class="hint">This client already has an HSN summary (' + esc(C.HSN.via === 'database' ? 'HSN database file' : C.HSN.via === 'portal' ? 'portal Table 12' : 'Tally HSN/SAC summary') + '), so Table 17 uses that. This builder is for books without stock items.</p></div>';
   const B = C.hsnb || { lines: [] }, need6 = hbNeed6(R), b = hbBase(R);
   const led = hbLedgers(C);
   h += '<p class="hint">' + (B.how ? esc(B.how) + ' ' : '') + 'Type the item each line covers; the HSN is suggested from the GSTN HSN master (' + (need6 ? '6 digits: turnover above ₹5 crore' : '4 digits: turnover up to ₹5 crore') + '). Split a line with <b>+ Line</b> when one rate covers several items. ' +
