@@ -28704,6 +28704,17 @@ function hbQuickHtml(C) {
     '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">' + (prods.length ? prods.map(chip).join('') : '<span class="hint">No product in the list is at ' + qr + '% for this line of business (by the GST rate notifications in this file). Type the items below.</span>') + (unk.length ? '<div style="width:100%;margin-top:4px" class="hint">Rate not found for these, check the rate first:</div>' + unk.map(chip).join('') : '') + '</div>' +
     '<p class="hint" style="margin:6px 0 0">Tap a product to add it under the chosen rate (tap again to remove). The sales at that rate are shared at once and the HSN codes found from your own lists are filled; any code not found stays blank.</p></div>';
 }
+/* Second opinion (idea from HSClassify_micro: search the whole code list and the office's own examples, best entry per code). Here the search is on the GSTN HSN master inside this file, offline;
+   it only OFFERS codes: nothing is filled until you tap one. */
+function hbApplyOpt(C, item, code) {
+  const l = (C.hsnb.lines || []).find(x => x.item === item); if (!l) return;
+  l.hsn = code; l.uqc = hbUqc(code, item); l.src = (l.src || '') + ' · HSN picked by you from the options'; HSNL.confirm(item, code); C.hsnb.opts = (C.hsnb.opts || []).filter(o => o.item !== item); changed('hsnb');
+}
+function hbOptsHtml(C) {
+  const o = (C.hsnb && C.hsnb.opts) || []; if (!o.length) return '';
+  return '<div class="hb-opts" style="margin:8px 0;padding:8px;border:1px solid var(--line,#ccd);border-radius:8px"><b>Not sure about these items. Tap the right code</b> <span class="hint">(offered from the GSTN HSN master; the GST rate is the one in force after 22-Sep-2025; check against the supplier invoice)</span>' +
+    o.map(x => '<div style="margin-top:6px"><b>' + esc(x.item) + '</b> at ' + x.rate + '%: ' + x.ops.map(p => '<button type="button" class="sm" data-opt="' + esc(x.item) + '|' + esc(p.c) + '" title="' + esc(p.d) + '">' + esc(p.c) + ' · ' + esc(String(p.d).slice(0, 40)) + (p.r !== null ? ' · ' + p.r + '%' : '') + '</button>').join(' ') + '</div>').join('') + '</div>';
+}
 function hbItemsSplit(C, text) {
   const B = C.hsnb; if (!B) return 'Open the HSN builder first.';
   const need6 = hbNeed6(APP.R), P = (C.HSNP && C.HSNP.list) || [];
@@ -28727,7 +28738,7 @@ function hbItemsSplit(C, text) {
     (byRate[rate] = byRate[rate] || []).push({ item, hsnGiven: hsn, w: w > 0 ? w : null });
   });
   const rates = Object.keys(byRate); if (!rates.length) return 'Nothing read. Type a rate line (5%) and the items under it, or "item, rate" on each line.';
-  const msg = [], blanks = [], learned = [], maybe = [];
+  const msg = [], blanks = [], learned = [], maybe = [], opts = [];
   rates.forEach(rk => {
     const rate = +rk, items = byRate[rk];
     const at = B.lines.filter(l => +l.rate === rate), total = R2(at.reduce((s, l) => s + (+l.val || 0), 0));
@@ -28739,7 +28750,8 @@ function hbItemsSplit(C, text) {
       if (it.hsnGiven) HSNL.confirm(it.item, it.hsnGiven);
       const useL = !it.hsnGiven && (lr.status === 'EXACT' || lr.status === 'SUGGEST') && lr.hsn.length >= nd;
       it.hsn = it.hsnGiven || (useL ? lr.hsn.slice(0, nd) : (al === undefined ? (plain && sug && String(plain.c).slice(0, 4) !== sug.slice(0, 4) ? String(plain.c) : sug) : (al || '')));
-      it.uqc = useL ? lr.uqc : ''; if (useL) learned.push(it.item + ' = ' + it.hsn + ' (' + lr.basis + ')'); else if (al === null && !it.hsnGiven) blanks.push(it.item);
+      it.uqc = useL ? lr.uqc : ''; if (!it.hsnGiven && !useL) { try { const seen = new Set(), ops = []; hsnSearch(it.item, APP.hsnBiz || '', { n: 12, noRate: true }).forEach(x => { const c = String(x.o.c); if (c.length < 4) return; const k = c.slice(0, nd); if (seen.has(k) || ops.length >= 4) return; seen.add(k); const q = typeof rateOn === 'function' ? rateOn(c, hbDate({ rate }, C)) : null; ops.push({ c: k, d: hsnTitle(x.o.d), r: q ? q.rate : null }); }); if (ops.length) opts.push({ item: it.item, rate, ops }); } catch (e) {} }
+      if (useL) learned.push(it.item + ' = ' + it.hsn + ' (' + lr.basis + ')'); else if (al === null && !it.hsnGiven) blanks.push(it.item);
       if (!useL && !it.hsnGiven && lr.status === 'CHECK') maybe.push(it.item + ' maybe ' + lr.hsn + ' (' + lr.basis + (lr.warning ? '; ' + lr.warning : '') + ')');
       it.pw = it.hsn ? P.filter(x => String(x.hsn).slice(0, 4) === it.hsn.slice(0, 4) && +x.rate === rate).reduce((s, x) => s + (+x.val || 0), 0) : 0;
     });
@@ -28758,6 +28770,7 @@ function hbItemsSplit(C, text) {
   if (learned.length) msg.push('HSN taken from your own lists (check each against the supplier invoice): ' + learned.join('; ') + '.');
   if (maybe.length) msg.push('Not used, only a guess: ' + maybe.join('; ') + '.');
   if (blanks.length) msg.push('HSN left blank for ' + blanks.join(', ') + ': type it from the supplier invoice (a wrong automatic code is worse than none).');
+  B.opts = opts;
   B.lines.sort((a, b) => (+a.rate) - (+b.rate));
   B.edited = true; B.auto = false; B.how = 'Split from your item list. ' + msg.join(' ') + ' Totals per rate are unchanged. This is an estimate for Table 17, kept with the working; confirm the codes.';
   changed('hsnb');
@@ -28768,7 +28781,7 @@ hbHtml = function () {
   let h = _hbHtmlIL.apply(this, arguments);
   const C = APP.clients[APP.cur]; if (!C || !APP.R || C.HSN) return h;
   const box = '<details class="hb-il"' + (APP.hbIlOpen ? ' open' : '') + '><summary><b>Know what the client sells? List the items per rate</b> and each rate\'s sales are shared over them (totals stay the same)</summary>' +
-    '<p class="hint">Type, or <b>paste straight from Excel</b> (columns in any order: item, HSN, rate, weight). One item per line under a rate line, or the rate on each line. Add a weight if you know roughly how much it sells (a % or a value): <code>Pepper, 5, 40</code>. Without weights: last year\'s HSN pattern if loaded, else equal shares. HSN codes are suggested at that rate.</p>' +
+    hbOptsHtml(C) + '<p class="hint">Type, or <b>paste straight from Excel</b> (columns in any order: item, HSN, rate, weight). One item per line under a rate line, or the rate on each line. Add a weight if you know roughly how much it sells (a % or a value): <code>Pepper, 5, 40</code>. Without weights: last year\'s HSN pattern if loaded, else equal shares. HSN codes are suggested at that rate.</p>' +
     (C.hsnb && !C.hsnb.itemsText && hbIlText(C) ? '<p class="hint" style="margin:4px 0">Filled with last year\'s item list for this client; change it and click Share.</p>' : '') + '' + hbQuickHtml(C) + '<textarea id="hbIl" rows="6" placeholder="5%&#10;Pepper&#10;Dry ginger&#10;Turmeric&#10;18%&#10;Sharbat, 18, 60&#10;Soups, 18, 40">' + esc(typeof hbIlText === 'function' ? hbIlText(C) : '') + '</textarea><div class="row" style="margin-top:8px"><button class="sm p" id="hbIlGo">Share the sales over these items</button><span class="hint" id="hbIlMsg" style="margin:0"></span></div></details>';
   return h.replace(/<\/div>\s*$/, box + '</div>');
 };
@@ -28778,6 +28791,7 @@ hbWire = function (box) {
   const qb = $('hbQBiz'); if (qb) qb.onchange = () => { APP.hbBiz = qb.value; APP.hbIl = $('hbIl').value; APP.hbIlOpen = true; renderHsn(); };
   const qr = $('hbQRate'); if (qr) qr.onchange = () => { APP.hbQRate = +qr.value; APP.hbIl = $('hbIl').value; APP.hbIlOpen = true; renderHsn(); };
   document.querySelectorAll('[data-qp]').forEach(b => b.onclick = () => { const C = APP.clients[APP.cur]; const rate = +($('hbQRate') || {}).value; APP.hbQRate = rate; APP.hbIl = hbQuickAdd($('hbIl').value, rate, b.getAttribute('data-qp')); APP.hbIlOpen = true; const m = hbItemsSplit(C, APP.hbIl); renderHsn(); const mm = $('hbIlMsg'); if (mm) mm.textContent = m; });
+  document.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { const C = APP.clients[APP.cur], v = b.getAttribute('data-opt'), i = v.lastIndexOf('|'); APP.hbIlOpen = true; hbApplyOpt(C, v.slice(0, i), v.slice(i + 1)); renderHsn(); });
   const g = $('hbIlGo'); if (!g) return;
   g.onclick = () => { const C = APP.clients[APP.cur]; APP.hbIl = $('hbIl').value; APP.hbIlOpen = true; const m = hbItemsSplit(C, APP.hbIl); renderHsn(); const mm = $('hbIlMsg'); if (mm) mm.textContent = m; };
 };
