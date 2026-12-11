@@ -28619,11 +28619,12 @@ const HSNLEARN={"rows":[["4PCS CASHEW","0801",0,0,null,null],["BABY CASHEW","080
 /* HSN learner (offline). Learns item name -> HSN from the office's own past lists (HSNLEARN) plus codes the user types or confirms.
    Never invents a code: it only reuses codes found in that data, and says nothing when unsure. Port of HSN-Auto-Feeder/hsn_feeder.py. */
 const HSNL = (function () {
-  const SYN = { chilly: 'chilli', chili: 'chilli', chilies: 'chilli', chillies: 'chilli', mirchi: 'chilli', mirch: 'chilli', pwdr: 'powder', pdr: 'powder', pwd: 'powder', inst: 'instant', rte: 'ready', rtd: 'ready', sambhar: 'sambar', puliyogara: 'puliyogare', vangibhath: 'vangibath', bisibelebath: 'bisibele' };
-  const PACK = /\b\d+(\.\d+)?\s*(x|kg|gms?|g|ml|ltrs?|l|pcs?|pc|mrp|rs|nos?|ps)?\b|\bmrp\b|\brs\b|\/-|\bpp jar\b|\bsheet\b|\bfree\b|\bpack\b|\bportion\b|\bcar\b|\bbag\b/gi;
+  const SYN = { cardomom: 'cardamom', huzelnut: 'hazelnut', choclate: 'chocolate', safron: 'saffron', fruits: 'fruit', ssed: 'seed', seeds: 'seed', painapple: 'pineapple', pumkin: 'pumpkin', pistha: 'pista', tootty: 'tutti', fruity: 'frutti', mangoslice: 'mango slice', elachi: 'elaichi', chilly: 'chilli', chili: 'chilli', chilies: 'chilli', chillies: 'chilli', mirchi: 'chilli', mirch: 'chilli', pwdr: 'powder', pdr: 'powder', pwd: 'powder', inst: 'instant', rte: 'ready', rtd: 'ready', sambhar: 'sambar', puliyogara: 'puliyogare', vangibhath: 'vangibath', bisibelebath: 'bisibele' };
+  const PACK = /\b\d+(\.\d+)?\s*(x|kg|gms?|g|ml|ltrs?|l|pcs?|pc|mrp|rs|nos?|ps)?\b|\bmrp\d*|\brs\b|\/-|\bpp jar\b|\bsheet\b|\bfree\b|\bpack\b|\bportion\b|\bcar\b|\bbag\b/gi;
   const SUGGEST_AT = 0.75, CHECK_AT = 0.50;
   let M = null, KEY = 'hsnLearnMine';
-  function norm(s) { s = String(s || '').toLowerCase().replace(/&/g, ' and ').replace(PACK, ' ').replace(/[^a-z ]+/g, ' '); return s.split(/\s+/).filter(w => w && w !== 'spice').map(w => SYN[w] || w).join(' '); }
+  function norm(s) { s = String(s || '').toLowerCase().replace(/&/g, ' and ').replace(PACK, ' ').replace(/[^a-z ]+/g, ' '); return s.split(/\s+/).filter(w => w && w !== 'spice').map(w => SYN[w] || w).join(' ').split(/\s+/).filter(Boolean).join(' '); }
+  function fixw(w) { try { if (w.length < 4) return w; if (typeof hsnLoad === 'function') hsnLoad(); return typeof hsnFix === 'function' ? hsnFix(w) : w; } catch (e) { return w; } }
   function grams(t) { const o = []; t.split(/\s+/).filter(Boolean).forEach(w => { w = ' ' + w + ' '; const L = w.length; for (let n = 2; n <= 5; n++) { let off = 0; o.push(w.slice(0, n)); while (off + n < L) { off++; o.push(w.slice(off, off + n)); } } }); return o; }
   function mine() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
   function build() {
