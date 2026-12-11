@@ -28408,6 +28408,13 @@ const hbClean = n => String(n || '').replace(/\b(sales?|exempt(ed)?|nil|rated|no
 function hbLedgers(C) { return (C.SLED && C.SLED.list) || (C.TANN && C.TANN.sales) || []; }
 // 6 digits when the PRECEDING year's turnover was above ₹5 crore (Notification 78/2020-CT); this year's turnover only if that is unknown
 function hbNeed6(R) { if (!R) return false; const S = R.S || {}, p = S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0; return p > 0 ? p > 5e7 : R.turnover > 5e7; } // same basis as the engine's h-6 check
+// do the lines cover the sales the books show? (the sales ledgers' own total, when known) - catches a partial or old Tally read
+function hbCover(C) {
+  const B = C && C.hsnb; if (!B || !B.lines || !B.lines.length) return null;
+  const led = hbLedgers(C).reduce((s, x) => s + (+x.amount || 0), 0), got = B.lines.reduce((s, l) => s + (+l.val || 0), 0);
+  if (!(led > 0) || !(got > 0)) return null;
+  const pct = got / led * 100; return Math.abs(pct - 100) > 5 ? { led: R2(led), got: R2(got), pct: Math.round(pct) } : null;
+}
 function hbBase(R) {
   const v = (k, h) => +((R.rows[k] || {})[h]) || 0, H = ['igst', 'cgst', 'sgst', 'cess'];
   const val = v('4N', 'val') - v('4G', 'val') - v('4G1', 'val'), tax = H.slice(0, 3).reduce((s, h) => s + v('4N', h) - v('4G', h) - v('4G1', h), 0);
@@ -28528,6 +28535,7 @@ function hbHtml() {
       '<td><input type="text" data-f="uqc" value="' + esc(l.uqc || '') + '" style="width:60px"></td><td><input type="number" data-f="qty" value="' + esc(l.qty || 0) + '" style="width:80px"></td>' +
       '<td>' + fmt((+l.val || 0) * (+l.rate || 0) / 100) + '</td><td style="white-space:nowrap"><button class="sm" data-hbsplit="' + i + '" title="Add a line at the same rate">+ Line</button> <button class="sm" data-hbdel="' + i + '" title="Remove">×</button></td></tr>').join('') +
     '</tbody></table></div>';
+  const cv = hbCover(C); if (cv) h += '<div class="hb-tie"><span class="bad">The lines add up to ₹ ' + fmt(cv.got) + ', which is ' + cv.pct + '% of the ₹ ' + fmt(cv.led) + ' your sales ledgers show. The Tally read may be partial or old: run the helper with <b>Read Tally again</b> ticked, then <b>Start again from the data</b>.</span></div>';
   const tv = B.lines.filter(l => +l.rate).reduce((s, l) => s + (+l.val || 0), 0), tt = B.lines.reduce((s, l) => s + (+l.val || 0) * (+l.rate || 0) / 100, 0), zv = B.lines.filter(l => !+l.rate).reduce((s, l) => s + (+l.val || 0), 0);
   const dv = R2(tv - b.val), dt = R2(tt - b.tax), dz = R2(zv - b.zero);
   h += '<div class="hb-tie">' + [['Taxable value vs Table 4 (excl. 4G)', dv], ['Tax vs Table 4', dt], ['Nil / exempt vs 5D + 5E', dz]].map(([l, d]) => '<span class="' + (Math.abs(d) > 1 ? 'bad' : 'ok') + '">' + l + ': ' + (Math.abs(d) > 1 ? '₹ ' + fmt(d) + ' apart' : 'agrees') + '</span>').join('') + '</div>';
