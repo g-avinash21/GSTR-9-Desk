@@ -28623,6 +28623,9 @@ const HSNL = (function () {
   const PACK = /\b\d+(\.\d+)?\s*(x|kg|gms?|g|ml|ltrs?|l|pcs?|pc|mrp|rs|nos?|ps)?\b|\bmrp\d*|\brs\b|\/-|\bpp jar\b|\bsheet\b|\bfree\b|\bpack\b|\bportion\b|\bcar\b|\bbag\b/gi;
   const SUGGEST_AT = 0.75, CHECK_AT = 0.50;
   let M = null, KEY = 'hsnLearnMine';
+  const TYPO = { ssed: 'seed', painapple: 'pineapple', pumkin: 'pumpkin', pistha: 'pista', tootty: 'tutti', mangoslice: 'mango slice', cardomom: 'cardamom', huzelnut: 'hazelnut', choclate: 'chocolate', safron: 'saffron', chilly: 'chilli', pwdr: 'powder', pdr: 'powder' };
+  // the name as it should be shown: known typing mistakes corrected word by word, capital letters kept, MRP tags dropped
+  function tidy(s) { return String(s || '').replace(/\s*\bmrp\d*\b/gi, '').split(/\s+/).filter(Boolean).map(w => { const f = TYPO[w.toLowerCase()]; if (!f) return w; return /^[A-Z]/.test(w) ? f.replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase()) : f; }).join(' '); }
   function norm(s) { s = String(s || '').toLowerCase().replace(/&/g, ' and ').replace(PACK, ' ').replace(/[^a-z ]+/g, ' '); return s.split(/\s+/).filter(w => w && w !== 'spice').map(w => SYN[w] || w).join(' ').split(/\s+/).filter(Boolean).join(' '); }
   function fixw(w) { try { if (w.length < 4) return w; if (typeof hsnLoad === 'function') hsnLoad(); return typeof hsnFix === 'function' ? hsnFix(w) : w; } catch (e) { return w; } }
   function grams(t) { const o = []; t.split(/\s+/).filter(Boolean).forEach(w => { w = ' ' + w + ' '; const L = w.length; for (let n = 2; n <= 5; n++) { let off = 0; o.push(w.slice(0, n)); while (off + n < L) { off++; o.push(w.slice(off, off + n)); } } }); return o; }
@@ -28669,7 +28672,7 @@ const HSNL = (function () {
   function products(chapters) { if (!M) build(); const seen = {}, out = [];
     M.rows.forEach(r => { if (chapters.length && !chapters.includes(r.hsn.slice(0, 2))) return; const k = r.n; if (!k) return; if (!seen[k]) { seen[k] = { name: k.replace(/\b[a-z]/g, c => c.toUpperCase()), hsn: r.hsn, ok: r.ok, rate: r.rate }; out.push(seen[k]); } else if (r.ok && !seen[k].ok) { seen[k].ok = true; seen[k].hsn = r.hsn; } });
     return out.sort((a, b) => (b.ok - a.ok) || a.name.localeCompare(b.name)); }
-  return { predict, confirm, norm, products, count: () => { if (!M) build(); return M.rows.length; } };
+  return { predict, confirm, norm, tidy, products, count: () => { if (!M) build(); return M.rows.length; } };
 })();
 
 /* ---------- item list per rate: "10 items at 5%, 75 at 18%" ----------
@@ -28729,7 +28732,7 @@ function hbItemsSplit(C, text) {
     const SL = [0, 0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28, 40];
     p.forEach(c => {
       const n = c.replace(/[₹,\s]/g, '');
-      if (/[A-Za-z]/.test(c) && !item) item = c.replace(/[\s,;:.\-]+$/, '');
+      if (/[A-Za-z]/.test(c) && !item) item = HSNL.tidy(c.replace(/[\s,;:.\-]+$/, ''));
       else if (/^\d{4}(\d{2}){0,2}$/.test(n) && !hsn && !/%/.test(c)) hsn = n;
       else if (/^\d{1,2}(\.\d{1,2})?%?$/.test(n) && rate === null && SL.includes(+n.replace('%', ''))) rate = +n.replace('%', '');
       else if (/^\d+(\.\d+)?%?$/.test(n) && w === null) w = +n.replace('%', '');
