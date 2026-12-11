@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 11 Dec 2026, 8:05 pm (sales ledger totals fallback)</span>
+        <span class="cd-date">Last updated 11 Dec 2026, 8:30 pm (9C Table 9 from sales ledgers)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -25582,7 +25582,18 @@ function rcmRates(g) {
 function default9Rows(S, rows) {
   const out = [];
   const hs = hsnSummary(S.HSN && S.HSN.list);
-  if (hs) Object.values(hs.byRate).filter(b => b.rate > 0).sort((a, b) => a.rate - b.rate).forEach(b => {
+  // rate-wise liability is a books figure: when the HSN summary covers under 95% of Table 4 (net of 4G), use the sales ledgers' own rate totals
+  const tv4 = v(rows['4N'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val');
+  const led = ((S.SLED && S.SLED.list) || (S.TANN && S.TANN.sales) || []).filter(x => x.amount > 0 && x.rate !== null && x.rate !== undefined && x.rate !== '' && +x.rate > 0);
+  const ledTot = led.reduce((a, x) => a + x.amount, 0), hsPos = hs ? Object.values(hs.byRate).filter(b => b.rate > 0).reduce((a, b) => a + b.val, 0) : 0;
+  if (hs && tv4 > 0 && hsPos < tv4 * 0.95 && ledTot > 0 && Math.abs(ledTot - tv4) <= tv4 * 0.05) {
+    const ig = v(rows['4N'], 'igst') - v(rows['4G'], 'igst') - v(rows['4G1'], 'igst'), tt = HEADS.slice(0, 3).reduce((a, h) => a + v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h), 0), igShare = tt ? ig / tt : 0;
+    const by = {}; led.forEach(x => { by[+x.rate] = (by[+x.rate] || 0) + x.amount; });
+    Object.keys(by).map(Number).sort((a, b) => a - b).forEach(r => {
+      const k = String(r === 0.1 ? '0.1' : r), t = by[r] * r / 100, i = R2(t * igShare), half = R2((t - t * igShare) / 2);
+      out.push({ desc: RATES9.some(x => x[0] === k) ? k : 'Others', val: R2(by[r]), cgst: half, sgst: half, igst: i, cess: 0, from: 'Sales ledgers @' + r + '% (the HSN summary covers only ' + Math.round(hsPos / tv4 * 100) + '% of Table 4)' });
+    });
+  } else if (hs) Object.values(hs.byRate).filter(b => b.rate > 0).sort((a, b) => a.rate - b.rate).forEach(b => {
     const k = String(b.rate === 0.1 ? '0.1' : b.rate);
     const known = RATES9.some(r => r[0] === k);
     out.push({ desc: known ? k : 'Others', val: b.val, cgst: b.cgst, sgst: b.sgst, igst: b.igst, cess: b.cess, from: 'HSN summary @' + b.rate + '%' });
@@ -26477,7 +26488,7 @@ async function rescan() {
 function recompute() {
   const C = APP.clients[APP.cur];
   if (!C) { APP.R = null; return null; }
-  const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || new Date().toISOString().slice(0, 10) };
+  const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, SLED: C.SLED, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || new Date().toISOString().slice(0, 10) };
   // manual rows come in through adj; 8A typed by hand when the portal summary is missing
   try { if (typeof dupAnalyse === 'function') { const D = dupAnalyse(C); S.dup = D ? { cancel: D.cancel.length, excess: D.excess, excessTotal: D.excessTotal, review: D.review.length, groups: D.groups.length, has2B: D.has2B } : null; } } catch (e) {}
   APP.R = GE2.compute(S);
@@ -26676,7 +26687,7 @@ function renderYear() {
   $('yearCard').classList.remove('hide');
   const rows = keys.map(k => {
     const C = APP.clients[k];
-    const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || new Date().toISOString().slice(0, 10) };
+    const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, SLED: C.SLED, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || new Date().toISOString().slice(0, 10) };
     let R = null; try { R = (C.G1 || C.G3) ? GE2.compute(S) : null; } catch (e) {}
     C._sum = R ? { t: R.turnover, n9: R.need9, n9c: R.need9c, fix: R.checks.filter(x => x.sev === 'fix').length, chk: R.checks.filter(x => x.sev === 'check').length } : null;
     const miss = ['G1', 'G3', 'G9'].filter(x => !C[x]).map(x => ({ G1: 'GSTR-1', G3: 'GSTR-3B', G9: 'GSTR-9 summary' })[x]);
