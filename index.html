@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 11 Dec 2026, 8:30 pm (9C Table 9 from sales ledgers)</span>
+        <span class="cd-date">Last updated 11 Dec 2026, 9:00 pm (HSN month check)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -24933,14 +24933,14 @@ function parsePortalHSN(rows, sheetName) {
   if (hi < 0) return null;
   const H = rows[hi].map(c => String(c).replace(/\s+/g, ' ').trim().toLowerCase());
   const col = re => H.findIndex(x => re.test(x));
-  const C = { hsn: col(/^hsn/), desc: col(/desc/), uqc: col(/^uqc|unit/), qty: col(/quantity|qty/), val: col(/taxable/), rate: col(/rate/), ig: col(/integrated|igst/), cg: col(/central|cgst/), sg: col(/state|sgst|ut tax/), cs: col(/cess/) };
+  const C = { hsn: col(/^hsn/), desc: col(/desc/), uqc: col(/^uqc|unit/), qty: col(/quantity|qty/), val: col(/taxable/), rate: col(/rate/), ig: col(/integrated|igst/), cg: col(/central|cgst/), sg: col(/state|sgst|ut tax/), cs: col(/cess/), per: col(/return period|^period/) };
   if (C.desc < 0 && C.uqc < 0) return null; // the portal's download always has both; a home-made sheet is read by parseHsnWorking
   const list = [];
   for (let i = hi + 1; i < rows.length; i++) {
     const r = rows[i]; const code = String(r[C.hsn] == null ? '' : r[C.hsn]).replace(/\s+/g, '');
     if (!/^\d{4,8}$/.test(code)) continue;
     const n = k => C[k] >= 0 ? num(r[C[k]]) : 0;
-    list.push({ hsn: code, desc: C.desc >= 0 ? String(r[C.desc] || '').trim() : '', uqc: C.uqc >= 0 ? String(r[C.uqc] || '').trim() : '', qty: n('qty'), rate: n('rate'), val: n('val'), igst: n('ig'), cgst: n('cg'), sgst: n('sg'), cess: n('cs') });
+    list.push({ hsn: code, desc: C.desc >= 0 ? String(r[C.desc] || '').trim() : '', uqc: C.uqc >= 0 ? String(r[C.uqc] || '').trim() : '', qty: n('qty'), rate: n('rate'), val: n('val'), igst: n('ig'), cgst: n('cg'), sgst: n('sg'), cess: n('cs'), per: C.per >= 0 ? String(r[C.per] == null ? '' : r[C.per]).trim() : '' });
   }
   return list.length ? { kind: 'HSN', via: 'portal', sheet: sheetName, head: {}, list } : null;
 }
@@ -25915,6 +25915,15 @@ function checks(R) {
   if (hs) {
     const taxable = v(rows['4N'], 'val') - v(rows['4F'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val') + v(rows['5M'], 'val');
     const d = R2(hs.total.val - taxable);
+    // month by month (portal Table 12 report carries the return period): a month with no lines, or far below the others, is where the gap sits
+    { const MON = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'], y0 = +String(S.fy || '').slice(0, 4), L = (S.HSN && S.HSN.list) || [];
+      if (y0 && L.some(r => r.per)) {
+        const lab = MON.map((m, i) => m + '-' + String((i < 9 ? y0 : y0 + 1) % 100).padStart(2, '0')), by = {};
+        L.forEach(r => { const k = String(r.per || '').trim(); if (k) by[k] = R2((by[k] || 0) + (+r.val || 0)); });
+        const none = lab.filter(k => !by[k]), have = lab.filter(k => by[k]).map(k => by[k]).sort((a, b) => a - b), med = have.length ? have[Math.floor(have.length / 2)] : 0;
+        const low = lab.filter(k => by[k] && med && by[k] < med * 0.8);
+        if (none.length || low.length) add('check', 'h-mon', 'HSN report has no lines for ' + (none.length ? none.join(', ') : 'no month') + (low.length ? ' and is low for ' + low.map(k => k + ' (₹' + fmt(by[k]) + ')').join(', ') : ''), 'Months in the portal\'s Table 12 report with no HSN lines add nothing to Table 17. The middle month has ₹' + fmt(med) + '.', 'Open GSTR-1 for the month on the portal and look at Table 12. If the HSN was filed there but is missing from the report, add it to Table 17 yourself from your invoices; if it was never filed, the HSN for that month has to come from your books.', null, { tg: '9', p: 101 }, 'g9');
+      } }
     if (Math.abs(d) > Math.max(100, taxable * 0.001)) add('check', 'h-tot', 'HSN summary total differs from Tables 4 and 5 by ₹' + fmt(d), 'HSN taxable value ₹' + fmt(hs.total.val) + ' against ₹' + fmt(taxable) + '.', 'Usually credit notes, amendments, a different period, or non-GST supplies (5F) left out of the HSN summary. Correct the HSN summary before uploading Table 17.', d, { tg: '9', p: 101 }, 'g9');
     // digits by the preceding year's turnover (last year's GSTR-9 5N if in the folder, else this year's as a proxy)
     const prevT = (S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0) || (S.TAR && +S.TAR.prevTurnover) || 0, basisT = prevT || R.turnover, need6 = basisT > 5e7;
