@@ -1,0 +1,6 @@
+input/*
+output/*
+data/my_confirmed.csv
+__pycache__/
+!input/.gitkeep
+!output/.gitkeep
