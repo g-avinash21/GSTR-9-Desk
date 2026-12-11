@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 11 Dec 2026, 7:20 pm (3CD reader fixed)</span>
+        <span class="cd-date">Last updated 11 Dec 2026, 8:05 pm (sales ledger totals fallback)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -28456,6 +28456,18 @@ function hbUqc(hsn, item) {
   if (/^(0[7-9]|1[0-2]|17|18|19|20|21)/.test(c)) return /\b(\d+\s*(ml|ltr|l)\b|drink|juice|sharbat|syrup|squash)/.test(n) && /^(21|20)/.test(c) ? 'LTR' : 'KGS';
   return 'OTH';
 }
+// lines straight from the sales ledgers' totals (unscaled), used when the voucher read covers under 95% of them. null when it does not apply
+function hbLedgerLines(C, vlines, b, need6) {
+  const led = hbLedgers(C).filter(x => x.amount > 0), tot = led.reduce((s, x) => s + x.amount, 0);
+  const got = vlines.reduce((s, l) => s + (+l.val || 0), 0);
+  const rated = led.filter(x => x.rate !== null && x.rate !== undefined && x.rate !== '');
+  if (!(tot > 0) || got / tot >= 0.95 || rated.length < led.length * 0.6) return null;
+  const byKey = {};
+  rated.forEach(x => { const k = (+x.rate || 0) + '|' + hbClean(x.name); (byKey[k] = byKey[k] || { rate: +x.rate || 0, val: 0, item: hbClean(x.name), n: [], hsn: x.hsn || '' }); byKey[k].val += x.amount; byKey[k].n.push(x.name); });
+  const out = Object.values(byKey).map(x => ({ rate: x.rate, val: R2(x.val), item: x.item, hsn: x.hsn, src: 'ledger ' + x.n.join(', '), uqc: '', qty: 0 }));
+  out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbSuggest(l.item, need6, l.rate, hbDate(l, C)); l.uqc = l.uqc || hbUqc(l.hsn); });
+  return { lines: out, how: 'From your Tally sales ledgers\' own totals (₹ ' + fmt(R2(tot)) + '), because the sales vouchers read from Tally add up to only ₹ ' + fmt(R2(got)) + ' (' + Math.round(got / tot * 100) + '%): GST may be booked by journal, or the read is partial. One line per sales ledger and rate; the rate comes from the ledger. Confirm before filing.', auto: true };
+}
 // first draft, from the data on hand
 function hbSeed(C, R) {
   const b = hbBase(R), need6 = hbNeed6(R), out = [];
@@ -28480,6 +28492,9 @@ function hbSeed(C, R) {
       } else out.push({ rate: x.rate, val: x.val, item: hbClean(x.ledger), hsn: '', src: base, uqc: '', qty: 0 });
     });
     if (b.zero > 0 && !out.some(l => !l.rate)) out.push({ rate: 0, val: b.zero, item: '', hsn: '', src: 'Table 5D + 5E', uqc: 'OTH', qty: 0 });
+    // the vouchers may not show every sale (GST booked by journal, a partial read): when they cover under 95% of the sales ledgers' own totals, start from the ledgers
+    const fb = hbLedgerLines(C, out, b, need6);
+    if (fb) return fb;
     out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbSuggest(l.item, need6, l.rate, hbDate(l, C)); l.uqc = l.uqc || hbUqc(l.hsn); });
     return { lines: out, how: 'Rate-wise from ' + RW.vouchers + ' sales vouchers in Tally (' + Math.round(RW.sureShare * 100) + '% of the value has a rate proven by its own voucher; the rest takes the rate its ledger carries elsewhere or in its name). One line per sales ledger and rate' + (C.fy === '2025-26' ? ', before and after 22 September 2025' : '') + '. Lines marked approximate or estimated are worked out, not read: confirm them before filing. Type the item each line covers; the HSN is suggested.', auto: true };
   }
