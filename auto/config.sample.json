@@ -3,5 +3,11 @@
   "tally": "http://127.0.0.1:9000",
   "clientsRoot": "..\\Clients",
   "loginMinutes": 15,
-  "jsonMinutes": 30
+  "jsonMinutes": 30,
+  "skipVouchers": false,
+  "fastRead": true,
+  "skipBills": true,
+  "skipOtherYears": true,
+  "pauseRatio": 0.3,
+  "pauseMaxMs": 2000
 }

@@ -54,3 +54,25 @@ Files
   Each run opens a fresh private Edge window: no cookies or tabs from another client carry over.
 
 Check the setup:  "GSTR-9 Desk Auto.bat" doctor
+
+Speed of the Tally read (helper 1.9.2)
+  Lean read (default): voucher requests no longer ask Tally to look up each line's ledger group, GST duty head or
+  stock unit (the slowest part). The same facts are filled in afterwards from the ledger and stock masters.
+  Bill-wise details (only the 180-day rule, Rule 37) and next/last year's months are NOT read by default.
+  Copy config.sample.json to config.json to switch any of them on:
+    "skipBills": false       read bill-wise details (slow: scans every voucher type)
+    "skipOtherYears": false  read next year's April-November and last year's October-March
+    "fastRead": false        old behaviour for the lookups
+    "pauseRatio", "pauseMaxMs"   wait after each answer (30% of its time, at most 2 s); 0 and 0 = no wait
+  Each request is written to auto\logs with its time.
+
+Speed test (read-only, one week of one company; Tally may freeze for a minute or two while it runs)
+  Close the helper first, then in the unzipped folder: "GSTR-9 Desk Auto.bat" speedtest
+  (optional: "GSTR-9 Desk Auto.bat" speedtest "Company name" 20250401). It times five ways of reading that week and
+  checks that the one-request way gives the same counts. Result is saved in logs\speedtest.txt.
+
+Quickest read ("skipVouchers")
+  In config.json (same folder as auto.cjs, e.g. %LOCALAPPDATA%\GSTR-9 Desk Auto\app) put:  { "skipVouchers": true }
+  Then restart the helper. Tally is asked only for the Annual Computation, the books totals and the sales ledgers
+  (a few minutes at most). Voucher-level work (matching purchases invoice by invoice, rate-wise and HSN splits from
+  vouchers) is not available in that mode. Remove the line to read vouchers again.
