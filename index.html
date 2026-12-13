@@ -24710,6 +24710,11 @@ function parseG1(rows) {
   const c9 = out.lines.filter(x => x.sec === '9C' && (M ? /^Net Differential amount/i : /^Total Net Differential/i).test(x.lab));
   S.cdnra = c9[0] ? c9[0].v : { val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 };
   S.cdnura = c9[1] ? c9[1].v : { val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 };
+  // the "- EXPWP / - EXPWOP", "- SEZWP / - SEZWOP" and "- B2CL / - EXPWP / - EXPWOP" lines printed under a net-differential total:
+  // which part carried tax (Table 4) and which did not (Table 5)
+  const subOf = tl => { if (!tl) return null; const o = {}; let i = out.lines.indexOf(tl) + 1, n = 0; while (i > 0 && i < out.lines.length && /^- /.test(out.lines[i].lab)) { const m = out.lines[i].lab.match(/^- ([A-Za-z0-9]+)$/); if (m) { o[m[1].toLowerCase()] = out.lines[i].v; n++; } i++; } return n ? o : null; };
+  S.amBy = { exp: subOf(amend[3]), sez: subOf(amend[4]) };
+  S.cdnuraBy = subOf(c9[1]);
   const t10 = out.lines.filter(x => x.sec === '10' && netDiff.test(x.lab));
   S.am.b2cs = t10.length ? t10[t10.length - 1].v : { val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 };
   S.adv = pick(/^11A\(1\)/, tot); S.advAdj = pick(/^11B\(1\)/, tot);
@@ -25236,8 +25241,12 @@ function sources(S) {
     add('g1.am.b2b', 'Amendments to B2B (net difference)', 'GSTR-1 9A B2B', am.b2b);
     add('g1.am.b2brc', 'Amendments to B2B reverse charge (net)', 'GSTR-1 9A B2B RC', am.b2brc);
     add('g1.am.b2cl', 'Amendments to B2C large (net)', 'GSTR-1 9A B2CL', am.b2cl);
-    add('g1.am.exp', 'Amendments to exports (net)', 'GSTR-1 9A Exports', am.exp);
-    add('g1.am.sez', 'Amendments to SEZ supplies (net)', 'GSTR-1 9A SEZ', am.sez);
+    // with the sub-lines, only the with-tax part goes to 4K/4L; the without-tax part goes to 5J/5K (TG p.58-59)
+    const ab = g1.amBy || {}, ax = ab.exp && (ab.exp.expwp || ab.exp.expwop) ? ab.exp : null, az = ab.sez && (ab.sez.sezwp || ab.sez.sezwop) ? ab.sez : null;
+    add('g1.am.exp', ax ? 'Amendments to exports with tax (net)' : 'Amendments to exports (net)', ax ? 'GSTR-1 9A Exports - EXPWP' : 'GSTR-1 9A Exports', ax ? ax.expwp : am.exp);
+    add('g1.am.sez', az ? 'Amendments to SEZ supplies with tax (net)' : 'Amendments to SEZ supplies (net)', az ? 'GSTR-1 9A SEZ - SEZWP' : 'GSTR-1 9A SEZ', az ? az.sezwp : am.sez);
+    add('g1.am.expwop', 'Amendments to exports without tax (net)', 'GSTR-1 9A Exports - EXPWOP', ax ? ax.expwop : null);
+    add('g1.am.sezwop', 'Amendments to SEZ supplies without tax (net)', 'GSTR-1 9A SEZ - SEZWOP', az ? az.sezwop : null);
     add('g1.am.de', 'Amendments to deemed exports (net)', 'GSTR-1 9A DE', am.de);
     add('g1.am.b2cs', 'Amendments to B2C others (net)', 'GSTR-1 10', am.b2cs);
     const cb = g1.cdnrBy || {};
@@ -25250,7 +25259,11 @@ function sources(S) {
     add('g1.cdnur.expwp', 'Debit less credit notes, exports with tax', 'GSTR-1 9B CDNUR EXPWP', ub.expwp);
     add('g1.cdnur.expwop', 'Debit less credit notes, exports without tax', 'GSTR-1 9B CDNUR EXPWOP', ub.expwop);
     add('g1.cdnra', 'Amended debit/credit notes, registered (net)', 'GSTR-1 9C CDNRA', g1.cdnra);
-    add('g1.cdnura', 'Amended debit/credit notes, unregistered (net)', 'GSTR-1 9C CDNURA', g1.cdnura);
+    // amended unregistered notes: B2CL part to 4A and the export-with-tax part to 4K/4L keep their tax; only EXPWOP goes to 5J/5K
+    const cu = g1.cdnuraBy && (g1.cdnuraBy.b2cl || g1.cdnuraBy.expwp || g1.cdnuraBy.expwop) ? g1.cdnuraBy : null;
+    add('g1.cdnura', cu ? 'Amended debit/credit notes, exports without tax (net)' : 'Amended debit/credit notes, unregistered (net)', cu ? 'GSTR-1 9C CDNURA - EXPWOP' : 'GSTR-1 9C CDNURA', cu ? cu.expwop : g1.cdnura);
+    add('g1.cdnura.b2cl', 'Amended debit/credit notes, B2C large (net)', 'GSTR-1 9C CDNURA - B2CL', cu ? cu.b2cl : null);
+    add('g1.cdnura.expwp', 'Amended debit/credit notes, exports with tax (net)', 'GSTR-1 9C CDNURA - EXPWP', cu ? cu.expwp : null);
     add('g1.adv', 'Advances received (tax paid)', 'GSTR-1 11A', g1.adv);
     add('g1.advadj', 'Advances adjusted', 'GSTR-1 11B', g1.advAdj);
     add('g1.am.adv', 'Amendments to advances (net)', 'GSTR-1 11A amend', am.adv);
@@ -25300,7 +25313,7 @@ function sources(S) {
 /* GSTR-9 rows. terms: [sign, sourceId]; fn: 'pos'/'neg' keeps only the positive / negative part of the sum.
    choice rows (6B split, 6C/6D, 7 split) take a share of a source named in S.choices. */
 const ROWS = [
-  ['4A', 'Supplies made to un-registered persons (B2C)', H5, [[1, 'g1.b2cs'], [1, 'g1.b2cl'], [1, 'g1.am.b2cl'], [1, 'g1.am.b2cs'], [1, 'g1.cdnur.b2cl']]],
+  ['4A', 'Supplies made to un-registered persons (B2C)', H5, [[1, 'g1.b2cs'], [1, 'g1.b2cl'], [1, 'g1.am.b2cl'], [1, 'g1.am.b2cs'], [1, 'g1.cdnur.b2cl'], [1, 'g1.cdnura.b2cl']]],
   ['4B', 'Supplies made to registered persons (B2B)', H5, [[1, 'g1.b2b']]],
   ['4C', 'Zero rated supply (Export) on payment of tax (except supplies to SEZs)', H5, [[1, 'g1.expwp']]],
   ['4D', 'Supplies to SEZs on payment of tax', H5, [[1, 'g1.sezwp']]],
@@ -25311,8 +25324,8 @@ const ROWS = [
   ['4H', 'Sub-total (A to G1 above)', H5, null, ['4A', '4B', '4C', '4D', '4E', '4F', '4G', '4G1']],
   ['4I', 'Credit notes issued in respect of transactions specified in (B) to (E) above (-)', H5, [[1, 'g1.cdnr.b2b'], [1, 'g1.cdnr.sez'], [1, 'g1.cdnr.de'], [1, 'g1.cdnur.expwp']], null, 'neg'],
   ['4J', 'Debit notes issued in respect of transactions specified in (B) to (E) above (+)', H5, [[1, 'g1.cdnr.b2b'], [1, 'g1.cdnr.sez'], [1, 'g1.cdnr.de'], [1, 'g1.cdnur.expwp']], null, 'pos'],
-  ['4K', 'Supplies / tax declared through Amendments (+)', H5, [[1, 'g1.am.b2b'], [1, 'g1.am.exp'], [1, 'g1.am.sez'], [1, 'g1.am.de'], [1, 'g1.cdnra']], null, 'pos'],
-  ['4L', 'Supplies / tax reduced through Amendments (-)', H5, [[1, 'g1.am.b2b'], [1, 'g1.am.exp'], [1, 'g1.am.sez'], [1, 'g1.am.de'], [1, 'g1.cdnra']], null, 'neg'],
+  ['4K', 'Supplies / tax declared through Amendments (+)', H5, [[1, 'g1.am.b2b'], [1, 'g1.am.exp'], [1, 'g1.am.sez'], [1, 'g1.am.de'], [1, 'g1.cdnra'], [1, 'g1.cdnura.expwp']], null, 'pos'],
+  ['4L', 'Supplies / tax reduced through Amendments (-)', H5, [[1, 'g1.am.b2b'], [1, 'g1.am.exp'], [1, 'g1.am.sez'], [1, 'g1.am.de'], [1, 'g1.cdnra'], [1, 'g1.cdnura.expwp']], null, 'neg'],
   ['4M', 'Sub-total (I to L above)', H5, null, ['-4I', '4J', '4K', '-4L']],
   ['4N', 'Supplies and advances on which tax is to be paid (H + M) above', H5, null, ['4H', '4M']],
   ['5A', 'Zero rated supply (Export) without payment of tax', ['val'], [[1, 'g1.expwop']]],
@@ -25325,8 +25338,8 @@ const ROWS = [
   ['5G', 'Sub-total (A to F above)', ['val'], null, ['5A', '5B', '5C', '5C1', '5D', '5E', '5F']],
   ['5H', 'Credit Notes issued in respect of transactions specified in A to F above (-)', ['val'], [[1, 'g1.cdnr.b2brc'], [1, 'g1.cdnur.expwop']], null, 'neg'],
   ['5I', 'Debit Notes issued in respect of transactions specified in A to F above (+)', ['val'], [[1, 'g1.cdnr.b2brc'], [1, 'g1.cdnur.expwop']], null, 'pos'],
-  ['5J', 'Supplies declared through Amendments (+)', ['val'], [[1, 'g1.am.b2brc'], [1, 'g1.cdnura']], null, 'pos'],
-  ['5K', 'Supplies reduced through Amendments (-)', ['val'], [[1, 'g1.am.b2brc'], [1, 'g1.cdnura']], null, 'neg'],
+  ['5J', 'Supplies declared through Amendments (+)', ['val'], [[1, 'g1.am.b2brc'], [1, 'g1.cdnura'], [1, 'g1.am.expwop'], [1, 'g1.am.sezwop']], null, 'pos'],
+  ['5K', 'Supplies reduced through Amendments (-)', ['val'], [[1, 'g1.am.b2brc'], [1, 'g1.cdnura'], [1, 'g1.am.expwop'], [1, 'g1.am.sezwop']], null, 'neg'],
   ['5L', 'Sub-Total (H to K above)', ['val'], null, ['-5H', '5I', '5J', '-5K']],
   ['5M', 'Turnover on which tax is not to be paid (G + L above)', ['val'], null, ['5G', '5L']],
   ['5N', 'Total Turnover (including advances) (4N + 5M - 4G - 4G1 above)', H5, null, ['4N', '5M', '-4G', '-4G1']],
@@ -25407,7 +25420,11 @@ function evaluate(S) {
         else v = sumTerms(d.terms, h);
         // 6B is this year's credit only: last year's credit claimed this year (6A1) comes out of 6B inputs
         // (unless the user says it was reverse charge or imports: choice a1Elsewhere)
-        if (key === '6B_i' && !ch.a1Elsewhere) v -= (out['6A1'] && out['6A1'][h]) || 0;
+        // a1rc: the part of GSTR-3B 4(D)(1) that is last year's credit reclaimed for reasons other than Rule 37/37A. The guide puts it in
+        // 6A1 of the reclaim year, not 6H (TG p.11, 14, 73). It already sits outside 6B (6B = 4(A)(5) - 4(D)(1)), so 6B is not cut for it again.
+        const rc = Math.min(Math.max(0, +((ch.a1rc || {})[h]) || 0), Math.max(0, (out['6A1'] && out['6A1'][h]) || 0));
+        if (key === '6B_i' && !ch.a1Elsewhere) v -= ((out['6A1'] && out['6A1'][h]) || 0) - rc;
+        if (key === '6H') v -= rc;
       }
       // a split moves part of a source row to sibling rows: moved[key][h] (+/-)
       const mv = (S.moves && S.moves[key] && S.moves[key][h]) || 0;
@@ -25528,6 +25545,9 @@ function table9(S, rows) {
   const tot = f => R2(HEADS.reduce((s, h) => s + v(A(h), f) + v(B(h), f), 0));
   const one = (key, f) => { const ad = adj[key] || {}; const pay = R2(tot(f) + (+ad.payable || 0)), cash = R2(tot(f) + (+ad.cash || 0)); out[key] = { payable: pay, cash, igst: 0, cgst: 0, sgst: 0, cess: 0, paid: cash, diff: R2(pay - cash) }; };
   one('9E', 'int'); one('9F', 'lf');
+  // interest payable is what GSTR-3B 5.1 declared; paid is GSTR-3B 6.1 (TG on GSTR-9 p.90)
+  const d51 = S.G3 && S.G3.v && S.G3.v.int;
+  if (d51) { const ad = adj['9E'] || {}; const o = out['9E']; o.payable = R2(HEADS.reduce((a, h) => a + (+d51[h] || 0), 0) + (+ad.payable || 0)); o.diff = R2(o.payable - o.paid); }
   ['9G', '9H'].forEach(k => { const ad = adj[k] || {}; const pay = +ad.payable || 0, cash = +ad.cash || 0; out[k] = { payable: pay, cash, igst: 0, cgst: 0, sgst: 0, cess: 0, paid: cash, diff: R2(pay - cash) }; });
   return out;
 }
@@ -25564,17 +25584,37 @@ function rulesFor(fy) {
   const y = +String(fy || '').slice(0, 4);
   return RULES_USED.map(([name, use, src, y0, y1, note]) => ({ name, use, src, note, ok: !!y && y >= y0 && (y1 == null || y <= y1), span: 'FY ' + y0 + '-' + String(y0 + 1).slice(2) + (y1 == null ? ' onwards' : y1 === y0 ? ' only' : ' to ' + y1 + '-' + String(y1 + 1).slice(2)) }));
 }
+/* ---------- Books output tax against Table 4, like with like ----------
+   TallyPrime 6.2 Annual Computation gives ONE line "Outward and Inward Supplies on Which Tax is Payable (Including Advances)":
+   sales plus reverse-charge inward supplies. That line is compared with GSTR-9 Table 4 including 4G (4N - 4G1).
+   Only when the file carries a separate reverse-charge line is it taken out and compared with 4N - 4G - 4G1. */
+function booksOut(S, rows) {
+  if (!S || !S.TANN || !rows || !rows['4N']) return null;
+  const T = S.TANN.L || {}, H = ['val', 'igst', 'cgst', 'sgst', 'cess'], o = {}, r = {};
+  const rc = T['inward supplies on which tax is to be paid on reverse charge basis'];
+  const comb = T['outward and inward supplies on which tax is payable (including advances)'];
+  if (rc) {
+    const tl = T['total liability'] || {};
+    H.forEach(h => { o[h] = h === 'val' ? null : R2(v(tl, h) - v(rc, h)); r[h] = h === 'val' ? null : R2(v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h)); });
+    return { mode: 'split', books: o, ret: r, label: 'books (sales only) vs Table 4 (sales only, 4N - 4G - 4G1)' };
+  }
+  const b = comb || T['total liability']; if (!b) return null;
+  H.forEach(h => { o[h] = h === 'val' && !comb ? null : R2(v(b, h)); r[h] = R2(v(rows['4N'], h) - v(rows['4G1'], h)); });
+  return { mode: 'combined', books: o, ret: r, label: 'books (sales + reverse charge) vs Table 4 (sales + reverse charge 4G)' };
+}
 /* ---------- Amounts that GSTR-9 cannot settle: tax to pay in cash through DRC-03 before filing (rule 142(2)) ---------- */
 function drcList(R) {
   const { S, rows, t9 } = R, out = [], HS = ['igst', 'cgst', 'sgst', 'cess'], N = { igst: 'Integrated', cgst: 'Central', sgst: 'State/UT', cess: 'Cess' };
   const put = (what, from, h, amt, cond) => { if (amt > 1) out.push({ what, from, head: N[h], amt: R2(amt), cond }); };
   const g3 = S.G3 && S.G3.v;
   if (g3 && rows['4N']) HS.forEach(h => put('Tax in GSTR-1 more than tax declared in GSTR-3B', 'GSTR-9 Table 4 against GSTR-3B 3.1(a)+(b)', h, v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h) - v(g3['31a'], h) - v(g3['31b'], h), 'If GSTR-1 is right (otherwise correct Table 4).'));
-  if (S.TANN && rows['4N']) { const T = S.TANN.L, g = k => T[k] || {};
-    HS.forEach(h => put('Tax in the books more than tax in GSTR-1', 'Tally Annual Computation against GSTR-9 Table 4', h, v(g('total liability'), h) - v(g('inward supplies on which tax is to be paid on reverse charge basis'), h) - (v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h)), 'If the books are right. Usually invoices entered or changed in Tally after GSTR-1 was filed.')); }
+  const bo = booksOut(S, rows);
+  if (bo) HS.forEach(h => put(bo.mode === 'combined' ? 'Tax in the books (sales + reverse charge) more than Table 4 (sales + reverse charge 4G)' : 'Tax in the books more than tax in GSTR-1', 'Tally Annual Computation against GSTR-9 Table 4: ' + bo.label, h, bo.books[h] - bo.ret[h],
+    bo.mode === 'combined' ? 'If the books are right. Reverse charge in the books above GSTR-3B 3.1(d) is payable in cash only (s.49(4)): find the RCM bills in Tally that are in no GSTR-3B. Sales invoices entered or changed after GSTR-1 also show here.' : 'If the books are right. Usually invoices entered or changed in Tally after GSTR-1 was filed.'));
   [['9A', 'igst'], ['9B', 'cgst'], ['9C', 'sgst'], ['9D', 'cess']].forEach(([k, h]) => t9 && t9[k] && put('Tax payable more than tax paid', 'GSTR-9 Table 9', h, t9[k].diff, 'As declared in the returns.'));
   const a14 = (S.adj || {})['14'] || {};
   if (rows['10'] && rows['11']) HS.forEach(h => put('Differential tax on Tables 10 and 11 not paid', 'GSTR-9 Table 14', h, Math.max(0, R2(v(rows['10'], h) - v(rows['11'], h))) - (+a14[h] || 0), 'Payable less what you typed as paid.'));
+  if ((+a14.intPay || 0) - (+a14.int || 0) > 1) out.push({ what: 'Interest on the differential tax not paid', from: 'GSTR-9 Table 14 row E', head: 'Interest', amt: R2((+a14.intPay || 0) - (+a14.int || 0)), cond: 'As typed in Table 14 row E (section 50). Paid in cash.' });
   const c9 = R.c9 || {};
   (c9.t11 || []).forEach(x => HS.forEach(h => put('Additional liability from the reconciliation', 'GSTR-9C Table 11', h, +x[h] || 0, 'As typed in Table 11.')));
   const t16 = c9.t16 || {}; HS.forEach(h => put('Tax on unreconciled excess ITC', 'GSTR-9C Table 16', h, +t16[h] || 0, 'As typed in Table 16.'));
@@ -25626,7 +25666,8 @@ function default9Rows(S, rows) {
     const by = {}; led.forEach(x => { by[+x.rate] = (by[+x.rate] || 0) + x.amount; });
     Object.keys(by).map(Number).sort((a, b) => a - b).forEach(r => {
       const k = String(r === 0.1 ? '0.1' : r), t = by[r] * r / 100, i = R2(t * igShare), half = R2((t - t * igShare) / 2);
-      out.push({ desc: RATES9.some(x => x[0] === k) ? k : 'Others', val: R2(by[r]), cgst: half, sgst: half, igst: i, cess: 0, from: 'Sales ledgers @' + r + '% (the HSN summary covers only ' + Math.round(hsPos / tv4 * 100) + '% of Table 4)' });
+      const est = igShare > 0.0001 && igShare < 0.9999;
+      out.push({ desc: RATES9.some(x => x[0] === k) ? k : 'Others', val: R2(by[r]), cgst: half, sgst: half, igst: i, cess: 0, est, from: 'Sales ledgers @' + r + '% (the HSN summary covers only ' + Math.round(hsPos / tv4 * 100) + '% of Table 4)' + (est ? '; IGST / CGST+SGST split estimated from Table 4\'s IGST share' : '') });
     });
   } else if (hs) Object.values(hs.byRate).filter(b => b.rate > 0).sort((a, b) => a.rate - b.rate).forEach(b => {
     const k = String(b.rate === 0.1 ? '0.1' : b.rate);
@@ -25686,11 +25727,14 @@ function gstr9c(S, ev, t9) {
   out.t7.A = out.t5.P;
   // 5L holds the notes and amendments of 5A to 5F: those on exports without tax go with 7C, those on outward reverse charge with 7D
   const sv = id => v((ev.src[id] || {}).v, 'val');
-  const nExp = R2(sv('g1.cdnur.expwop') + sv('g1.cdnura')), nRc = R2(sv('g1.cdnr.b2brc') + sv('g1.am.b2brc'));
+  const nExp = R2(sv('g1.cdnur.expwop') + sv('g1.cdnura') + sv('g1.am.expwop') + sv('g1.am.sezwop')), nRc = R2(sv('g1.cdnr.b2brc') + sv('g1.am.b2brc'));
   out.t7.B = R2(v(rows['5D'], 'val') + v(rows['5E'], 'val') + v(rows['5F'], 'val') + v(rows['5L'], 'val') - nExp - nRc);
   out.t7.C = R2(v(rows['5A'], 'val') + v(rows['5B'], 'val') + nExp);
   out.t7.D = R2(v(rows['5C'], 'val') + nRc);
   out.t7.D1 = R2(v(rows['5C1'], 'val'));
+  // 7B-7D1 are books figures (TG on GSTR-9C p.87-89): the GSTR-9 Table 5 figure is only the default, the user types the books figure over it
+  out.t7.def = { B: out.t7.B, C: out.t7.C, D: out.t7.D, D1: out.t7.D1 }; out.t7.typed = {};
+  ['B', 'C', 'D', 'D1'].forEach(k => { const x = (c.t7 || {})[k]; if (x !== undefined && x !== '' && x !== null) { out.t7[k] = R2(+x || 0); out.t7.typed[k] = true; } });
   out.t7.E = R2(out.t7.A - out.t7.B - out.t7.C - out.t7.D - out.t7.D1);
   out.t7.F = R2(v(rows['4N'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val') + v(rows['10'], 'val') - v(rows['11'], 'val'));
   out.t7.G = R2(out.t7.F - out.t7.E);
@@ -25704,6 +25748,17 @@ function gstr9c(S, ev, t9) {
   ['inter', 'late_fee', 'pen', 'oth', 'oth_ecom'].forEach(k => HEADS.forEach(h => P9[h] = R2(P9[h] + (+((oth[k] || {})[h]) || 0))));
   out.t9.P = P9;
   out.t9.Q = { igst: t9['9A'].payable, cgst: t9['9B'].payable, sgst: t9['9C'].payable, cess: t9['9D'].payable };
+  // 9Q also holds the differential tax paid on GSTR-9 Tables 10/11 (GSTR-9 Table 14) and, where 9P carries typed interest / late fee,
+  // the same heads from GSTR-9 Table 9 (9E, 9F) head by head (ICAI TG on GSTR-9C p.110, 113-114). Sign of 9R (Q - P) unchanged.
+  const g3v = (S.G3 && S.G3.v) || {}, a14 = (S.adj || {})['14'] || {}, typedIn = k => HEADS.some(h => +((oth[k] || {})[h]));
+  out.t9.Qextra = {};
+  HEADS.forEach(h => {
+    let x = +a14[h] || 0;
+    if (typedIn('inter')) x += v(g3v.int, h);
+    if (typedIn('late_fee')) x += v(g3v.lf, h);
+    out.t9.Qextra[h] = R2(x); out.t9.Q[h] = R2(out.t9.Q[h] + x);
+  });
+  if (typedIn('pen') || typedIn('oth')) out.notes.push('9P has penalty / other amounts typed; GSTR-9 9G and 9H have no head-wise split, so 9Q leaves them out. Compare them by hand.');
   out.t9.R = {}; HEADS.forEach(h => out.t9.R[h] = R2(out.t9.Q[h] - P9[h]));
   // Table 12
   // ITC in the books: a books file, else the Tally Annual Computation (credit after reversal and ineligible credit, like 7J)
@@ -25716,11 +25771,13 @@ function gstr9c(S, ev, t9) {
   out.t12.E = E12;
   out.t12.F = R2(out.t12.E - out.t12.D);
   // Table 14
-  const items = c.t14 && c.t14.length ? c.t14 : [{ code: 'PURCHS', val: (S.FS && S.FS.purchases) || 0, itc_amt: E12, itc_avail: E12, auto: true }];
+  // Table 14 is a books table (credit by expense head) and optional for FY 2025-26 (Notification 05/2026-CT): it stays empty unless typed
+  const items = c.t14 && c.t14.length ? c.t14 : [];
   out.t14.items = items;
+  out.t14.typed = items.length > 0;
   out.t14.R = R2(items.reduce((s, x) => s + (+x.itc_avail || 0), 0));
   out.t14.S = E12;
-  out.t14.T = R2(out.t14.S - out.t14.R);
+  out.t14.T = out.t14.typed ? R2(out.t14.S - out.t14.R) : 0;
   out.t16 = c.t16 || {};
   out.t11 = c.t11 || [];
   out.reasons = c.reasons || {};
@@ -25757,7 +25814,7 @@ function json9c(S, c9) {
   d.table12 = { itc_avail: r(c9.t12.A), itc_book_earl: r(c9.t12.B), itc_book_curr: r(c9.t12.C), itc_avail_audited: r(c9.t12.D), itc_claim: r(c9.t12.E), unrec_itc: r(c9.t12.F) };
   if (rs(R.t13).length) d.table13 = { rsn: rs(R.t13) };
   const items = c9.t14.items.filter(x => x.val || x.itc_amt || x.itc_avail).map(x => ({ val: r(x.val), itc_amt: r(x.itc_amt), itc_avail: r(x.itc_avail), desc: x.code }));
-  d.table14 = Object.assign(items.length ? { items } : {}, { tot_elig_itc: { itc_avail: r(c9.t14.R) }, itc_claim: { itc_avail: r(c9.t14.S) }, unrec_itc: { itc_avail: r(c9.t14.T) } });
+  if (items.length) d.table14 = { items, tot_elig_itc: { itc_avail: r(c9.t14.R) }, itc_claim: { itc_avail: r(c9.t14.S) }, unrec_itc: { itc_avail: r(c9.t14.T) } };
   if (rs(R.t15).length) d.table15 = { rsn: rs(R.t15) };
   const t16 = c9.t16 || {};
   if (['cgst', 'sgst', 'igst', 'cess', 'inter', 'pen'].some(k => +t16[k])) d.table16 = { cgst: r(t16.cgst), sgst: r(t16.sgst), igst: r(t16.igst), cess: r(t16.cess), inter: r(t16.inter), pen: r(t16.pen) };
@@ -25853,10 +25910,15 @@ function checks(R) {
     const T = S.TANN.L, g = k => T[k] || {}, HS = ['igst', 'cgst', 'sgst', 'cess'], tt = o => HS.reduce((a, h) => a + v(o, h), 0);
     if (S.TANN.uncertain) add('check', 'b-unc', S.TANN.uncertain + ' uncertain transactions in Tally', 'Tally left them out of the Annual Computation, so the books figures are incomplete.', 'In Tally open Annual Computation > Uncertain Transactions, correct them, and export again.', null, null, 'files');
     if (R.S.books && R.S.books.used.length) add('info', 'b-used', 'Splits taken from the Tally books: ' + R.S.books.used.join(', '), 'Each split is the books\' share applied to the portal total, so every table still agrees with GSTR-3B.', 'Look at the split under each table; change it there if the books are wrong.', null, null, 'g9');
-    const bl = tt(g('total liability')) - tt(g('inward supplies on which tax is to be paid on reverse charge basis')), pl = tt(rows['4N']) - tt(rows['4G']) - tt(rows['4G1']);
-    if (rows['4N'] && Math.abs(bl - pl) > 100) add('check', 'b-out', 'Output tax: books ₹' + fmt(bl) + ', portal ₹' + fmt(pl) + ' (difference ₹' + fmt(bl - pl) + ')', 'Tally Annual Computation against Table 4 (GSTR-1 on the portal).', 'Usually invoices entered or changed in Tally after GSTR-1 was filed. Find them in Tally: GSTR-1 > Not Uploaded / Modified after upload. Pay any shortfall with DRC-03.', bl - pl, null, 'g9');
+    const bo = booksOut(S, rows);
+    if (bo) { const bl = tt(bo.books), pl = tt(bo.ret);
+      if (Math.abs(bl - pl) > 100) add('check', 'b-out', 'Output tax: books ₹' + fmt(bl) + ', Table 4 ₹' + fmt(pl) + ' (difference ₹' + fmt(bl - pl) + ')',
+        'Tally Annual Computation against GSTR-9 Table 4: ' + bo.label + '.' + (bo.books.val != null ? ' Value: books ₹' + fmt(bo.books.val) + ', Table 4 ₹' + fmt(bo.ret.val) + ' (difference ₹' + fmt(bo.books.val - bo.ret.val) + ').' : '') + ' Per head: ' + HS.filter(h => Math.abs(v(bo.books, h) - v(bo.ret, h)) > 0.5).map(h => h.toUpperCase() + ' ₹' + fmt(v(bo.books, h) - v(bo.ret, h))).join(', ') + '.',
+        bo.mode === 'combined'
+          ? (bl > pl ? 'Tally gives sales and reverse charge as one line, so the gap is either reverse-charge tax not paid or sales not in GSTR-1. Reverse charge in the books above GSTR-3B 3.1(d) is payable in cash only (s.49(4); s.2(82)): find the RCM bills in Tally that are in no GSTR-3B. For sales: GSTR-1 > Not Uploaded / Modified after upload. Pay a real shortfall with DRC-03 (rule 142(2)).' : 'Table 4 is more than the books: find invoices in GSTR-1 that are not in Tally (or RCM paid in GSTR-3B 3.1(d) not booked), and correct the books or Table 4.')
+          : 'Usually invoices entered or changed in Tally after GSTR-1 was filed. Find them in Tally: GSTR-1 > Not Uploaded / Modified after upload. Pay any shortfall with DRC-03.', bl - pl, null, 'g9'); }
     const bi = tt(g('total input tax credit after reversal & ineligible input tax credit')), pi = tt(rows['6A']) - tt(rows['7I']);
-    if (rows['6A'] && Math.abs(bi - pi) > 100) add('check', 'b-itc', 'ITC after reversals: books ₹' + fmt(bi) + ', GSTR-3B ₹' + fmt(pi) + ' (difference ₹' + fmt(bi - pi) + ')', 'Tally Annual Computation (net ITC after reversal and ineligible credit) against Table 6A less Table 7 reversals.', bi > pi ? 'Credit in the books not taken in GSTR-3B: it may still be claimed (Table 8C / 13) within the time limit, or it is ineligible.' : 'More credit taken in GSTR-3B than in the books: find the bills; reverse with DRC-03 if not supported.', bi - pi, null, 'g9');
+    if (rows['6A'] && Math.abs(bi - pi) > 100) add('check', 'b-itc', 'ITC after reversals: books ₹' + fmt(bi) + ', GSTR-3B ₹' + fmt(pi) + ' (difference ₹' + fmt(bi - pi) + ')', 'Tally Annual Computation (net ITC after reversal and ineligible credit) against Table 6A less Table 7 reversals.', bi > pi ? (((y, t) => (y > 2000 && (new Date(t.getFullYear(), t.getMonth(), t.getDate()) > new Date(y, 10, 30) || (S.G9 && S.G9.filed))) ? 'Credit in the books not taken in GSTR-3B: the section 16(4) time limit (30 November ' + y + ') has passed, so it has lapsed. Explain it in GSTR-9C Table 13; nothing is payable on it.' : 'Credit in the books not taken in GSTR-3B: if eligible it can still be taken in a GSTR-3B filed by 30 November ' + y + ' (section 16(4)), then shown in 8C and 13; otherwise it is ineligible or lapses.')(+String(S.fy || '').slice(0, 4) + 1, S.today ? new Date(S.today) : new Date())) : 'More credit taken in GSTR-3B than in the books: find the bills; reverse with DRC-03 if not supported.', bi - pi, null, 'g9');
     const prev = g('input tax credit availed for previous financial year');
     if (tt(prev) > 0 && !(tt(rows['6A1']) > 0)) add('check', 'b-6a1', 'Books show ₹' + fmt(tt(prev)) + ' ITC of the previous year taken this year', 'That belongs in 6A1 (it is inside 6A).', 'Enter it in 6A1 under Table 6.', tt(prev), null, 'g9');
   }
@@ -25898,11 +25960,15 @@ function checks(R) {
   // non-GST supplies
   const nm = ((S.name || '') + ' ' + (S.legal || '')).toUpperCase();
   if (/WINE|BAR\b|LIQUOR|BEVERAGE|PETROL|SERVICE STATION|FUEL|DIESEL/.test(nm) && v(rows['5D'], 'val') > 0 && !v(rows['5F'], 'val')) add('check', 'o-nongst', 'Exempt sales of a liquor or fuel business: should they be Non-GST (5F)?', 'Alcoholic liquor for human consumption and petroleum crude, diesel, petrol, ATF and natural gas are outside GST (Article 366(12A), section 9(2)). They belong in 5F, not 5D.', 'Move them to 5F with the split control under Table 5.', v(rows['5D'], 'val'), { tg: '9', p: 57 }, 'g9');
+  // section 16(4): credit of the year can be taken only in a GSTR-3B filed by 30 November after the year (or the GSTR-9 date, if earlier)
+  const c164 = (() => { const y = +String(S.fy || '').slice(0, 4) + 1; if (!(y > 2000)) return null; const cut = new Date(y, 10, 30), t = S.today ? new Date(S.today) : new Date(); return { y, past: new Date(t.getFullYear(), t.getMonth(), t.getDate()) > cut || !!(S.G9 && S.G9.filed) }; })();
+  const lateText = c164 && c164.past ? 'The section 16(4) time limit (30 November ' + c164.y + ') has passed: credit not taken by then has lapsed. Explain the gap in GSTR-9C Table 13 (and 8E/8F if it is in GSTR-2B).' : 'If eligible, it can still be taken in a GSTR-3B filed by 30 November ' + (c164 ? c164.y : 'after the year') + ' (section 16(4)); once taken, report it in Tables 8C and 13.';
   // RCM
   if (g3) {
-    const rl = sum(g3['31d']), ri = sum(rows['6C_i']) + sum(rows['6C_c']) + sum(rows['6C_s']) + sum(rows['6D_i']) + sum(rows['6D_c']) + sum(rows['6D_s']);
-    if (ri - rl > 1) add('fix', 'r-itc', 'RCM credit taken is more than RCM tax paid', 'ITC on reverse charge ₹' + fmt(ri) + ' against RCM liability 3.1(d) ₹' + fmt(rl) + '.', 'Reverse the excess (DRC-03) with interest, or check whether 3.1(d) was understated.', ri - rl, { tg: '9', p: 70 }, 'g9');
-    else if (rl - ri > 1) add('info', 'r-gap', 'RCM tax paid but credit not fully taken', 'RCM liability ₹' + fmt(rl) + ', credit ₹' + fmt(ri) + '. Credit is not available on blocked items (section 17(5)), e.g. some rent-a-cab services.', 'If eligible and within the section 16(4) time limit, it can still be taken in the next year; report it in Table 13.', rl - ri, { tg: '9', p: 70 }, 'g9');
+    // 3.1(d) also holds IGST on import of services, whose credit is in 6F (4(A)(2)), not 6C/6D (TG p.44, 72)
+    const rl = R2(sum(g3['31d']) - sum(rows['6F'])), ri = sum(rows['6C_i']) + sum(rows['6C_c']) + sum(rows['6C_s']) + sum(rows['6D_i']) + sum(rows['6D_c']) + sum(rows['6D_s']);
+    if (ri - rl > 1) add('fix', 'r-itc', 'RCM credit taken is more than RCM tax paid', 'ITC on reverse charge (6C + 6D) ₹' + fmt(ri) + ' against RCM liability 3.1(d) less import of services (6F) ₹' + fmt(rl) + '.', 'Reverse the excess (DRC-03) with interest, or check whether 3.1(d) was understated.', ri - rl, { tg: '9', p: 70 }, 'g9');
+    else if (rl - ri > 1) add('info', 'r-gap', 'RCM tax paid but credit not fully taken', 'RCM liability ₹' + fmt(rl) + ', credit ₹' + fmt(ri) + '. Credit is not available on blocked items (section 17(5)), e.g. some rent-a-cab services.', 'Credit is not available on blocked items (section 17(5)). ' + lateText, rl - ri, { tg: '9', p: 70 }, 'g9');
     if (rl > 0 && sum(rows['6C_i']) + sum(rows['6C_c']) + sum(rows['6C_s']) > 1 && !(S.choices || {}).rcm) add('check', 'r-6cd', 'Reverse charge credit is shown in 6C (supplier unregistered)', '6C is for RCM from unregistered persons, 6D from registered persons. The split is not in GSTR-3B.', 'If the suppliers were registered (for example a registered GTA or advocate), move the amount to 6D in Table 6.', rl, { tg: '9', p: 70 }, 'g9');
   }
   // 6B split, 6A1
@@ -25914,7 +25980,7 @@ function checks(R) {
   if (Math.abs(sum(rows['6J'])) > 1) add('fix', 'i-6j', 'Table 6J shows a difference of ₹' + fmt(sum(rows['6J'])), '6B to 6H must add up to 6A less 6A1.', 'Check the splits in Table 6 and the 6A1 figure.', sum(rows['6J']), { tg: '9', p: 73 }, 'g9');
   // reversals
   if (src['g3.4B1'] && sum(src['g3.4B1'].v) > 0 && !S.choices.r7b1) add('check', 'v-7', 'ITC reversed in 4(B)(1) is all shown under Rule 42 (7C)', 'GSTR-3B 4(B)(1) covers rules 38, 42, 43 and section 17(5) together: ₹' + fmt(sum(src['g3.4B1'].v)) + '.', 'Split it into 7A2 (Rule 38), 7C (Rule 42), 7D (Rule 43) and 7E (17(5)) from the working (ITC Desk gives 7C/7D/7E).', sum(src['g3.4B1'].v), { tg: '9', p: 78 }, 'g9');
-  if (src['g3.4B2'] && sum(src['g3.4B2'].v) > 0 && !S.choices.r7b2) add(+String(S.fy).slice(0, 4) >= 2024 ? 'fix' : 'check', 'v-7h', '4(B)(2) reversals are shown as Other reversals (7H)', 'From FY 2024-25 each reversal is reported under its own row (Rules 37, 37A, 38, 39, 42, 43, section 17(5)); one consolidated figure in 7H is no longer accepted (ICAI Technical Guide, Nov 2026).', 'Move them to 7A or 7A1 in Table 7 if that is what they are.', sum(src['g3.4B2'].v), { tg: '9', p: 77 }, 'g9');
+  if (src['g3.4B2'] && sum(src['g3.4B2'].v) > 0 && !S.choices.r7b2) add('check', 'v-7h', '4(B)(2) reversals are shown as Other reversals (7H)', 'GSTR-3B 4(B)(2) holds Rule 37 and Rule 37A reversals and temporary reversals together. Rule 37 and 37A reversals have their own rows (7A, 7A1); 7H stays for reversals for other reasons, such as goods or invoice not received or ITC-03 (ICAI TG p.79, 84).', 'Move the Rule 37 part to 7A and the Rule 37A part to 7A1 in Table 7. Temporary reversals (goods / invoice not received) stay in 7H.', sum(src['g3.4B2'].v), { tg: '9', p: 79 }, 'g9');
   // 8A vs 8B
   // 8A all nil while credit was taken: almost always the 8A file not loaded / portal summary without 8A, not excess credit
   const a8nil = src['p9.8A'] && sum(rows['8A']) === 0 && sum(rows['8B']) > 1000 && !S.A8X;
@@ -25927,6 +25993,20 @@ function checks(R) {
     });
   } else if (!a8nil) add('fix', 'b-8a', 'Table 8A (GSTR-2B credit) is not available', 'Without it Table 8D cannot be checked.', 'Drop the GSTR-9 system computed summary (PDF) or the GSTR-9 JSON, or type 8A by hand.', null, null, 'g9');
   if (!sum(rows['8C']) && !sum(rows['13'])) add('check', 'b-8c', 'Credit of this year taken next year (8C and 13)', 'Bills of this year claimed in GSTR-3B of April to 30 November next year go in 8C and 13. Mandatory from FY 2024-25.', 'Take them from next year\'s GSTR-3B / books and type them in Table 8C and Table 13.', null, { tg: '9', p: 84 }, 'g9');
+  // 8G: IGST paid on imports (bills of entry) is typed; without it 8I, 8J and 8K go negative (TG p.87-88)
+  const e6 = sum(rows['6E_i']) + sum(rows['6E_c']);
+  if (e6 > 1 && !(sum(rows['8G']) > 0)) add('fix', 'b-8g', 'Import credit ₹' + fmt(e6) + ' in 6E, but 8G (IGST paid on imports) is blank', 'With 8G blank, 8I is ₹' + fmt(sum(rows['8I'])) + ', 8J ₹' + fmt(sum(rows['8J'])) + ' and 8K (credit to lapse) ₹' + fmt(sum(rows['8K'])) + ': negative figures that mean nothing.', 'Type the IGST paid on bills of entry (ICEGATE, including SEZ) in 8G. 8J is the IGST paid but not taken and lapses.', e6, { tg: '9', p: 87 }, 'g9');
+  else if (['igst', 'cess'].some(h => v(rows['8I'], h) < -1)) add('check', 'b-8i', 'Table 8I is negative: credit on imports taken (8H + 8H1) is more than IGST paid (8G)', '8G ₹' + fmt(sum(rows['8G'])) + ', 8H ₹' + fmt(sum(rows['8H'])) + ', 8H1 ₹' + fmt(sum(rows['8H1'])) + ', 8I ₹' + fmt(sum(rows['8I'])) + '. 8J and 8K carry the negative figure.', 'Check 8G against the bills of entry. Credit on imports above the IGST paid is not allowed; reverse it with DRC-03.', -sum(rows['8I']), { tg: '9', p: 87 }, 'g9');
+  // 8C and 8H1 must also be inside Table 13 (TG p.85, 87)
+  { const sh = HEADS.filter(h => v(rows['8C'], h) + v(rows['8H1'], h) - v(rows['13'], h) > 1);
+    if (sh.length) add('check', 'b-13', 'Table 13 is less than 8C + 8H1', sh.map(h => h.toUpperCase() + ': 8C + 8H1 ₹' + fmt(v(rows['8C'], h) + v(rows['8H1'], h)) + ', 13 ₹' + fmt(v(rows['13'], h))).join('; ') + '.', 'Credit of this year taken next year (8C, and 8H1 for imports) must also be shown in Table 13 (ICAI TG p.85, 87). Correct Table 13.', null, { tg: '9', p: 85 }, 'g9'); }
+  // 8E + 8F = 8D when 8D is positive (TG p.87)
+  { const ef = HEADS.filter(h => (v(rows['8E'], h) || v(rows['8F'], h)) && Math.abs(Math.max(0, v(rows['8D'], h)) - v(rows['8E'], h) - v(rows['8F'], h)) > 1);
+    if (ef.length) add('check', 'b-8ef', '8E + 8F does not equal 8D', ef.map(h => h.toUpperCase() + ': 8D ₹' + fmt(v(rows['8D'], h)) + ', 8E + 8F ₹' + fmt(v(rows['8E'], h) + v(rows['8F'], h))).join('; ') + '.', 'When 8D is positive, the credit not taken (8E) and the ineligible credit (8F) should add up to it (ICAI TG p.87). When 8D is nil or negative, 8E and 8F are normally nil.', null, { tg: '9', p: 87 }, 'g9'); }
+  // Table 12 reversal is not also in Table 7 (TG p.92)
+  if (sum(rows['12']) > 1) add('info', 'b-12', 'Table 12: ₹' + fmt(sum(rows['12'])) + ' of this year\'s credit reversed next year', 'A reversal reported in Table 12 must not also be in Table 7 (ICAI TG p.92: "This will not be part of Table 7").', 'Check that the same reversal is not in 7A-7H.', null, { tg: '9', p: 92 }, 'g9');
+  // GSTR-9 Table 14 is not in the upload file (key names not known): it is typed on the portal / offline tool
+  if (HEADS.some(h => v(rows['10'], h) || v(rows['11'], h)) || v(rows['10'], 'val') || v(rows['11'], 'val')) add('check', 'j-14', 'Table 14 is not in the upload file; type it on the portal', 'Tables 10/11 have entries, so Table 14 (differential tax payable and paid, and interest in row E) must be filled. The tool shows it but does not write it to the JSON.', 'Type Table 14 (rows A to E) on the portal or in the GSTN offline tool before filing. Interest u/s 50 on the differential tax goes in row E and is paid in cash (ICAI TG p.94-95).', null, { tg: '9', p: 94 }, 'g9');
   // Table 9
   ['9A', '9B', '9C', '9D'].forEach(k => {
     const o = t9[k]; if (!o) return;
@@ -25948,7 +26028,7 @@ function checks(R) {
   // late fee
   if (lf && lf.days > 0) add('fix', 'lf', 'Filing ' + lf.days + ' days after the due date: late fee ₹' + fmt(lf.total), '₹' + lf.rate + ' a day under each of CGST and SGST, up to ₹' + fmt(lf.cap) + ' each (section 47(2), Notification 07/2023-CT).', 'Pay the late fee in Table 19 at filing.' + (R.need9c ? ' Where GSTR-9C is required, the return is complete only when 9C is also filed: the fee runs until the later of the two (Circular 246/03/2025-GST). Put the later date in Filing date.' : ''), lf.total, { tg: '9', p: 31 }, 'g9');
   // HSN
-  if (R.turnover > 5e7 && !hs) add('fix', 'h-17', 'HSN summary (Table 17) is mandatory above ₹5 crore', 'The portal fills Table 17 from GSTR-1 Table 12. Check it there, or drop the Tally GSTR-1 HSN/SAC summary so the tool can check it and fill 9C Table 9.', 'Tally: Display More Reports > GST Reports > GSTR-1 > HSN/SAC Summary, period 1-Apr to 31-Mar, Alt+E Export to Excel.', null, { tg: '9', p: 101 }, 'g9');
+  if (R.need9 && !hs) add('fix', 'h-17', 'HSN summary (Table 17) is mandatory for every GSTR-9 filer', 'Only Table 18 is optional. Digits depend on the preceding year\'s turnover: 6 digits above ₹5 crore, 4 digits up to ₹5 crore (Notification 78/2020-CT; ICAI TG p.102). The portal fills Table 17 from GSTR-1 Table 12. Check it there, or drop the Tally GSTR-1 HSN/SAC summary so the tool can check it and fill 9C Table 9.', 'Tally: Display More Reports > GST Reports > GSTR-1 > HSN/SAC Summary, period 1-Apr to 31-Mar, Alt+E Export to Excel.', null, { tg: '9', p: 101 }, 'g9');
   if (hs) {
     const taxable = v(rows['4N'], 'val') - v(rows['4F'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val') + v(rows['5M'], 'val');
     const d = R2(hs.total.val - taxable);
@@ -25980,13 +26060,13 @@ function checks(R) {
     const sev9 = (t, base) => rsn(t).length ? 'check' : base;
     const act9 = (t, tn, todo) => rsn(t).length ? 'Reason given. Confirm it names the entries and the amount; a general reason does not explain a difference.' : todo;
     if (c9.t5.Asource === 'missing') add('fix', 'c-5a', 'GSTR-9C 5A: turnover as per audited accounts is missing', 'The reconciliation starts from the audited profit and loss account.', 'On the Files tab, drop the audited financial statements (PDF) in the box, or type the sales from the audited P&L in 5A on the GSTR-9C tab.', null, { tg: '9C', p: 29 }, 'g9c');
-    if (Math.abs(c9.t5.R) > 1) add(c9.t5.Asource === 'missing' ? 'fix' : sev9('t6', 'fix'), 'c-5r', 'GSTR-9C 5R: unreconciled turnover ₹' + fmt(c9.t5.R), 'Turnover in GSTR-9 ₹' + fmt(c9.t5.Q) + ' against audited turnover after adjustments ₹' + fmt(c9.t5.P) + '.' + (c9.t5.Asource === 'missing' ? '' : said('t6', 'Table 6')), c9.t5.Asource === 'missing' ? 'Fill 5A first (audited turnover).' : act9('t6', 'Table 6', 'Explain it with the adjustments 5B to 5O (unbilled revenue, advances, credit notes, other income in "Sales"), and give the reasons in Table 6.'), c9.t5.R, { tg: '9C', p: 76 }, 'g9c');
-    if (Math.abs(c9.t7.G) > 1) add(c9.t5.Asource === 'missing' ? 'check' : sev9('t8', 'fix'), 'c-7g', 'GSTR-9C 7G: unreconciled taxable turnover ₹' + fmt(c9.t7.G), 'Taxable turnover in GSTR-9 against the audited figure after the Table 7 adjustments.' + (c9.t5.Asource === 'missing' ? ' It follows 5A, which is empty.' : said('t8', 'Table 8')), c9.t5.Asource === 'missing' ? 'Fill 5A first; this usually clears with it.' : act9('t8', 'Table 8', 'Give the reasons in Table 8.'), c9.t7.G, { tg: '9C', p: 84 }, 'g9c');
+    if (Math.abs(c9.t5.R) > 1) add(c9.t5.Asource === 'missing' ? 'fix' : sev9('t6', 'fix'), 'c-5r', 'GSTR-9C 5R: unreconciled turnover ₹' + fmt(c9.t5.R), 'Turnover in GSTR-9 ₹' + fmt(c9.t5.Q) + ' against audited turnover after adjustments ₹' + fmt(c9.t5.P) + '.' + (c9.t5.Asource === 'missing' ? '' : said('t6', 'Table 6')), c9.t5.Asource === 'missing' ? 'Fill 5A first (audited turnover).' : act9('t6', 'Table 6', 'Explain it with the adjustments 5B to 5O (unbilled revenue, advances, credit notes, other income in "Sales"), and give the reasons in Table 6.'), c9.t5.R, { tg: '9C', p: 82 }, 'g9c');
+    if (Math.abs(c9.t7.G) > 1) add(c9.t5.Asource === 'missing' ? 'check' : sev9('t8', 'fix'), 'c-7g', 'GSTR-9C 7G: unreconciled taxable turnover ₹' + fmt(c9.t7.G), 'Taxable turnover in GSTR-9 against the audited figure after the Table 7 adjustments.' + (c9.t5.Asource === 'missing' ? ' It follows 5A, which is empty.' : said('t8', 'Table 8')), c9.t5.Asource === 'missing' ? 'Fill 5A first; this usually clears with it.' : act9('t8', 'Table 8', 'Give the reasons in Table 8.'), c9.t7.G, { tg: '9C', p: 106 }, 'g9c');
     const r9 = ['igst', 'cgst', 'sgst', 'cess'].map(h => [h, c9.t9.R[h]]).filter(x => Math.abs(x[1]) > 1);
-    if (r9.length) add(sev9('t10', 'fix'), 'c-9r', 'GSTR-9C 9R: rate-wise tax does not tie to GSTR-9 Table 9', r9.map(x => x[0].toUpperCase() + ' ₹' + fmt(x[1])).join(', ') + '.' + said('t10', 'Table 10'), c9.t9.rows.length ? act9('t10', 'Table 10', 'Check the rate-wise rows. Give reasons in Table 10.') : 'Drop the Tally HSN/SAC summary so the rates come in, or type the rate-wise rows.', r9.reduce((s, x) => s + Math.abs(x[1]), 0), { tg: '9C', p: 107 }, 'g9c');
-    if (c9.t12.Asource === 'assumed equal to GSTR-9 7J') add('check', 'c-12a', 'GSTR-9C 12A: ITC as per books is assumed equal to GSTR-9', 'No ledger figure was given, so 12F shows nil.', 'Type the total of the Input CGST, SGST and IGST ledgers (debits for the year, before set-off) from the audited books.', null, { tg: '9C', p: 129 }, 'g9c');
-    if (Math.abs(c9.t12.F) > 1) add(sev9('t13', 'fix'), 'c-12f', 'GSTR-9C 12F: unreconciled ITC ₹' + fmt(c9.t12.F), 'Credit in the books (12D) against credit claimed in GSTR-9 (12E).' + said('t13', 'Table 13'), act9('t13', 'Table 13', 'Give the reasons in Table 13; tax on an unexplained excess goes in Table 16.'), c9.t12.F, { tg: '9C', p: 136 }, 'g9c');
-    if (Math.abs(c9.t14.T) > 1) add('check', 'c-14t', 'GSTR-9C 14T: expense-wise ITC does not add up to GSTR-9 by ₹' + fmt(c9.t14.T), 'Table 14 is optional for FY 2023-24 onwards (Notification 05/2026-CT continues it for FY 2025-26).' + said('t15', 'Table 15'), act9('t15', 'Table 15', 'Complete Table 14 heads (purchases, freight, rent…) or give reasons in Table 15.'), c9.t14.T, { tg: '9C', p: 137 }, 'g9c');
+    if (r9.length) add(sev9('t10', 'fix'), 'c-9r', 'GSTR-9C 9R: rate-wise tax does not tie to GSTR-9 Table 9', r9.map(x => x[0].toUpperCase() + ' ₹' + fmt(x[1])).join(', ') + '.' + (c9.t9.rows.some(x => x.est) ? ' The IGST / CGST+SGST split of the rate rows is estimated from Table 4\'s IGST share; type the books figures.' : '') + said('t10', 'Table 10'), c9.t9.rows.length ? act9('t10', 'Table 10', 'Check the rate-wise rows. Give reasons in Table 10.') : 'Drop the Tally HSN/SAC summary so the rates come in, or type the rate-wise rows.', r9.reduce((s, x) => s + Math.abs(x[1]), 0), { tg: '9C', p: 110 }, 'g9c');
+    if (c9.t12.Asource === 'assumed equal to GSTR-9 7J') add('check', 'c-12a', 'GSTR-9C 12A: ITC as per books is assumed equal to GSTR-9', 'No ledger figure was given, so 12F shows nil.', 'Type 12A from the audited books: ITC availed after reversals, i.e. the net of debits and credits (other than set-off / payment) in the Input CGST, SGST, IGST and cess ledgers (ICAI TG on GSTR-9C p.130).', null, { tg: '9C', p: 130 }, 'g9c');
+    if (Math.abs(c9.t12.F) > 1) add(sev9('t13', 'fix'), 'c-12f', 'GSTR-9C 12F: unreconciled ITC ₹' + fmt(c9.t12.F), 'Credit in the books (12D) against credit claimed in GSTR-9 (12E).' + said('t13', 'Table 13'), act9('t13', 'Table 13', c9.t12.F > 0 ? 'GSTR-9 claims more credit than the books (12E above 12D): give the reasons in Table 13; tax on an excess that cannot be explained goes in Table 16 (ICAI TG on GSTR-9C p.137, 148).' : 'The books show more credit than GSTR-9 claims (12D above 12E): credit not claimed or lapsed, so no tax arises. Give the reason in Table 13 (ICAI TG on GSTR-9C p.137).'), c9.t12.F, { tg: '9C', p: 137 }, 'g9c');
+    if (c9.t14.typed && Math.abs(c9.t14.T) > 1) add('check', 'c-14t', 'GSTR-9C 14T: expense-wise ITC does not add up to GSTR-9 by ₹' + fmt(c9.t14.T), 'Table 14 is optional (ICAI TG on GSTR-9C p.139; for FY 2025-26 Notification 05/2026-CT). You typed lines, so they should add up to 7J.' + said('t15', 'Table 15'), act9('t15', 'Table 15', 'Complete Table 14 heads (purchases, freight, rent…) or give reasons in Table 15.'), c9.t14.T, { tg: '9C', p: 137 }, 'g9c');
   }
   const order = { fix: 0, check: 1, info: 2 };
   L.sort((a, b) => order[a.sev] - order[b.sev]);
@@ -26594,7 +26674,8 @@ const HD = { val: 'Taxable value', cgst: 'Central tax', sgst: 'State / UT tax', 
 const COLS5 = ['val', 'cgst', 'sgst', 'igst', 'cess'], COLS4 = ['cgst', 'sgst', 'igst', 'cess'];
 
 /* ICAI references: Technical Guide on GSTR-9 (4th edition, Nov 2026) and on GSTR-9C (3rd edition, Nov 2026) */
-const TG9 = { '4A': 39, '4B': 40, '4C': 40, '4D': 41, '4E': 42, '4F': 42, '4G': 44, '4G1': 45, '4H': 45, '4I': 46, '4J': 49, '4K': 50, '4L': 50, '4M': 51, '4N': 51, '5A': 53, '5B': 53, '5C': 54, '5C1': 55, '5D': 55, '5E': 55, '5F': 56, '5G': 57, '5H': 58, '5I': 58, '5J': 59, '5K': 59, '5L': 59, '5M': 59, '5N': 59, '6A': 61, '6A1': 62, '6A2': 64, '6B': 65, '6C': 70, '6D': 70, '6E': 71, '6F': 72, '6G': 72, '6H': 72, '6I': 73, '6J': 73, '6K': 73, '6L': 73, '6M': 74, '6N': 74, '6O': 74, '7A': 76, '7A1': 77, '7A2': 77, '7B': 77, '7C': 78, '7D': 78, '7E': 78, '7F': 79, '7G': 79, '7H': 79, '7I': 80, '7J': 80, '8A': 82, '8B': 83, '8C': 84, '8D': 85, '8E': 87, '8F': 87, '8G': 87, '8H': 87, '8H1': 87, '8I': 87, '8J': 87, '8K': 88, '9': 89, '10': 92, '11': 92, '12': 92, '13': 93, '14': 94, '15': 95, '16': 99, '17': 101, '18': 101, '19': 101 };
+// row -> printed page of the ICAI guide where that row's section starts (checked against KB_TG['9'] section headings)
+const TG9 = { '4A': 40, '4B': 40, '4C': 40, '4D': 41, '4E': 41, '4F': 42, '4G': 44, '4G1': 45, '4H': 45, '4I': 46, '4J': 49, '4K': 50, '4L': 50, '4M': 46, '4N': 46, '5A': 53, '5B': 53, '5C': 55, '5C1': 55, '5D': 55, '5E': 55, '5F': 55, '5G': 57, '5H': 58, '5I': 58, '5J': 58, '5K': 58, '5L': 59, '5M': 59, '5N': 59, '6A': 61, '6A1': 62, '6A2': 10, '6B': 66, '6C': 70, '6D': 70, '6E': 71, '6F': 71, '6G': 72, '6H': 72, '6I': 73, '6J': 73, '6K': 74, '6L': 74, '6M': 74, '6N': 74, '6O': 74, '7A': 77, '7A1': 77, '7A2': 78, '7B': 78, '7C': 78, '7D': 78, '7E': 79, '7F': 79, '7G': 79, '7H': 79, '7I': 79, '7J': 79, '8A': 82, '8B': 83, '8C': 84, '8D': 85, '8E': 86, '8F': 86, '8G': 87, '8H': 87, '8H1': 87, '8I': 87, '8J': 88, '8K': 88, '9': 89, '10': 92, '11': 92, '12': 92, '13': 93, '14': 94, '15': 95, '16': 99, '17': 101, '18': 101, '19': 101 };
 const ICAI_SITE = 'https://idtc.icai.org/';
 const rowRef = key => { const b = key.replace(/_(i|c|s)$/, ''); const p = TG9[b] || TG9[b.replace(/\d$/, '')] || TG9[b[0]]; return p ? { tg: '9', p } : null; };
 
@@ -26871,6 +26952,7 @@ function panel6(R) {
     '<tr class="subhead"><td colspan="5">From 6B Inputs (GSTR-3B 4(A)(5) less 4(D)(1))</td></tr>' + splitInputs('cg6B', '', 'to 6B Capital goods', R) + splitInputs('is6B', '', 'to 6B Input services', R) +
     '<tr class="subhead"><td colspan="5">From 6C Input services (reverse charge, GSTR-3B 4(A)(3))</td></tr>' + splitInputs('rcm', '6D_s', 'to 6D Input services (supplier registered)', R) + splitInputs('rcm', '6D_i', 'to 6D Inputs', R) + splitInputs('rcm', '6C_i', 'to 6C Inputs', R) + splitInputs('rcm', '6C_c', 'to 6C Capital goods', R) + splitInputs('rcm', '6D_c', 'to 6D Capital goods', R) +
     '<tr class="subhead"><td colspan="5">From 6E Inputs (imports, GSTR-3B 4(A)(1))</td></tr>' + splitInputs('cg6E', '', 'to 6E Capital goods', R) +
+    '<tr class="subhead"><td colspan="5">From 6H (GSTR-3B 4(D)(1)): last year\'s credit reclaimed this year for a reason other than Rule 37/37A, already typed in 6A1 (ICAI TG p.14, 73)</td></tr>' + splitInputs('a1rc', '', 'out of 6H (it is in 6A1)', R) +
     '</tbody></table></div>';
 }
 function panel7(R) {
@@ -26901,7 +26983,8 @@ function t14Html(R) {
   const p10 = R.rows['10'], p11 = R.rows['11'];
   const pay = {}; COLS4.forEach(h => pay[h] = R2((p10[h] || 0) - (p11[h] || 0)));
   return '<p class="hint">Only if Tables 10 / 11 have entries. Payable is worked out as Table 10 tax less Table 11 tax; type what was paid.</p><table class="g9"><thead><tr><th>Sr</th><th>Description</th><th>Payable</th><th>Paid</th><th>Difference</th></tr></thead><tbody>' +
-    [['A', 'igst', 'Integrated Tax'], ['B', 'cgst', 'Central Tax'], ['C', 'sgst', 'State / UT Tax'], ['D', 'cess', 'Cess']].map(([s, h, n]) => '<tr><td>' + s + '</td><td class="nm">' + n + '</td><td>' + fmt(Math.max(0, pay[h])) + '</td><td><input type="number" step="0.01" data-t14="' + h + '" value="' + (a[h] ? esc(a[h]) : '') + '" style="max-width:140px"></td><td>' + fmt(Math.max(0, pay[h]) - (+a[h] || 0)) + '</td></tr>').join('') + '</tbody></table>';
+    [['A', 'igst', 'Integrated Tax'], ['B', 'cgst', 'Central Tax'], ['C', 'sgst', 'State / UT Tax'], ['D', 'cess', 'Cess']].map(([s, h, n]) => '<tr><td>' + s + '</td><td class="nm">' + n + '</td><td>' + fmt(Math.max(0, pay[h])) + '</td><td><input type="number" step="0.01" data-t14="' + h + '" value="' + (a[h] ? esc(a[h]) : '') + '" style="max-width:140px"></td><td>' + fmt(Math.max(0, pay[h]) - (+a[h] || 0)) + '</td></tr>').join('') +
+    '<tr><td>E</td><td class="nm">Interest<small>Section 50 on the differential tax, from the due date of each month; type it (the month of each item is not in the files).</small></td><td><input type="number" step="0.01" data-t14="intPay" value="' + (a.intPay ? esc(a.intPay) : '') + '" style="max-width:140px"></td><td><input type="number" step="0.01" data-t14="int" value="' + (a.int ? esc(a.int) : '') + '" style="max-width:140px"></td><td>' + fmt((+a.intPay || 0) - (+a.int || 0)) + '</td></tr></tbody></table><p class="hint">Table 14 is not written to the upload file (its JSON keys are not known): type it on the portal.</p>';
 }
 function h6Cell(r) {
   const h = r.h6, nm = c => (HSN.by[c] ? ' ' + hsnTitle(HSN.by[c].d).slice(0, 60) : '');
@@ -27027,7 +27110,7 @@ function renderC9() {
   h += '<tr class="sub"><td>P</td><td class="nm">Annual turnover after adjustments (A+B+C+D−E+F−G−H−I+J−K−L+M+N+O)</td><td>' + fmt(c.t5.P) + '</td></tr><tr class="sub"><td>Q</td><td class="nm">Turnover as declared in GSTR-9 (5N + 10 − 11)</td><td>' + fmt(c.t5.Q) + '</td></tr><tr class="sub"><td>R</td><td class="nm">Un-reconciled turnover (Q − P)</td><td class="' + (Math.abs(c.t5.R) > 1 ? 'difp' : '') + '">' + fmt(c.t5.R) + '</td></tr></tbody></table>' + rsnBox('t6', 'Table 6 · Reasons for un-reconciled difference in gross turnover', in9) + '</div>';
   // Table 7
   h += '<div class="card"><div class="card-title">Table 7 · Reconciliation of taxable turnover ' + refLink({ tg: '9C', p: 86 }, 'Reconciliation of taxable turnover') + '</div><table class="c9 g9"><colgroup><col style="width:46px"><col><col style="width:180px"></colgroup><tbody>' +
-    [['A', 'Annual turnover after adjustments (5P)', c.t7.A], ['B', 'Value of exempted, nil rated, non-GST and no-supply turnover (5D+5E+5F, with their notes)', c.t7.B], ['C', 'Zero rated supplies without payment of tax (5A+5B)', c.t7.C], ['D', 'Supplies on which tax is paid by the recipient on reverse charge (5C)', c.t7.D], ['D1', 'Supplies on which e-commerce operator pays tax u/s 9(5) (5C1)', c.t7.D1], ['E', 'Taxable turnover as per adjustments (A−B−C−D−D1)', c.t7.E, 1], ['F', 'Taxable turnover as per GSTR-9 (4N − 4G − 4G1 + 10 − 11)', c.t7.F, 1], ['G', 'Unreconciled taxable turnover (F − E)', c.t7.G, 1]].map(([k, l, x, s]) => '<tr' + (s ? ' class="sub"' : '') + '><td>' + k + '</td><td class="nm">' + esc(l) + '</td><td class="' + (k === 'G' && Math.abs(x) > 1 ? 'difp' : '') + '">' + fmt(x) + '</td></tr>').join('') + '</tbody></table>' + rsnBox('t8', 'Table 8 · Reasons for un-reconciled taxable turnover', in9) + '</div>';
+    [['A', 'Annual turnover after adjustments (5P)', c.t7.A], ['B', 'Value of exempted, nil rated, non-GST and no-supply turnover (books)', c.t7.B, 0, 1], ['C', 'Zero rated supplies without payment of tax (books)', c.t7.C, 0, 1], ['D', 'Supplies on which tax is paid by the recipient on reverse charge (books)', c.t7.D, 0, 1], ['D1', 'Supplies on which e-commerce operator pays tax u/s 9(5) (books)', c.t7.D1, 0, 1], ['E', 'Taxable turnover as per adjustments (A−B−C−D−D1)', c.t7.E, 1], ['F', 'Taxable turnover as per GSTR-9 (4N − 4G − 4G1 + 10 − 11)', c.t7.F, 1], ['G', 'Unreconciled taxable turnover (F − E)', c.t7.G, 1]].map(([k, l, x, s, ty]) => '<tr' + (s ? ' class="sub"' : '') + '><td>' + k + '</td><td class="nm">' + esc(l) + (ty ? '<small>' + (c.t7.typed && c.t7.typed[k] ? 'Typed from the books.' : 'From GSTR-9 Table 5 (₹' + fmt((c.t7.def || {})[k]) + ') — replace with books.') + '</small>' : '') + '</td><td class="' + (k === 'G' && Math.abs(x) > 1 ? 'difp' : '') + '">' + (ty ? inp('t7.' + k, (in9.t7 || {})[k], fmt((c.t7.def || {})[k])) : fmt(x)) + '</td></tr>').join('') + '</tbody></table>' + rsnBox('t8', 'Table 8 · Reasons for un-reconciled taxable turnover', in9) + '</div>';
   // Table 9
   const rows9 = c.t9.rows;
   h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9hdb">Load HSN database (JSON)</button><input type="file" id="c9hdbf" accept=".json" class="hide"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (R.hs ? (R.S.HSN && R.S.HSN.via === 'database' ? 'HSN database loaded. Rows come by rate from the sales ledgers when the HSN lines cover under 95% of Table 4, else from the HSN lines; reverse charge from Table 4G.' : 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.') : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
@@ -27035,14 +27118,14 @@ function renderC9() {
     '<tr class="sub"><td>P Total</td><td></td><td>' + fmt(c.t9.P.cgst) + '</td><td>' + fmt(c.t9.P.sgst) + '</td><td>' + fmt(c.t9.P.igst) + '</td><td>' + fmt(c.t9.P.cess) + '</td><td></td></tr><tr class="sub"><td>Q GSTR-9 Table 9</td><td></td><td>' + fmt(c.t9.Q.cgst) + '</td><td>' + fmt(c.t9.Q.sgst) + '</td><td>' + fmt(c.t9.Q.igst) + '</td><td>' + fmt(c.t9.Q.cess) + '</td><td></td></tr><tr class="sub"><td>R (Q − P)</td><td></td>' + ['cgst', 'sgst', 'igst', 'cess'].map(x => '<td class="' + (Math.abs(c.t9.R[x]) > 1 ? 'difp' : '') + '">' + fmt(c.t9.R[x]) + '</td>').join('') + '<td></td></tr></tbody></table></div>' + rsnBox('t10', 'Table 10 · Reasons for un-reconciled payment of tax', in9) + '</div>';
   // Table 12
   h += '<div class="card"><div class="card-title">Pt IV · Table 12 · Reconciliation of net ITC ' + refLink({ tg: '9C', p: 129 }, 'Reconciliation of net ITC') + '</div><table class="c9 g9"><colgroup><col style="width:46px"><col><col style="width:180px"></colgroup><tbody>' +
-    '<tr><td>A</td><td class="nm">ITC availed as per audited financial statements / books<small>' + (c.t12.Asource === 'typed' ? 'Typed' : c.t12.Asource === 'books' ? 'From the books file' : c.t12.Asource === 'tally books' ? 'From the Tally Annual Computation (credit after reversals and ineligible credit). Type to change.' : 'Not given: shown equal to GSTR-9 7J. Type the Input CGST + SGST + IGST + cess ledgers (debits for the year).') + '</small></td><td>' + inp('t12.A', in9.t12.A, fmt(c.t12.A)) + '</td></tr>' +
+    '<tr><td>A</td><td class="nm">ITC availed as per audited financial statements / books<small>' + (c.t12.Asource === 'typed' ? 'Typed' : c.t12.Asource === 'books' ? 'From the books file' : c.t12.Asource === 'tally books' ? 'From the Tally Annual Computation (credit after reversals and ineligible credit). Type to change.' : 'Not given: shown equal to GSTR-9 7J. Type ITC after reversals from the audited books: net of debits and credits (other than set-off / payment) of the Input CGST + SGST + IGST + cess ledgers.') + '</small></td><td>' + inp('t12.A', in9.t12.A, fmt(c.t12.A)) + '</td></tr>' +
     '<tr><td>B</td><td class="nm">ITC booked in earlier years claimed this year</td><td>' + inp('t12.B', in9.t12.B) + '</td></tr><tr><td>C</td><td class="nm">ITC booked this year to be claimed in later years</td><td>' + inp('t12.C', in9.t12.C) + '</td></tr>' +
     '<tr class="sub"><td>D</td><td class="nm">ITC as per books (A + B − C)</td><td>' + fmt(c.t12.D) + '</td></tr><tr class="sub"><td>E</td><td class="nm">ITC claimed in GSTR-9 (Table 7J, all heads)</td><td>' + fmt(c.t12.E) + '</td></tr><tr class="sub"><td>F</td><td class="nm">Un-reconciled ITC (E − D)</td><td class="' + (Math.abs(c.t12.F) > 1 ? 'difp' : '') + '">' + fmt(c.t12.F) + '</td></tr></tbody></table>' + rsnBox('t13', 'Table 13 · Reasons for un-reconciled ITC', in9) + '</div>';
   // Table 14
   const items = c.t14.items;
-  h += '<div class="card"><div class="card-title">Table 14 · ITC on expenses as per books ' + refLink({ tg: '9C', p: 137 }, 'ITC on expenses as per books') + '<span class="row"><button class="sm" id="c14add">Add expense head</button></span></div><p class="hint">Only heads on which credit was taken. ' + (items[0] && items[0].auto ? 'Shown as one line, Purchases, with all the credit; add heads (freight, rent, repairs…) if you have them from the books.' : '') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Head</th><th>Value</th><th>Total ITC</th><th>Eligible ITC availed</th><th></th></tr></thead><tbody>' +
+  h += '<div class="card"><div class="card-title">Table 14 · ITC on expenses as per books ' + refLink({ tg: '9C', p: 137 }, 'ITC on expenses as per books') + '<span class="row"><button class="sm" id="c14add">Add expense head</button></span></div><p class="hint">Only heads on which credit was taken, from the books. ' + (!items.length ? 'Empty: Table 14 is optional for FY 2025-26 (Notification 05/2026-CT) and is left out of the upload file. Add heads (purchases, freight, rent…) only if you take them from the books; the total should then equal 12A.' : '') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Head</th><th>Value</th><th>Total ITC</th><th>Eligible ITC availed</th><th></th></tr></thead><tbody>' +
     items.map((r, i) => '<tr><td style="text-align:left"><select data-r14="' + i + '" data-f="code">' + GE2.T14.map(([k, l]) => '<option value="' + k + '"' + (k === r.code ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></td>' + ['val', 'itc_amt', 'itc_avail'].map(f => '<td><input type="number" step="0.01" data-r14="' + i + '" data-f="' + f + '" value="' + (r[f] ? R2(r[f]) : '') + '"></td>').join('') + '<td><button class="sm" data-r14del="' + i + '">×</button></td></tr>').join('') +
-    '<tr class="sub"><td style="text-align:left">R Total eligible ITC</td><td></td><td></td><td>' + fmt(c.t14.R) + '</td><td></td></tr><tr class="sub"><td style="text-align:left">S ITC claimed in GSTR-9</td><td></td><td></td><td>' + fmt(c.t14.S) + '</td><td></td></tr><tr class="sub"><td style="text-align:left">T Un-reconciled (S − R)</td><td></td><td></td><td class="' + (Math.abs(c.t14.T) > 1 ? 'difp' : '') + '">' + fmt(c.t14.T) + '</td><td></td></tr></tbody></table></div>' + rsnBox('t15', 'Table 15 · Reasons for un-reconciled ITC on expenses', in9) + '</div>';
+    (c.t14.typed ? '<tr class="sub"><td style="text-align:left">R Total eligible ITC</td><td></td><td></td><td>' + fmt(c.t14.R) + '</td><td></td></tr><tr class="sub"><td style="text-align:left">S ITC claimed in GSTR-9</td><td></td><td></td><td>' + fmt(c.t14.S) + '</td><td></td></tr><tr class="sub"><td style="text-align:left">T Un-reconciled (S − R)</td><td></td><td></td><td class="' + (Math.abs(c.t14.T) > 1 ? 'difp' : '') + '">' + fmt(c.t14.T) + '</td><td></td></tr>' : '<tr><td colspan="5" class="hint" style="text-align:left">Not filled (optional).</td></tr>') + '</tbody></table></div>' + rsnBox('t15', 'Table 15 · Reasons for un-reconciled ITC on expenses', in9) + '</div>';
   // Table 16
   const t16 = in9.t16 || {};
   h += '<div class="card"><div class="card-title">Table 16 · Tax payable on un-reconciled ITC</div><div class="grid">' + [['cgst', 'Central tax'], ['sgst', 'State / UT tax'], ['igst', 'Integrated tax'], ['cess', 'Cess'], ['inter', 'Interest'], ['pen', 'Penalty']].map(([k, l]) => '<div><label>' + l + '</label>' + inp('t16.' + k, t16[k]) + '</div>').join('') + '</div><p class="hint">Pt V (additional liability) is left empty in the upload file; pay any such amount by DRC-03.</p></div>';
@@ -27462,6 +27545,13 @@ function exportExcel(mode) {
     g.f('J' + r, 'SUM(E' + r + ':I' + r + ')', o.paid, st.calcB); g.f('K' + r, 'D' + r + '-J' + r, o.diff, Math.abs(o.diff) > 1 ? st.diff : st.calc);
     r++;
   });
+  // Table 14: differential tax on Tables 10 and 11 (payable worked out, paid typed), and interest (typed)
+  { r++; const a14 = C.adj['14'] || {};
+    g.v('A' + r, 'Table 14 · Differential tax paid on account of Tables 10 and 11 (type it on the portal: not in the upload file)', st.sec); ['B', 'C', 'D', 'E', 'F'].forEach(c => g.v(c + r, '', st.sec)); r++;
+    hdr(g, r, ['Table', 'Sr', 'Description', 'Payable', 'Paid', 'Difference']); r++;
+    [['A', 'igst', 'Integrated Tax'], ['B', 'cgst', 'Central Tax'], ['C', 'sgst', 'State/UT Tax'], ['D', 'cess', 'Cess']].forEach(([sr, h, n]) => { const pay = Math.max(0, R2((R.rows['10'][h] || 0) - (R.rows['11'][h] || 0))), pd = +a14[h] || 0;
+      g.v('A' + r, 14, st.txt); g.v('B' + r, sr, st.txt); g.v('C' + r, n + ' (Table 10 less Table 11)', st.txt); g.f('D' + r, 'MAX(0,' + XCOL[h] + rowAt['10'] + '-' + XCOL[h] + rowAt['11'] + ')', pay, st.calc); g.v('E' + r, pd, st.inp); g.f('F' + r, 'D' + r + '-E' + r, R2(pay - pd), st.calc); r++; });
+    g.v('A' + r, 14, st.txt); g.v('B' + r, 'E', st.txt); g.v('C' + r, 'Interest (section 50; typed)', st.txt); g.v('D' + r, +a14.intPay || 0, st.inp); g.v('E' + r, +a14.int || 0, st.inp); g.f('F' + r, 'D' + r + '-E' + r, R2((+a14.intPay || 0) - (+a14.int || 0)), st.calc); r++; }
   r++; g.v('A' + r, 'Table 19 · Late fee (worked out for the filing date ' + (R.S.filingDate || '') + '): ' + (R.lf.days ? R.lf.days + ' days late, ₹' + fmt(R.lf.perAct) + ' each under CGST and SGST' : 'none'), st.note);
 
   // GSTR-9C
@@ -27478,7 +27568,8 @@ function exportExcel(mode) {
   c.v('A' + r, 'Table 7 · Reconciliation of taxable turnover', st.sec); c.v('B' + r, '', st.sec); c.v('C' + r, '', st.sec); r++;
   const G = (k) => "'GSTR-9'!D" + rowAt[k];
   const t7 = [['A', 'Annual turnover after adjustments (5P)', 'C' + crow['5P'], c9.t7.A], ['B', 'Exempted, nil, non-GST, no supply (5D+5E+5F+5L)', G('5D') + '+' + G('5E') + '+' + G('5F') + '+' + G('5L'), c9.t7.B], ['C', 'Zero rated without tax (5A+5B)', G('5A') + '+' + G('5B'), c9.t7.C], ['D', 'Reverse charge supplies (5C)', G('5C'), c9.t7.D], ['D1', 'E-commerce u/s 9(5) (5C1)', G('5C1'), c9.t7.D1]];
-  t7.forEach(([k, l, f, v]) => { crow['7' + k] = r; c.v('A' + r, k, st.txt); c.v('B' + r, l, st.txt); c.f('C' + r, f, v, st.calc); r++; });
+  // 7B-7D1: books figure if typed; else the GSTR-9 Table 5 default (its notes and amendment parts make the formula only approximate, so the figure is written)
+  t7.forEach(([k, l, f, v]) => { crow['7' + k] = r; c.v('A' + r, k, st.txt); if (k === 'A') { c.v('B' + r, l, st.txt); c.f('C' + r, f, v, st.calc); } else { c.v('B' + r, l.replace(/ \(.*\)$/, '') + ((c9.t7.typed || {})[k] ? ' (typed from the books)' : ' (from GSTR-9 Table 5 — replace with books)'), st.txt); c.v('C' + r, v, st.inp); } r++; });
   crow['7E'] = r; c.v('A' + r, 'E', st.txtB); c.v('B' + r, 'Taxable turnover as per adjustments (A−B−C−D−D1)', st.txtB); c.f('C' + r, 'C' + crow['7A'] + '-C' + crow['7B'] + '-C' + crow['7C'] + '-C' + crow['7D'] + '-C' + crow['7D1'], c9.t7.E, st.calcB); r++;
   crow['7F'] = r; c.v('A' + r, 'F', st.txtB); c.v('B' + r, 'Taxable turnover as per GSTR-9 (4N − 4G − 4G1 + 10 − 11)', st.txtB); c.f('C' + r, G('4N') + '-' + G('4G') + '-' + G('4G1') + '+' + G('10') + '-' + G('11'), c9.t7.F, st.calcB); r++;
   c.v('A' + r, 'G', st.txtB); c.v('B' + r, 'Unreconciled taxable turnover (F − E)', st.txtB); c.f('C' + r, 'C' + crow['7F'] + '-C' + crow['7E'], c9.t7.G, Math.abs(c9.t7.G) > 1 ? st.diff : st.calcB); r += 2;
@@ -27489,10 +27580,10 @@ function exportExcel(mode) {
   c9.t9.rows.forEach(x => { c.v('A' + r, (GE2.RATES9.find(z => z[0] === x.desc) || [0, x.desc])[1], st.txt); c.v('B' + r, x.from || 'Typed', st.mut); [['C', 'val'], ['D', 'cgst'], ['E', 'sgst'], ['F', 'igst'], ['G', 'cess']].forEach(([cc, f]) => c.v(cc + r, +x[f] || 0, st.inp)); r++; });
   const r9b = r - 1;
   c.v('A' + r, 'P Total', st.txtB); c.v('B' + r, '', st.txtB); c.v('C' + r, '', st.txtB);
-  [['D', 'cgst'], ['E', 'sgst'], ['F', 'igst'], ['G', 'cess']].forEach(([cc, h]) => c.f(cc + r, r9b >= r9a ? 'SUM(' + cc + r9a + ':' + cc + r9b + ')' : '0', c9.t9.P[h] - ['inter', 'late_fee', 'pen', 'oth', 'oth_ecom'].reduce((s, k) => s + (+(((C.c9.t9oth || {})[k] || {})[h]) || 0), 0), st.calcB));
+  [['D', 'cgst'], ['E', 'sgst'], ['F', 'igst'], ['G', 'cess']].forEach(([cc, h]) => { const o9 = R2(['inter', 'late_fee', 'pen', 'oth', 'oth_ecom'].reduce((s, k) => s + (+(((C.c9.t9oth || {})[k] || {})[h]) || 0), 0)); c.f(cc + r, (r9b >= r9a ? 'SUM(' + cc + r9a + ':' + cc + r9b + ')' : '0') + (o9 ? '+' + o9 : ''), c9.t9.P[h], st.calcB); });
   const rP = r; r++;
   c.v('A' + r, 'Q GSTR-9 Table 9', st.txtB); c.v('B' + r, 'Tax payable column', st.txtB); c.v('C' + r, '', st.txtB);
-  [['D', '9B', 'cgst'], ['E', '9C', 'sgst'], ['F', '9A', 'igst'], ['G', '9D', 'cess']].forEach(([cc, k, h]) => c.f(cc + r, "'GSTR-9'!D" + t9row[k], c9.t9.Q[h], st.calcB));
+  [['D', '9B', 'cgst'], ['E', '9C', 'sgst'], ['F', '9A', 'igst'], ['G', '9D', 'cess']].forEach(([cc, k, h]) => { const qx = R2(((c9.t9.Qextra || {})[h]) || 0); c.f(cc + r, "'GSTR-9'!D" + t9row[k] + (qx ? '+' + qx : ''), c9.t9.Q[h], st.calcB); });
   const rQ = r; r++;
   c.v('A' + r, 'R (Q − P)', st.txtB); c.v('B' + r, '', st.txtB); c.v('C' + r, '', st.txtB);
   ['D', 'E', 'F', 'G'].forEach((cc, i) => c.f(cc + r, cc + rQ + '-' + cc + rP, c9.t9.R[['cgst', 'sgst', 'igst', 'cess'][i]], st.calcB)); r += 2;
@@ -27508,9 +27599,10 @@ function exportExcel(mode) {
   hdr(c, r, ['Code', 'Head', 'Value', 'Total ITC', 'Eligible ITC availed']); r++;
   const r14a = r;
   c9.t14.items.forEach(x => { c.v('A' + r, x.code, st.mut); c.v('B' + r, (GE2.T14.find(z => z[0] === x.code) || [0, x.code])[1], st.txt); c.v('C' + r, +x.val || 0, st.inp); c.v('D' + r, +x.itc_amt || 0, st.inp); c.v('E' + r, +x.itc_avail || 0, st.inp); r++; });
-  c.v('A' + r, 'R', st.txtB); c.v('B' + r, 'Total eligible ITC availed', st.txtB); c.v('C' + r, '', st.txtB); c.v('D' + r, '', st.txtB); c.f('E' + r, 'SUM(E' + r14a + ':E' + (r - 1) + ')', c9.t14.R, st.calcB); r++;
+  if (!c9.t14.typed) { c.v('A' + r, '', st.txt); c.v('B' + r, 'Not filled: Table 14 is optional for FY 2025-26 (Notification 05/2026-CT) and is left out of the upload file.', st.note); r += 2; }
+  else { c.v('A' + r, 'R', st.txtB); c.v('B' + r, 'Total eligible ITC availed', st.txtB); c.v('C' + r, '', st.txtB); c.v('D' + r, '', st.txtB); c.f('E' + r, 'SUM(E' + r14a + ':E' + (r - 1) + ')', c9.t14.R, st.calcB); r++;
   c.v('A' + r, 'S', st.txtB); c.v('B' + r, 'ITC claimed in GSTR-9', st.txtB); c.v('C' + r, '', st.txtB); c.v('D' + r, '', st.txtB); c.f('E' + r, 'C' + e12, c9.t14.S, st.calcB); r++;
-  c.v('A' + r, 'T', st.txtB); c.v('B' + r, 'Un-reconciled (S − R)', st.txtB); c.v('C' + r, '', st.txtB); c.v('D' + r, '', st.txtB); c.f('E' + r, 'E' + (r - 1) + '-E' + (r - 2), c9.t14.T, Math.abs(c9.t14.T) > 1 ? st.diff : st.calcB); r += 2;
+  c.v('A' + r, 'T', st.txtB); c.v('B' + r, 'Un-reconciled (S − R)', st.txtB); c.v('C' + r, '', st.txtB); c.v('D' + r, '', st.txtB); c.f('E' + r, 'E' + (r - 1) + '-E' + (r - 2), c9.t14.T, Math.abs(c9.t14.T) > 1 ? st.diff : st.calcB); r += 2; }
   const R9 = c9.reasons || {};
   ['t6', 't8', 't10', 't13', 't15'].forEach(t => (R9[t] || []).forEach((x, i) => { c.v('A' + r, 'Table ' + t.slice(1) + ' reason ' + (i + 1), st.mut); c.v('B' + r, x, st.txt); r++; }));
 
@@ -27537,7 +27629,7 @@ function exportExcel(mode) {
     hdr(dr, 4, ['What', 'Found in', 'Head', 'Amount (₹)', 'Pay only if', 'Interest']); r = 5;
     if (!L.length) { dr.v('A' + r, 'Nothing found to pay. The figures compared: GSTR-1 against GSTR-3B, the books against GSTR-1, Table 9, Table 14, GSTR-9C Tables 11 and 16.', st.txt); r++; }
     L.forEach(x => { dr.v('A' + r, x.what, st.txt); dr.v('B' + r, x.from, st.mut); dr.v('C' + r, x.head, st.txt); dr.v('D' + r, x.amt, st.inp); dr.v('E' + r, x.cond, st.txt); dr.v('F' + r, 'Due u/s 50(1) at 18% a year from the due date of the month\'s GSTR-3B; not worked out here (month not known).', st.mut); r++; });
-    if (L.length) { dr.v('A' + r, 'Total', st.txtB); ['B', 'C'].forEach(cc => dr.v(cc + r, '', st.txtB)); dr.f('D' + r, 'SUM(D5:D' + (r - 1) + ')', R2(L.reduce((a, x) => a + x.amt, 0)), st.calcB); r += 2; }
+    if (L.length) { r++; dr.v('A' + r, 'No grand total: each line comes from a different comparison. Do not add across sources.', st.txtB); r += 2; }
     dr.v('A' + r, 'Lines from different comparisons can overlap (for example books against GSTR-1 and GSTR-1 against GSTR-3B together make books against GSTR-3B). Decide which figure is right before paying. Interest and penalty are paid in cash; tax through DRC-03 (rule 142(2)).', st.note);
   }
   // Rules used: each threshold, date and rate, with its source and the years it is set for
@@ -30334,15 +30426,15 @@ const EZ = [
   ['b-8d-', 'You took more credit than your suppliers\' returns show.', 'Credit above GSTR-2B is the most common reason for a notice after GSTR-9.', 'First make sure the Table 8A file is loaded. If the gap stays, find those bills; credit not in GSTR-2B is paid back with DRC-03.'],
   ['h-6', 'Some HSN codes have 4 digits; this turnover needs 6.', 'Above ₹5 crore turnover (last year), the law asks for 6 digits in Table 17.', 'GSTR-9 tab > Table 17: pick the 6-digit code from the list on each marked line.'],
   ['h-6a', 'The tool made some HSN codes 6 digits by itself.', 'A wrong HSN gives a wrong rate check and a mismatch with GSTR-1.', 'Glance at Table 17 on the GSTR-9 tab and change any that look wrong.'],
-  ['h-17', 'Table 17 (HSN summary) is empty.', 'Table 17 is compulsory; the portal fills it from GSTR-1 Table 12.', 'Drop the HSN summary from Tally, or fill the HSN builder on the HSN finder tab.'],
+  ['h-17', 'Table 17 (HSN summary) is empty.', 'Table 17 is compulsory for every GSTR-9 filer (6 digits if last year\'s turnover was above ₹5 crore, else 4); the portal fills it from GSTR-1 Table 12.', 'Drop the HSN summary from Tally, or fill the HSN builder on the HSN finder tab.'],
   ['c-5a', 'GSTR-9C needs the sales figure from the audited P&L.', 'GSTR-9C starts from the audited sales; everything below it depends on this number.', 'Drop the audited P&L PDF on Files (scanned is fine), or type the sales in 5A on the GSTR-9C tab.'],
   ['c-5r', 'Sales in the audited P&L and sales in GSTR-9 do not agree.', 'An unexplained gap in 9C is what the officer asks about first.', 'If 5A is empty, fill it first. Then explain the gap with the adjustment rows in Table 5 and write the reason.'],
   ['c-7g', 'Taxable sales in the P&L and in GSTR-9 do not agree.', 'Same as above, for taxable sales only.', 'This usually clears once 5A is filled. Otherwise write the reason in Table 8 of GSTR-9C.'],
-  ['c-12a', 'Credit as per books is not given for GSTR-9C.', '9C compares the credit in the books with the credit claimed.', 'Usually filled from Tally by itself. Otherwise type the Input CGST + SGST + IGST ledger totals in 12A.'],
-  ['c-12f', 'Credit in the books and credit in GSTR-9 do not agree.', 'An unexplained credit gap can lead to a demand.', 'Write the reason in Table 13 of GSTR-9C, or correct the figure.'],
+  ['c-12a', 'Credit as per books is not given for GSTR-9C.', '9C compares the credit in the books with the credit claimed.', 'Usually filled from Tally by itself. Otherwise type the credit after reversals (net of the Input CGST + SGST + IGST ledger totals in 12A.'],
+  ['c-12f', 'Credit in the books and credit in GSTR-9 do not agree.', 'More credit claimed than in the books can lead to a demand; more credit in the books than claimed is credit not taken, with no tax.', 'Write the reason in Table 13 of GSTR-9C. Only an unexplained excess claim goes to Table 16.'],
   ['c-9r', 'Tax by rate in GSTR-9C does not add up to tax paid.', 'Tax by rate must add up to the tax actually paid.', 'Check the rate rows in Table 9 of GSTR-9C.'],
-  ['b-out', 'Tax in Tally is not the same as tax in GSTR-1.', 'If the books show more tax than you paid, the shortfall is payable with interest.', 'In Tally: GSTR-1 > Not Uploaded / Modified after upload. If tax was short, pay it with DRC-03 before filing.'],
-  ['b-itc', 'Credit in Tally is not the same as credit in GSTR-3B.', 'Credit in the books but not claimed may still be claimed, or it lapses.', 'Small gaps can be left with a reason. Credit you missed may still be in next year\'s returns (8C and 13).'],
+  ['b-out', 'Tax in Tally (sales + reverse charge) is not the same as GSTR-9 Table 4 (sales + reverse charge 4G).', 'If the books show more tax than you paid, the shortfall is payable with interest. Reverse-charge tax is paid in cash only (s.49(4)).', 'In Tally: find RCM bills that are in no GSTR-3B, and GSTR-1 > Not Uploaded / Modified after upload. If tax was short, pay it with DRC-03 before filing.'],
+  ['b-itc', 'Credit in Tally is not the same as credit in GSTR-3B.', 'Credit in the books not claimed by 30 November after the year lapses (section 16(4)).', 'Small gaps can be left with a reason. Credit you missed may still be in next year\'s returns (8C and 13).'],
   ['b-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
   ['i-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
   ['b-8c', 'This year\'s bills claimed next year (8C and 13) are not given.', 'Credit of this year taken late must be shown, or 8D looks wrong.', 'From next year\'s April to November GSTR-3B, total the credit of this year\'s bills and type it in 8C and 13.'],
@@ -30560,7 +30652,7 @@ function seniorReview(R) {
         'An unreconciled amount is allowed, but it must be explained; an unexplained gap is where scrutiny starts.', has ? 'Is the reason specific (which entries, which amount)?' : 'Write the reason in ' + tn + ' of GSTR-9C.', { tg: '9C', p: 30 }); });
     const s12 = R.c9.t12 && R.c9.t12.Asource;
     push('GSTR-9C 12A', '12A credit as per books · ' + (s12 || 'source unknown'), s12 === 'books' ? 'proven' : s12 === 'tally books' ? 'books' : s12 === 'typed' ? 'books' : 'estimate',
-      '12A is the credit in the audited books; 12E is the credit claimed (GSTR-9 7J). The gap is explained in Table 13.', /assumed/.test(s12 || '') ? 'Type the input ledger totals from the audited books.' : 'Does it match the audited ledgers?', { tg: '9C', p: 60 });
+      '12A is the credit in the audited books; 12E is the credit claimed (GSTR-9 7J). The gap is explained in Table 13.', /assumed/.test(s12 || '') ? 'Type the input ledger totals from the audited books.' : 'Does it match the audited ledgers?', { tg: '9C', p: 129 });
   }
   // 8. tax and fee
   const short = R.checks.find(x => x.id === 'o-short');
@@ -30656,7 +30748,7 @@ const TUT = [
       next: 'Credit, Table 12.', ref: { tg: '9C', p: 40 }, q: 'Table 9 rate wise liability reconciliation unreconciled payment' },
     { id: 'c12', t: 'Table 12: credit in the books against GSTR-9', go: 4,
       eli5: '12A is the credit in the audited books. Add credit of earlier years claimed now (12B), take out this year\'s credit claimed next year (12C), and compare with GSTR-9\'s net credit (12E, from 7J). A gap (12F) is explained in Table 13. The tool takes 12A from Tally unless you type it.',
-      next: 'Before filing.', ref: { tg: '9C', p: 60 }, q: 'Table 12 reconciliation of net input tax credit books 12F' },
+      next: 'Before filing.', ref: { tg: '9C', p: 129 }, q: 'Table 12 reconciliation of net input tax credit books 12F' },
     { id: 'creason', t: 'Reasons (Tables 6, 8, 13)', go: 4,
       eli5: 'An unreconciled amount is allowed; an unexplained one is not. Write what made the difference, with amounts: "Credit notes of March issued in April, ₹2,10,000".',
       next: 'Before filing.' }
