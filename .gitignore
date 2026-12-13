@@ -2,3 +2,5 @@ config.json
 node_modules/
 logs/
 *.log
+auto/names.json
+names.json
