@@ -26017,14 +26017,14 @@ function checks(R) {
   // section 44(2): no annual return after three years from the due date (enforced on the portal, GSTN advisory 29.10.2025)
   try { const due = dueDate(S.fy), fd = S.filingDate ? new Date(S.filingDate) : null;
     if (due && fd) { const bar = new Date(due); bar.setFullYear(bar.getFullYear() + 3);
-      if (fd > bar) add('fix', 'tb-44', 'Time-barred: GSTR-9 for FY ' + S.fy + ' cannot be filed after ' + bar.toLocaleDateString('en-IN'), 'Section 44(2) bars an annual return three years after its due date, and the portal enforces it (GSTN advisory 29.10.2025).');
-      else if ((bar - fd) / 864e5 < 90) add('check', 'tb-44', 'Time bar on ' + bar.toLocaleDateString('en-IN') + ' (section 44(2))', 'Three years from the due date. After that the portal will not accept GSTR-9 for FY ' + S.fy + '.'); } } catch (e) {}
+      if (fd > bar) add('fix', 'tb-44', 'Time-barred: GSTR-9 for FY ' + S.fy + ' cannot be filed after ' + bar.toLocaleDateString('en-IN'), 'Section 44(2) bars an annual return three years after its due date, and the portal enforces it (GSTN advisory 29.10.2025).', 'The portal will not accept it. Keep the working on file with a note of why it was not filed in time.', null, { tg: '9', p: 8 }, 'g9');
+      else if ((bar - fd) / 864e5 < 90) add('check', 'tb-44', 'Time bar on ' + bar.toLocaleDateString('en-IN') + ' (section 44(2))', 'Three years from the due date. After that the portal will not accept GSTR-9 for FY ' + S.fy + '.', 'File GSTR-9 (and GSTR-9C where required) before ' + bar.toLocaleDateString('en-IN') + '.', null, { tg: '9', p: 8 }, 'g9'); } } catch (e) {}
   // section 17(5)(d) read as "plant and machinery" from 1 July 2017 (Finance Act 2025, in force 01.10.2025)
   if (+String(S.fy).slice(0, 4) >= 2024 && HEADS.some(h => v(rows['6B_c'], h) || v(rows['6C_c'], h) || v(rows['6D_c'], h) || (!(S.choices || {}).cg6B && v(rows['6B_i'], h))))
-    add('info', 's-175d', 'Section 17(5)(d) amended with effect from 1 July 2017', 'Credit on goods or services used to build an immovable property on own account is blocked unless it is plant and machinery; the Safari Retreats functionality test no longer applies. If credit was taken on that basis, reverse it (Table 7E) and pay through DRC-03.');
+    add('info', 's-175d', 'Section 17(5)(d) amended with effect from 1 July 2017', 'Credit on goods or services used to build an immovable property on own account is blocked unless it is plant and machinery; the Safari Retreats functionality test no longer applies. If credit was taken on that basis, reverse it (Table 7E) and pay through DRC-03.', 'Only if credit was taken on building an immovable property (not plant and machinery): reverse it in Table 7E and pay with interest through DRC-03. Otherwise nothing to do.', null, { tg: '9', p: 7 }, 'g9');
   // sin goods: rates, RSP valuation and cess changed during FY 2025-26
   if (S.fy === '2025-26' && v(rows['4N'], 'cess') > 0)
-    add('info', 's-cess', 'Cess paid this year: rates and valuation of sin goods changed during FY 2025-26', 'Pan masala, tobacco and similar goods moved to 40% on an RSP basis with cess made nil (Notifications 19/2025-CT(R), 20/2025-CT, 03/2025-CC(R)). Check the cess in Tables 4 and 9 and the rate-wise Table 17 lines against each period.');
+    add('info', 's-cess', 'Cess paid this year: rates and valuation of sin goods changed during FY 2025-26', 'Pan masala, tobacco and similar goods moved to 40% on an RSP basis with cess made nil (Notifications 19/2025-CT(R), 20/2025-CT, 03/2025-CC(R)). Check the cess in Tables 4 and 9 and the rate-wise Table 17 lines against each period.', 'Compare the cess in Tables 4 and 9 and the Table 17 lines with the rate in force before and after the change.', null, { tg: '9', p: 6 }, 'g9');
   // late fee
   if (lf && lf.days > 0) add('fix', 'lf', 'Filing ' + lf.days + ' days after the due date: late fee ₹' + fmt(lf.total), '₹' + lf.rate + ' a day under each of CGST and SGST, up to ₹' + fmt(lf.cap) + ' each (section 47(2), Notification 07/2023-CT).', 'Pay the late fee in Table 19 at filing.' + (R.need9c ? ' Where GSTR-9C is required, the return is complete only when 9C is also filed: the fee runs until the later of the two (Circular 246/03/2025-GST). Put the later date in Filing date.' : ''), lf.total, { tg: '9', p: 31 }, 'g9');
   // HSN
@@ -26044,7 +26044,7 @@ function checks(R) {
     if (Math.abs(d) > Math.max(100, taxable * 0.001)) add('check', 'h-tot', 'HSN summary total differs from Tables 4 and 5 by ₹' + fmt(d), 'HSN taxable value ₹' + fmt(hs.total.val) + ' against ₹' + fmt(taxable) + '.' + (S.HSN.via === 'database' ? (hsnGapByRate(S, rows).length ? ' Not covered by any HSN line: ' + hsnGapByRate(S, rows).map(g => '₹' + fmt(g.gap) + ' at ' + g.rate + '%').join(', ') + ' (type the codes on Table 17).' : '') : ''), 'Usually credit notes, amendments, a different period, or non-GST supplies (5F) left out of the HSN summary. Correct the HSN summary before uploading Table 17.', d, { tg: '9', p: 101 }, 'g9');
     // digits by the preceding year's turnover (last year's GSTR-9 5N if in the folder, else this year's as a proxy)
     const prevT = (S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0) || (S.TAR && +S.TAR.prevTurnover) || 0, basisT = prevT || R.turnover, need6 = basisT > 5e7;
-    if (S.HSN.via === 'builder') add('check', 'h-b', 'Table 17 drafted from rate-wise turnover (books without stock items)', 'The HSN codes are suggestions from item names you typed or the sales ledger names. Confirm each code and rate on the HSN finder tab before filing; the portal also pre-fills Table 17 from GSTR-1 Table 12, so file the same codes there.');
+    if (S.HSN.via === 'builder') add('check', 'h-b', 'Table 17 drafted from rate-wise turnover (books without stock items)', 'The HSN codes are suggestions from item names you typed or the sales ledger names. Confirm each code and rate on the HSN finder tab before filing; the portal also pre-fills Table 17 from GSTR-1 Table 12, so file the same codes there.', 'Open the HSN finder tab and confirm each code and rate before filing.', null, { tg: '9', p: 101 }, 'g9');
     if (!need6 && hs.short4) add('check', 'h-4', hs.short4 + ' HSN lines have fewer than 4 digits', 'At least 4 digits are needed when the preceding year\'s turnover is up to ₹5 crore' + (prevT ? '' : ' (this year\'s turnover used, as last year\'s GSTR-9 is not in the folder)') + '.', 'Correct the HSN codes in Tally stock items and export again.', null, { tg: '9', p: 102 }, 'g9');
     // same HSN at two rates: expected only where the rate changed on 22-Sep-2025 (Notification 9/2025-CT(Rate))
     const byH = {}; (S.HSN.list || []).forEach(x => { const k = String(x.hsn || ''); if (!k) return; (byH[k] = byH[k] || new Set()).add(+x.rate || 0); });
@@ -26152,6 +26152,8 @@ const LS = {
   mem: {}, ready: false, full: false,
   get(k, d) { if (k in LS.mem) return LS.mem[k] === undefined ? d : LS.mem[k]; try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) {
+    // a copy: the caller keeps editing its own object (the client's live state), the store keeps what was saved
+    try { v = v === undefined ? v : JSON.parse(JSON.stringify(v)); } catch (e) {}
     LS.mem[k] = v;
     try { if (window.IDBKV) IDBKV.set(k, v).catch(() => {}); } catch (e) {}
     try { localStorage.setItem(k, JSON.stringify(v)); }
@@ -26320,9 +26322,12 @@ function buildClient(recs, folderName) {
   const issue = (sev, title, detail) => issues.push({ sev, title, detail });
   const gst = recs.filter(r => CORE.concat(['HSN', 'HSNDB', 'HSNIN', 'BOOKS', 'TANN', 'TG1', 'TG3', 'TAR', 'TUNC']).includes(r.kind));
   const gstin = mode(gst.filter(r => CORE.includes(r.kind)).map(r => r.gstin)) || mode(gst.map(r => r.gstin)) || mode(recs.map(r => r.gstin));
-  // the year being prepared: the latest year among GSTR-1 / 3B / GSTR-9 of this GSTIN
-  const fys = recs.filter(r => ['G1', 'G1M', 'G3Y', 'G3M'].includes(r.kind) && (!gstin || r.gstin === gstin)).map(r => r.fy).filter(Boolean).sort();
-  const fy = fys.length ? fys[fys.length - 1] : (mode(recs.filter(r => r.kind === 'G9' && !r.data.filed).map(r => r.fy)) || mode(recs.filter(r => r.kind === 'G9').map(r => r.fy)) || mode(recs.filter(r => ['TANN', 'TUNC', 'TAR'].includes(r.kind)).map(r => r.fy)));
+  // the year being prepared: the year most of the core returns (GSTR-1, GSTR-3B, GSTR-9 system summary) of this GSTIN are for.
+  // A yearly summary counts as twelve monthly returns; a filed GSTR-9 (usually last year's) does not vote; a tie goes to the later year.
+  const votes = {};
+  recs.filter(r => CORE.includes(r.kind) && r.fy && (!gstin || r.gstin === gstin) && !(r.kind === 'G9' && r.data && r.data.filed)).forEach(r => { votes[r.fy] = (votes[r.fy] || 0) + (r.kind === 'G1M' || r.kind === 'G3M' ? 1 : 12); });
+  const fys = Object.keys(votes).sort((a, b) => votes[b] - votes[a] || (a < b ? 1 : -1));
+  const fy = fys.length ? fys[0] : (mode(recs.filter(r => r.kind === 'G9' && !r.data.filed).map(r => r.fy)) || mode(recs.filter(r => r.kind === 'G9').map(r => r.fy)) || mode(recs.filter(r => ['TANN', 'TUNC', 'TAR'].includes(r.kind)).map(r => r.fy)));
   const C = { key: (gstin || folderName || 'client') + '|' + fy, gstin, fy, folder: folderName || '', files: [], G1: null, G3: null, G3list: [], G1list: [], G9: null, PREV9: null, PREV9C: null, J9C: null, HSN: null, HSNIN: null, FS: null, BOOKS: null, TANN: null, TAR: null, legal: '', name: '', issues };
   const prev = FY_PREV(fy);
   const seen3 = {}, seen1 = {}, fsRecs = [];
@@ -26331,7 +26336,9 @@ function buildClient(recs, folderName) {
     if (r.kind === 'skip') { f.used = 'skipped'; C.files.push(f); return; }
     if (r.gstin && gstin && r.gstin !== gstin) { f.used = 'other'; f.note = 'Belongs to another GSTIN (' + r.gstin + '). Not used for this client.'; C.files.push(f); return; }
     const sameFY = !r.fy || r.fy === fy, prevFY = r.fy === prev;
-    const wrongYear = () => { f.used = 'other'; f.note = 'Year ' + r.fy + ', not ' + fy + '. Not used.'; if (CORE.includes(r.kind)) issue('fix', (KIND_NAME[r.kind] || r.kind) + ' is for FY ' + r.fy + ', not ' + fy, r.name + ' was left out. Download the FY ' + fy + ' copy from the portal and put it in the folder.'); };
+    const nextFY = (() => { const y = +String(fy || '').slice(0, 4); return y ? (y + 1) + '-' + String(y + 2).slice(2) : ''; })();
+    const wrongYear = () => { if (r.fy === nextFY && ['G1M', 'G3M', 'G3Y'].includes(r.kind)) { f.used = 'ref'; f.note = 'Next year\'s return (FY ' + r.fy + '): kept aside, not part of FY ' + fy + '.'; issue('info', (KIND_NAME[r.kind] || r.kind) + ' of FY ' + r.fy + ' left out', r.name + ' is of the next year. It does not change the year being prepared (FY ' + fy + ').'); return; }
+      f.used = 'other'; f.note = 'Year ' + r.fy + ', not ' + fy + '. Not used.'; if (CORE.includes(r.kind)) issue('fix', (KIND_NAME[r.kind] || r.kind) + ' is for FY ' + r.fy + ', not ' + fy, r.name + ' was left out. Download the FY ' + fy + ' copy from the portal and put it in the folder.'); };
     switch (r.kind) {
       case 'G1': if (sameFY && !C.G1) { C.G1 = r.data; f.used = 'used'; } else if (sameFY) { f.used = 'dup'; f.note = 'A second GSTR-1 summary; the first is used'; } else wrongYear(); break;
       case 'G1M': if (!sameFY) { wrongYear(); break; } { const m = r.data.month || r.name; if (seen1[m]) { f.used = 'dup'; f.note = 'Same month again (' + m + '); the first copy is used'; break; } seen1[m] = 1; C.G1list.push(r.data); f.used = 'used'; } break;
@@ -26461,9 +26468,15 @@ function buildClient(recs, folderName) {
 }
 
 /* user state, kept per GSTIN and year in this browser */
+// today as YYYY-MM-DD in the computer's own time zone (India: IST), not UTC
+function localISO(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 const USER_KEYS = ['adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6', 'itcyr', 'amdnx', 'reconDone'];
 function userKey(C) { return 'g9desk:' + (C.gstin || C.folder) + ':' + C.fy; }
-function loadUser(C) { const u = LS.get(userKey(C), {}); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
+const HSNDB_KEY = C => 'g9:hsndb:' + userKey(C);
+function hsnDbFileNote(C) { if (!C.files || C.files.some(f => f.kind === 'HSNDB' && f.kept)) return; C.files.push({ name: 'HSN database (loaded on the GSTR-9C tab)', kind: 'HSNDB', label: 'HSN database', used: 'used', kept: 1, note: 'Kept for this GSTIN and year, and put back after Read again. Table 17 lines come from it.' }); }
+// after a (re)read: put back the HSN database the user loaded earlier, unless the folder itself has one
+function hsnDbRestore(C) { if (!C || C.demo || (C.HSN && C.HSN.via === 'database')) return; const j = LS.get(HSNDB_KEY(C), null); if (!j || !j.months) return; try { applyHsnDb(C, JSON.parse(JSON.stringify(j))); hsnDbFileNote(C); } catch (e) { console.error(e); } }
+function loadUser(C) { const u = JSON.parse(JSON.stringify(LS.get(userKey(C), {}) || {})); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
 function saveUser(C) { const u = {}; USER_KEYS.forEach(k => u[k] = C[k]); LS.set(userKey(C), u); }
 function applyBackup(C, b) {
   ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
@@ -26527,7 +26540,7 @@ async function intake(list, opts) {
       const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
       if (!other.length) {
         const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
-        C2.key = open.key; loadUser(C2); APP.clients[C2.key] = C2;
+        C2.key = open.key; loadUser(C2); hsnDbRestore(C2); APP.clients[C2.key] = C2;
         openClient(C2.key);
         const got = C2.files.filter(f => recs.some(r => r.name === f.name));
         const t = got.map(f => esc(f.name) + ' (' + esc(f.label || f.note || f.kind) + ')').join(', ');
@@ -26540,7 +26553,7 @@ async function intake(list, opts) {
     for (const part of splitByGstin(recs)) {
       if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC']).includes(r.kind))) continue;
       const C = buildClient(part, g); C._recs = part;
-      loadUser(C);
+      loadUser(C); hsnDbRestore(C);
       if (C.backup) { applyBackup(C, C.backup); }
       // two folders read in this run with returns of the same GSTIN and year: keep both, flag both
       const twin = built.find(b => b.key === C.key);
@@ -26642,7 +26655,7 @@ async function rescan() {
 function recompute() {
   const C = APP.clients[APP.cur];
   if (!C) { APP.R = null; return null; }
-  const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, SLED: C.SLED, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || new Date().toISOString().slice(0, 10) };
+  const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, SLED: C.SLED, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || localISO() };
   // manual rows come in through adj; 8A typed by hand when the portal summary is missing
   try { if (typeof dupAnalyse === 'function') { const D = dupAnalyse(C); S.dup = D ? { cancel: D.cancel.length, excess: D.excess, excessTotal: D.excessTotal, review: D.review.length, groups: D.groups.length, has2B: D.has2B } : null; } } catch (e) {}
   APP.R = GE2.compute(S);
@@ -26778,7 +26791,7 @@ function renderMeta() {
     ['GSTR-9', R.need9 ? '<span class="req">Required</span>' : '<span title="Notification 15/2025-CT: not required when the aggregate turnover of the PAN (all GSTINs) is up to ₹2 crore">Not required*</span>', 'c-blue', SV('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/>')],
     ['GSTR-9C', R.need9c ? '<span class="req">Required</span>' : 'Not required', 'c-blue', SV('<path d="M4 7h16M4 12h10M4 17h7"/>')],
     ['Due date', due ? due.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '–', 'c-amber', SV('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')],
-    ['Filing date', '<input type="date" id="filingDate" title="Date GSTR-9 is filed; where GSTR-9C applies, the later of GSTR-9 and GSTR-9C (the late fee runs until the complete return is filed, Circular 246/03/2025-GST)" value="' + esc(C.filingDate || new Date().toISOString().slice(0, 10)) + '">', 'c-green', SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
+    ['Filing date', '<input type="date" id="filingDate" title="Date GSTR-9 is filed; where GSTR-9C applies, the later of GSTR-9 and GSTR-9C (the late fee runs until the complete return is filed, Circular 246/03/2025-GST)" value="' + esc(C.filingDate || localISO()) + '">', 'c-green', SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
     ['Before filing', n('fix') ? '<span class="pill bad">' + n('fix') + ' to fix</span>' : '<span class="pill ok">Ready</span>', n('fix') ? 'c-rose' : 'c-green', SV('<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>')]
   ];
   $('metabar').innerHTML = items.map(([l, v, c, ic]) => '<div class="mi"><div class="ico ' + c + '">' + ic + '</div><div class="l">' + l + '</div><div class="v">' + v + '</div></div>').join('');
@@ -26842,8 +26855,9 @@ function renderYear() {
   $('yearCard').classList.remove('hide');
   const rows = keys.map(k => {
     const C = APP.clients[k];
-    const S = { intake: C.issues || [], gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, G1: C.G1, G3: C.G3, G9: C.G9, PREV9: C.PREV9, J9C: C.J9C, HSN: C.HSN, SLED: C.SLED, FS: C.FS, BOOKS: C.BOOKS, TANN: C.TANN, TAR: C.TAR, adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9, A8X: a8FromExcel(C.B2B), filingDate: C.filingDate || new Date().toISOString().slice(0, 10) };
-    let R = null; try { R = (C.G1 || C.G3) ? GE2.compute(S) : null; } catch (e) {}
+    // the same recompute() as the open client (all its checks), with this client made current for the moment
+    let R = null;
+    if (C.G1 || C.G3) { if (k === APP.cur && APP.R) R = APP.R; else { const cur = APP.cur, curR = APP.R; try { APP.cur = k; R = recompute(); } catch (e) { console.error(e); } finally { APP.cur = cur; APP.R = curR; } } }
     C._sum = R ? { t: R.turnover, n9: R.need9, n9c: R.need9c, fix: R.checks.filter(x => x.sev === 'fix').length, chk: R.checks.filter(x => x.sev === 'check').length } : null;
     const miss = ['G1', 'G3', 'G9'].filter(x => !C[x]).map(x => ({ G1: 'GSTR-1', G3: 'GSTR-3B', G9: 'GSTR-9 summary' })[x]);
     return { k, C, R, miss };
@@ -26997,7 +27011,9 @@ async function loadHsnDbFile(fl) {
     if (!j || j.app !== 'GSTR-9 Desk HSN database') return alert('This is not an HSN database file made for this tool.');
     if (C.gstin && j.gstin && C.gstin !== j.gstin) return alert('This file is for GSTIN ' + j.gstin + ', not this client (' + C.gstin + ').');
     if (C.fy && j.fy && C.fy !== j.fy) return alert('This file is for FY ' + j.fy + ', this client is on FY ' + C.fy + '.');
-    applyHsnDb(C, j); changed('g9c');
+    applyHsnDb(C, j);
+    if (!C.demo) { LS.set(HSNDB_KEY(C), j); hsnDbFileNote(C); }
+    changed('g9c');
   } catch (e) { alert('Could not read the file: ' + e.message); }
 }
 function hsnDbBar(R) {
@@ -27478,6 +27494,7 @@ function exportExcel(mode) {
   const share = mode === 'share';
   const R = APP.R, C = APP.clients[APP.cur];
   if (!R) { notify('Load a client first.'); return; }
+  if (typeof guardExport === 'function' && !guardExport('The Excel file')) return;
   const X = window.XLSXS || XLSX, st = xlStyles();
   const head = (sh, r, title) => { sh.v('A' + r, title, st.title); ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].forEach(c => sh.v(c + r, '', st.title)); sh.v('A' + (r + 1), (C.name || '') + '  ·  ' + (C.gstin || '') + '  ·  FY ' + (C.fy || '') + '  ·  prepared ' + new Date().toLocaleDateString('en-IN'), st.titleSub); ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].forEach(c => sh.v(c + (r + 1), '', st.titleSub)); };
   const hdr = (sh, r, list) => list.forEach((t, i) => sh.v(String.fromCharCode(65 + i) + r, t, st.h));
@@ -27734,6 +27751,7 @@ function downloadJson9() {
   download(C.gstin + '_GSTR9_FY' + C.fy + '_for_offline_tool.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
   const open = R.checks.filter(x => x.sev === 'fix').length;
   notify(open ? 'GSTR-9 JSON downloaded. ' + open + ' item(s) are still marked Fix: settle them first.' : 'GSTR-9 JSON downloaded. Open it in the GSTN GSTR-9 Offline Tool.', 6000);
+  return true;
 }
 
 /* ---------- backup ---------- */
@@ -27952,7 +27970,7 @@ function undoLast() {
   const C = APP.clients[APP.cur]; if (!C || !(C._undo && C._undo.length)) { notify('Nothing to undo.'); return; }
   if (isSealed(C)) { notify('Sealed. Reopen first.'); return; }
   const prev = JSON.parse(C._undo.pop() || '{}');
-  USER_KEYS.forEach(k => { if (k === 'seal' || k === 'sealLog') return; C[k] = prev[k] !== undefined ? prev[k] : (k === 'filingDate' || k === 'notes' ? C[k] : {}); });
+  USER_KEYS.forEach(k => { if (k === 'seal' || k === 'sealLog') return; if (prev[k] !== undefined) C[k] = prev[k]; else if (k !== 'filingDate' && k !== 'notes') delete C[k]; });
   C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {};
   saveUser(C); C._last = userSnap(C); recompute(); renderAll(); undoButton(); notify('Last change undone.');
 }
@@ -28010,7 +28028,7 @@ function sealLine(C) {
 }
 
 /* -- self-tests: the ties GSTR-9 and 9C must hold, run on the client in hand -- */
-function runG9Tests(Rin) {
+function runG9Tests(Rin, quiet) {
   const R = Rin || APP.R, out = [];
   if (!R) { console.warn('runG9Tests: no client loaded'); return out; }
   const r = R.rows, v = (k, h) => +((r[k] || {})[h]) || 0, H4 = ['igst', 'cgst', 'sgst', 'cess'], near = (a, b) => Math.abs(a - b) <= 0.5;
@@ -28033,7 +28051,7 @@ function runG9Tests(Rin) {
   // the engine is plain arithmetic: the same input must give the same output
   try { const again = GE2.compute(R.S); T('Same input, same result (5N)', v('5N', 'val'), +((again.rows['5N'] || {}).val) || 0); } catch (e) { out.push({ test: 'Same input, same result', ok: false, note: String(e) }); }
   const bad = out.filter(x => !x.ok).length;
-  if (typeof console !== 'undefined' && console.table) { console.table(out); console.log('runG9Tests: ' + (out.length - bad) + ' passed, ' + bad + ' failed'); }
+  if (!quiet && typeof console !== 'undefined' && console.table) { console.table(out); console.log('runG9Tests: ' + (out.length - bad) + ' passed, ' + bad + ' failed'); }
   return out;
 }
 window.runG9Tests = runG9Tests;
@@ -28058,7 +28076,7 @@ function exportDiagnostic() {
     totals: R ? { turnover: R.turnover, need9: R.need9, need9c: R.need9c, rows: Object.fromEntries(['4N', '5N', '6A', '6A1', '6B_i', '6B_c', '6B_s', '6C_s', '6D_s', '6O', '7C', '7I', '7J', '8A', '8B', '8C', '8D'].map(k => [k, R.rows[k]])), t9: R.t9, c9: R.c9 ? { t5: R.c9.t5, t12: R.c9.t12, t9Q: R.c9.t9.Q, t9P: R.c9.t9.P } : null, booksSplits: R.S.books ? R.S.books.used : [] } : null,
     overrides: C ? { adj: C.adj, choices: C.choices, t9adj: C.t9adj, c9: C.c9 } : null,
     auto: typeof AUTO !== 'undefined' ? { mode: getMode(), helper: AUTO.up ? AUTO.info : null, tallyError: AUTO.tallyErr || '', run: AUTO.run ? { fy: AUTO.run.fy, step: AUTO.run.step, log: AUTO.run.log, job: AUTO.run.job } : null } : null,
-    tests: R ? runG9Tests(R) : []
+    tests: R ? runG9Tests(R, true) : []
   };
   const fy = (C && C.fy) || 'NA';
   download('GSTR9_Diagnostic_FY' + fy + '.json', new Blob([JSON.stringify(deep(d), null, 1)], { type: 'application/json' }));
@@ -29216,8 +29234,10 @@ function hsnPastSave(C, R) {
   const all = LS.get(HSNPAST_KEY(C.gstin), {});
   const list = R.S.HSN.list.filter(x => x.hsn && +x.val > 0).map(x => ({ hsn: String(x.hsn), rate: +x.rate || 0, val: R2(+x.val || 0), qty: +x.qty || 0, uqc: x.uqc || '', desc: x.desc || '' }));
   const items = (C.hsnb && C.hsnb.itemsText) || (all[C.fy] || {}).items || '', sig = JSON.stringify(list) + items;
-  if (all[C.fy] && all[C.fy].sig === sig.length + ':' + list.length) return;
-  all[C.fy] = { list, items, sig: sig.length + ':' + list.length, at: Date.now() };
+  let hh = 5381; for (let i = 0; i < sig.length; i++) hh = ((hh << 5) + hh + sig.charCodeAt(i)) | 0;
+  const sg = 'h' + (hh >>> 0).toString(36) + ':' + sig.length + ':' + list.length;
+  if (all[C.fy] && all[C.fy].sig === sg) return;
+  all[C.fy] = { list, items, sig: sg, at: Date.now() };
   LS.set(HSNPAST_KEY(C.gstin), all);
 }
 function hsnPastFor(C) {
@@ -29740,11 +29760,14 @@ const _recomputeYr = recompute;
 recompute = function () {
   const C = APP.clients[APP.cur];
   try {
-    if (C && C.TANN && !(C.itcyr && C.itcyr.done)) {
-      const f = itcyrFind(C), put = (k, o, note) => { if (!o) return; const a = C.adj[k] || {}; if (['igst', 'cgst', 'sgst', 'cess'].some(h => +a[h])) return; C.adj[k] = { igst: o.igst, cgst: o.cgst, sgst: o.sgst, cess: o.cess, note }; };
+    const nV = C && C.TANN ? ((C.TANN.vch && C.TANN.vch.list) || []).length + ((C.TANN.vchNext && C.TANN.vchNext.list) || []).length : 0;
+    const sig = C && C.TANN ? ((C.TANN.head && C.TANN.head.made) || C.TANN.made || '') + ':' + nV : '';
+    if (C && C.TANN && nV && !(C.itcyr && C.itcyr.done && C.itcyr.sig === sig)) {
+      // a figure typed by the user is kept; one filled earlier from Tally is refreshed
+      const f = itcyrFind(C), put = (k, o, note) => { if (!o) return; const a = C.adj[k] || {}; if (['igst', 'cgst', 'sgst', 'cess'].some(h => +a[h]) && !/^From Tally:/.test(a.note || '')) return; C.adj[k] = { igst: o.igst, cgst: o.cgst, sgst: o.sgst, cess: o.cess, note }; };
       put('6A1', f['6A1'], 'From Tally: ' + (f['6A1'] || {}).n + ' purchase bills dated last year, booked this year');
       if (f['8C']) { const note = 'From Tally: ' + f['8C'].n + ' bills of this year booked in April to ' + ['', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November'][f.months] + ' next year'; put('8C', f['8C'], note); put('13', f['8C'], note); }
-      C.itcyr = { done: true, f, at: Date.now() };
+      C.itcyr = { done: true, sig, f, at: Date.now() };
       if (f['6A1'] || f['8C']) saveUser(C);
     }
   } catch (e) { console.error(e); }
@@ -29766,7 +29789,6 @@ recompute = function () {
    bill date carries its share of the bill's credit, which Rule 37 asks to be reversed in the return for that period
    (GSTR-9 Table 7A), and re-availed when paid (6H). Only bills whose 180th day falls within the year are counted;
    later ones belong to next year. Needs bill-wise details kept in Tally; without them nothing is said. */
-function r37Days(a, b) { return Math.round((new Date(b) - new Date(a)) / 864e5); }
 function rule37(C) {
   const T = C && C.TANN, vch = T && T.vch; if (!vch || !vch.bills || !vch.bills.length) return null;
   // last year's October to March bills reach 180 days this year; their payments may be last year's, this year's or next year's
@@ -30114,7 +30136,6 @@ function dshAmt(n) {
   return s + '₹' + fmt0(a);
 }
 const dshTax = (r, k) => ['igst', 'cgst', 'sgst', 'cess'].reduce((t, h) => t + (+((r[k] || {})[h]) || 0), 0);
-const dshVal = (r, k) => +((r[k] || {}).val) || 0;
 
 // month-wise figures: Tally vouchers first, else monthly GSTR-3B
 function dshMonths(C) {
@@ -30985,7 +31006,7 @@ function trailHtml(R) {
 const _openClientTrail = openClient;
 openClient = function (key) { const r = _openClientTrail.apply(this, arguments); try { if (APP.R) APP.trailOpen = { key, snap: trailSnap(APP.R) }; renderTrail(); } catch (e) {} return r; };
 const _dl9Trail = downloadJson9;
-downloadJson9 = function () { const r = _dl9Trail.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (C && !C.demo && APP.R) LS.set(TRAIL_KEY(C), trailSnap(APP.R)); renderTrail(); } catch (e) {} return r; };
+downloadJson9 = function () { const r = _dl9Trail.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (r === true && C && !C.demo && APP.R) LS.set(TRAIL_KEY(C), trailSnap(APP.R)); renderTrail(); } catch (e) {} return r; };
 function renderTrail() { const b = $('trailBox'); if (b) b.innerHTML = APP.R ? trailHtml(APP.R) : ''; }
 const _renderAllTrail = renderAll;
 renderAll = function () { _renderAllTrail.apply(this, arguments); try { renderTrail(); } catch (e) { console.error(e); } };
