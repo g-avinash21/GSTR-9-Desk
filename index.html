@@ -25548,6 +25548,10 @@ function evaluate(S) {
   const src = sources(S), adj = S.adj || {}, ch = S.choices || {};
   const out = {};
   const sumTerms = (terms, h) => (terms || []).reduce((s, [sg, id]) => s + sg * ((src[id] && src[id].v[h]) || 0), 0);
+  const base = (d, h) => d.fn === 'pos' ? (d.terms || []).reduce((t, [sg, id]) => t + Math.max(0, sg * ((src[id] && src[id].v[h]) || 0)), 0)
+    : d.fn === 'neg' ? (d.terms || []).reduce((t, [sg, id]) => t + Math.max(0, -sg * ((src[id] && src[id].v[h]) || 0)), 0) : sumTerms(d.terms, h);
+  // 6H as it stands before a1rc is taken out of it (source, splits and typed figures): a1rc can never move more than this
+  const h6H = h => { const d = ROWMAP['6H']; return d ? base(d, h) + ((S.moves && S.moves['6H'] && S.moves['6H'][h]) || 0) + ((adj['6H'] && +adj['6H'][h]) || 0) : 0; };
   ROWS.forEach(([key]) => {
     const d = ROWMAP[key], o = Z();
     d.heads.forEach(h => {
@@ -25562,7 +25566,8 @@ function evaluate(S) {
         // (unless the user says it was reverse charge or imports: choice a1Elsewhere)
         // a1rc: the part of GSTR-3B 4(D)(1) that is last year's credit reclaimed for reasons other than Rule 37/37A. The guide puts it in
         // 6A1 of the reclaim year, not 6H (TG p.11, 14, 73). It already sits outside 6B (6B = 4(A)(5) - 4(D)(1)), so 6B is not cut for it again.
-        const rc = Math.min(Math.max(0, +((ch.a1rc || {})[h]) || 0), Math.max(0, (out['6A1'] && out['6A1'][h]) || 0));
+        // capped at both 6A1 and 6H, so 6H never goes negative (verify_ca E3)
+        const rc = Math.min(Math.max(0, +((ch.a1rc || {})[h]) || 0), Math.max(0, (out['6A1'] && out['6A1'][h]) || 0), Math.max(0, h6H(h)));
         if (key === '6B_i' && !ch.a1Elsewhere) v -= ((out['6A1'] && out['6A1'][h]) || 0) - rc;
         if (key === '6H') v -= rc;
       }
