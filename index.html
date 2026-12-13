@@ -882,7 +882,7 @@ body.gm-open .main { margin-right: 400px; }
 .gm-sub { font-size: 12.5px; color: var(--mut); margin: 4px 0 8px; }
 .gm-bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; margin-bottom: 12px; }
 .gm-bar span { display: block; height: 100%; background: var(--acc); transition: width .25s var(--ease); }
-.gm-stages { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gm-stages { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .gm-st { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; font-size: 13px; color: var(--ink2); }
 .gm-st:hover { background: var(--line2); }
 .gm-st:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--acc); }
@@ -894,18 +894,26 @@ body.gm-open .main { margin-right: 400px; }
 .gm-stages li.na .gm-st { color: var(--mut); }
 .gm-step { border-top: 1px solid var(--line); padding-top: 16px; }
 .gm-kicker { font-size: 11.5px; font-weight: 600; color: var(--mut); }
-.gm-step h3 { margin: 2px 0 12px; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.gm-step h3 { margin: 4px 0 12px; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.gm-step h3:focus, .crs-t:focus { outline: none; }
 .gm-why, .gm-logic { margin: 0 0 8px; line-height: 1.55; }
 .gm-why b, .gm-logic b, .gm-law b { color: var(--ink); }
 .gm-h { font-size: 11.5px; font-weight: 600; color: var(--mut); margin: 16px 0 6px; }
 .gm-fig { width: 100%; border-collapse: collapse; }
 .gm .scroll { overflow: visible; }
+body.gm-open #g9Body .scroll, body.gm-open #c9Body .scroll { overflow-x: auto; max-width: 100%; }
+/* with Guide me open the split tables shrink to their card: inputs share the width instead of running under the panel */
+body.gm-open .split-tbl { width: 100%; min-width: 0; table-layout: fixed; }
+body.gm-open .split-tbl input { width: 100%; min-width: 0; box-sizing: border-box; }
+body.gm-open .split-tbl th { white-space: normal; }
+body.gm-open .nx-t th, body.gm-open .nx-t td { white-space: normal; }
 body.gm-open .topbar { flex-wrap: wrap; }
 body.gm-open .topbar .brand { flex: 1 1 100%; }
 body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
 .gm-fig th { white-space: normal; text-transform: none; letter-spacing: normal; font-size: 13px; background: none; text-align: left; font-weight: 400; color: var(--ink2); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
 .gm-fig th small { display: block; font-size: 11.5px; color: var(--mut); text-transform: none; letter-spacing: normal; }
-.gm-fig td { text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line2); font-variant-numeric: tabular-nums; color: var(--ink); vertical-align: top; white-space: nowrap; }
+.gm-fig th { width: 55%; }
+.gm-fig td { text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line2); font-variant-numeric: tabular-nums; color: var(--ink); vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
 .gm-fig tr.miss td { color: var(--bad); }
 .gm-fig tr.ok td { color: var(--ok); }
 .gm-chk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -928,7 +936,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
 .crs-tabs button.on, .crs-q button.on { background: var(--acc-bg); border-color: var(--acc-border); color: var(--ink); }
 .crs-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
 .crs-list { position: sticky; top: 130px; }
-.crs-list ol { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.crs-list ol { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .crs-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; font-size: 13px; line-height: 1.4; color: var(--ink2); }
 .crs-list button:hover { background: var(--line2); }
 .crs-list button:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--acc); }
@@ -938,10 +946,10 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
 .crs-main { max-width: 760px; scroll-margin-top: 140px; }
 #courseBody { scroll-margin-top: 140px; }
 .crs-kicker { font-size: 11.5px; font-weight: 600; color: var(--mut); }
-.crs-t { margin: 2px 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.crs-t { margin: 4px 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.3; }
 .crs-goal { margin: 0 0 12px; font-size: 14px; color: var(--ink2); }
 .crs-body p { margin: 0 0 12px; font-size: 14px; line-height: 1.65; color: var(--ink2); }
-.crs-body small, .crs-why small, .crs-gl small, .crs-cs small, .crs-ans small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 2px; }
+.crs-body small, .crs-why small, .crs-gl small, .crs-cs small, .crs-ans small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 4px; }
 .crs-h { font-size: 11.5px; font-weight: 600; color: var(--mut); margin: 24px 0 8px; }
 .crs-fig { max-width: 520px; }
 .crs-check { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--line2); font-size: 13px; color: var(--ink2); }
@@ -949,7 +957,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
 .crs-quiz fieldset, .crs-q { border: 0; margin: 0; padding: 0; min-width: 0; }
 .crs-quiz legend, .crs-q legend { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 8px; padding: 0; }
 .crs-opt { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 400; color: var(--ink2); padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 6px; cursor: pointer; text-transform: none; letter-spacing: normal; }
-.crs-opt input { margin-top: 3px; accent-color: var(--acc); }
+.crs-opt input { margin-top: 4px; accent-color: var(--acc); }
 .crs-opt.right { border-color: var(--ok); background: var(--ok-bg); }
 .crs-opt.wrong { border-color: var(--bad); background: var(--bad-bg); }
 .crs-why { margin: 4px 0 0; font-size: 13px; color: var(--ink2); }
@@ -966,11 +974,12 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
 .crs-cs td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--line2); color: var(--ink2); }
 .crs-ask { display: flex; gap: 8px; max-width: 760px; margin-bottom: 16px; }
 .crs-ask input { flex: 1; }
-.crs-ans { margin: 0; padding-left: 20px; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
-.crs-ans p { margin: 2px 0 4px; font-size: 14px; color: var(--ink2); line-height: 1.6; }
+.crs-ans { margin: 0; padding-left: 24px; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+.crs-ans p { margin: 4px 0; font-size: 14px; color: var(--ink2); line-height: 1.6; }
 .crs-miss li { margin-bottom: 6px; font-size: 13px; } .crs-miss small { display: block; color: var(--mut); font-size: 11.5px; }
 .gl { text-decoration: underline dotted var(--mut); text-underline-offset: 3px; cursor: help; }
-.gl:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
+.gl:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: var(--radius); }
+.gm-tick { width: 12px; height: 12px; display: block; }
 #glTip { position: fixed; z-index: 120; display: none; max-width: 320px; padding: 10px 12px; border-radius: var(--radius); background: var(--card); color: var(--ink2); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.5; pointer-events: none; }
 #glTip b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; }
 #glTip small { display: block; color: var(--mut); font-size: 11.5px; margin-top: 4px; }
@@ -26270,6 +26279,8 @@ function fmt(v, dash) {
   return (neg ? '−' : '') + i + '.' + d;
 }
 const fmt0 = v => fmt(v, false);
+// smooth scrolling only when the user has not asked for reduced motion (design.md, Motion)
+const SMOOTH = () => (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
 function notify(t, ms) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(notify._t); notify._t = setTimeout(() => e.classList.remove('show'), ms || 3200); }
 /* word loader (Uiverse.io, kennyotsu, MIT): "Reading  GSTR-1 / GSTR-3B / ..." while the tool waits.
    The first word repeats at the end so the roll loops without a jump; screen readers get one plain sentence. */
@@ -27572,7 +27583,7 @@ function renderHandbook() {
   el.innerHTML = '<div class="card hb-card"><div class="card-title">Handbook <span class="row"><button class="sm" id="hbPrint">Print or save as PDF</button></span></div>' + (src ? src.innerHTML : '<p class="hint">Handbook not in this file.</p>') + '</div>';
   el.dataset.done = 1;
   $('hbPrint').onclick = () => { $('printReport').innerHTML = '<div class="hb-print">' + (src ? src.innerHTML : '') + '</div>'; document.body.classList.add('print-hb'); window.print(); setTimeout(() => document.body.classList.remove('print-hb'), 500); };
-  el.querySelectorAll('.hb-toc a').forEach(a => a.onclick = e => { e.preventDefault(); const t = el.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  el.querySelectorAll('.hb-toc a').forEach(a => a.onclick = e => { e.preventDefault(); const t = el.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView({ behavior: SMOOTH(), block: 'start' }); });
 }
 
 /* ---------- 6-digit HSN from a shorter code (turnover above ₹5 crore) ----------
@@ -31005,7 +31016,7 @@ function renderTut() {
   box.innerHTML = tutHtml();
   box.querySelectorAll('[data-tgo]').forEach(b => b.onclick = () => showTab(+b.dataset.tgo));
   box.querySelectorAll('[data-tdone]').forEach(b => b.onclick = () => { const d = tutDone(); d[b.dataset.tdone] = !d[b.dataset.tdone]; LS.set('g9:tut', d); renderTut(); const el = $('tut-' + b.dataset.tdone); if (el) el.scrollIntoView({ block: 'center' }); });
-  box.querySelectorAll('[data-tjump]').forEach(b => b.onclick = () => { const el = $('tut-' + b.dataset.tjump); if (el) { el.open = true; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+  box.querySelectorAll('[data-tjump]').forEach(b => b.onclick = () => { const el = $('tut-' + b.dataset.tjump); if (el) { el.open = true; el.scrollIntoView({ block: 'start', behavior: SMOOTH() }); } });
 }
 const _showTabTut = showTab;
 showTab = function (n) { _showTabTut.apply(this, arguments); if (APP.tab === 6) renderTut(); };
@@ -31120,7 +31131,7 @@ function coachShow() {
     '<p><b>Purpose:</b> ' + esc(v(s.p)) + '</p><p><b>Logic:</b> ' + esc(v(s.l)) + '</p><p><b>Why it matters:</b> ' + esc(v(s.w)) + '</p><p class="coach-n">' + esc(v(s.n)) + '</p>' +
     '<div class="row"><button class="sm" id="coachB"' + (COACHI ? '' : ' disabled') + '>Back</button><button class="sm p" id="coachN">' + (COACHI === COACH.length - 1 ? 'Finish' : 'Next') + '</button></div>';
   $('coachX').onclick = demoEnd; $('coachB').onclick = () => { COACHI--; coachShow(); }; $('coachN').onclick = () => { COACHI++; coachShow(); };
-  setTimeout(() => { const el = s.el && s.el(); if (el) { el.classList.add('coach-hl'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } $('coachN').focus(); }, 120);
+  setTimeout(() => { const el = s.el && s.el(); if (el) { el.classList.add('coach-hl'); el.scrollIntoView({ block: 'center', behavior: SMOOTH() }); } $('coachN').focus(); }, 120);
 }
 document.addEventListener('keydown', e => { if (COACHI < 0) return; if (e.key === 'Escape') demoEnd(); else if (e.key === 'ArrowRight' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { COACHI++; coachShow(); } else if (e.key === 'ArrowLeft' && COACHI > 0 && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { COACHI--; coachShow(); } });
 // the start button sits at the top of Learn
@@ -31249,7 +31260,7 @@ function drcHtml(R) {
   return h + '</tbody></table></div><p class="hint">Do not add lines from different comparisons: they can be the same shortfall seen twice. ' + esc(DRC_PAY) + ' The Excel working has the same list on its DRC-03 sheet.</p></div>';
 }
 function renderDrc() { const b = $('drcBox'); if (!b) return; b.innerHTML = APP.R ? drcHtml(APP.R) : ''; }
-function drcGo() { showTab(5); setTimeout(() => { const c = $('drcCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); }
+function drcGo() { showTab(5); setTimeout(() => { const c = $('drcCard'); if (c) c.scrollIntoView({ block: 'start', behavior: SMOOTH() }); }, 60); }
 const _renderAllDrc = renderAll;
 renderAll = function () { _renderAllDrc.apply(this, arguments); try { renderDrc(); } catch (e) { console.error(e); } };
 const _renderChecksDrc = renderChecks;
@@ -31434,10 +31445,12 @@ async function loginExtra() {
    Decide (Looks right / Fix it), the law and the ICAI guide page, and Learn this (lesson and quiz). A step is done only
    when you say so; progress is kept per client on this PC. Nothing here changes a figure. */
 const GM_KEY = C => 'g9:gm:' + (C ? userKey(C) : 'none');
+// done marker: the tool's own check icon (same path as the Checks badge), with a spoken word
+const GM_TICK = '<svg class="gm-tick" viewBox="6 6 12 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/></svg><span class="sr-only">Done</span>';
 const gmMoney = x => '₹' + fmt(+x || 0, false);
 const gmTax = o => R2(['igst', 'cgst', 'sgst', 'cess'].reduce((a, h) => a + (+((o || {})[h]) || 0), 0));
 const gmRow = (R, k) => ((R && R.rows) || {})[k] || {};
-const gmHeads = o => ['igst', 'cgst', 'sgst', 'cess'].filter(h => Math.abs(+((o || {})[h]) || 0) >= 0.01).map(h => ({ igst: 'Integrated', cgst: 'Central', sgst: 'State/UT', cess: 'Cess' })[h] + ' ' + gmMoney(o[h])).join(' · ') || 'nil';
+const gmHeads = o => ['igst', 'cgst', 'sgst', 'cess'].filter(h => Math.abs(+((o || {})[h]) || 0) >= 0.01).map(h => ({ igst: 'Integrated', cgst: 'Central', sgst: 'State/UT', cess: 'Cess' })[h] + ' ' + gmMoney(o[h])).join('<br>') || 'nil';
 const gmF = (label, value, src) => '<tr><th>' + esc(label) + (src ? '<small>' + esc(src) + '</small>' : '') + '</th><td>' + value + '</td></tr>';
 const gmFY = C => (C && C.fy) || '2025-26', gmY1 = C => +String(gmFY(C)).slice(0, 4) + 1;
 /* stage → steps. chk: which findings belong to this step (by id). fix: where "Fix it" goes. lesson: course lesson. */
@@ -31580,7 +31593,7 @@ function gmOpen(stepId) {
   gmRender(); const h = p && p.querySelector('h2'); if (h) h.focus();
 }
 function gmClose() { APP.gm = false; document.body.classList.remove('gm-open'); const p = $('gmPanel'); if (p) p.classList.add('hide'); const b = $('ezBtn'); if (b) b.focus(); }
-function gmHL(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('gm-hl'); void el.offsetWidth; el.classList.add('gm-hl'); setTimeout(() => el.classList.remove('gm-hl'), 2600); }
+function gmHL(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: SMOOTH() }); el.classList.remove('gm-hl'); void el.offsetWidth; el.classList.add('gm-hl'); setTimeout(() => el.classList.remove('gm-hl'), 2600); }
 // rows named by this step's findings (8D, 6C, 4A …), to highlight after "Fix it"
 function gmRowsOf(list, R) { const all = new Set(Object.keys(R.rows || {})), out = new Set();
   list.forEach(x => { const m = String(x.id).match(/^[a-z]+-(\d{1,2}[a-z]?\d?)/i); if (m && all.has(m[1].toUpperCase())) out.add(m[1].toUpperCase());
@@ -31602,12 +31615,14 @@ function gmRender() {
     '<div class="gm-sub">' + (C ? esc(C.name || C.gstin || '') + ' · FY ' + esc(gmFY(C)) : 'No client open') + ' · ' + nDone + ' of ' + app.length + ' steps done</div>' +
     '<div class="gm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + app.length + '" aria-valuenow="' + nDone + '" aria-label="Steps done"><span style="width:' + Math.round(nDone / Math.max(1, app.length) * 100) + '%"></span></div>' +
     '<ol class="gm-stages">' + GM.map((g, i) => { const ss = steps.filter(s => s.stage === g), na = ss.every(s => s.na), done = !na && ss.every(s => st.done[s.id] || s.na), here = ss.includes(cur);
-      return '<li class="' + (here ? 'here' : '') + (done ? ' done' : '') + (na ? ' na' : '') + '"><button class="gm-st" data-gms="' + ss[0].id + '"' + (here ? ' aria-current="step"' : '') + '><span class="gm-n">' + (done ? '✓' : i + 1) + '</span><span>' + esc(g.t) + (na ? '<small>Not needed</small>' : ss.length > 1 ? '<small>' + ss.filter(s => st.done[s.id]).length + ' of ' + ss.length + '</small>' : '') + '</span></button></li>'; }).join('') + '</ol>';
+      return '<li class="' + (here ? 'here' : '') + (done ? ' done' : '') + (na ? ' na' : '') + '"><button class="gm-st" data-gms="' + ss[0].id + '"' + (here ? ' aria-current="step"' : '') + '><span class="gm-n">' + (done ? GM_TICK : i + 1) + '</span><span>' + esc(g.t) + (na ? '<small>Not needed</small>' : ss.length > 1 ? '<small>' + ss.filter(s => st.done[s.id]).length + ' of ' + ss.length + '</small>' : '') + '</span></button></li>'; }).join('') + '</ol>';
   h += '<div class="gm-step" aria-live="polite">' + gmStepHtml(cur, R, C, st) + '</div>';
   const i = steps.indexOf(cur);
   h += '<div class="gm-nav"><button class="sm ghost" id="gmPrev"' + (i <= 0 ? ' disabled' : '') + '>Back</button><button class="sm ghost" id="gmNext"' + (i >= steps.length - 1 ? ' disabled' : '') + '>Skip for now</button></div>' +
     '<label class="gm-ez"><input type="checkbox" id="gmEz"' + (APP.ez ? ' checked' : '') + '> On GSTR-9 and 9C, show only the tables that need me</label>';
+  const hadFocus = p.contains(document.activeElement) && document.activeElement !== p;
   p.innerHTML = h;
+  if (hadFocus) { const t = p.querySelector('.gm-step h3'); if (t) t.focus({ preventScroll: false }); }
   if (typeof glossMark === 'function') glossMark(p.querySelector('.gm-step'));
   $('gmX').onclick = gmClose;
   p.querySelectorAll('[data-gms]').forEach(b => b.onclick = () => { const s = gmState(); s.cur = b.dataset.gms; gmSave(s); gmRender(); });
@@ -31622,7 +31637,7 @@ function gmRender() {
   if (typeof a11yPass === 'function') try { a11yPass(p); } catch (e) {}
 }
 function gmStepHtml(s, R, C, st) {
-  const head = '<div class="gm-kicker">' + esc(s.stage.t) + (s.optional ? ' · optional' : '') + '</div><h3>' + esc(s.t) + '</h3>';
+  const head = '<div class="gm-kicker">' + esc(s.stage.t) + (s.optional ? ' · optional' : '') + '</div><h3 tabindex="-1">' + esc(s.t) + '</h3>';
   if (s.na) return head + '<div class="alert">' + esc(s.na) + '</div>';
   let h = head + '<p class="gm-why"><b>Why.</b> ' + esc(s.why) + '</p>' + '<p class="gm-logic"><b>Logic.</b> ' + esc(s.logic) + '</p>';
   if (!R || !C) return h + '<div class="alert">Your figures appear here once a client is open. <button class="sm" id="gmLoad">Open Files</button></div>' + gmRefHtml(s) + '<div class="gm-dec"><button class="sm" id="gmLearn">Learn this</button></div>';
@@ -31727,20 +31742,22 @@ function courseRender() {
   if (s.view === 'lessons' && !s.intakeDone) h += crsIntakeHtml(s);
   else if (s.view === 'lessons') {
     const hidden = CRS.lessons.length - list.length;
-    h += '<div class="crs-grid"><nav class="crs-list" aria-label="Lessons"><ol>' + list.map(l => '<li class="' + (l === cur ? 'here' : '') + (s.passed[l.id] ? ' done' : '') + '"><button data-crsgo="' + l.id + '"' + (l === cur ? ' aria-current="true"' : '') + '><span class="gm-n">' + (s.passed[l.id] ? '✓' : list.indexOf(l) + 1) + '</span><span>' + esc(l.title) + '</span></button></li>').join('') + '</ol>' +
+    h += '<div class="crs-grid"><nav class="crs-list" aria-label="Lessons"><ol>' + list.map(l => '<li class="' + (l === cur ? 'here' : '') + (s.passed[l.id] ? ' done' : '') + '"><button data-crsgo="' + l.id + '"' + (l === cur ? ' aria-current="true"' : '') + '><span class="gm-n">' + (s.passed[l.id] ? GM_TICK : list.indexOf(l) + 1) + '</span><span>' + esc(l.title) + '</span></button></li>').join('') + '</ol>' +
       (hidden ? '<p class="hint">' + hidden + ' GSTR-9C lessons are hidden: GSTR-9C is not needed here. <a href="#" id="crs9c">Show them</a></p>' : '') + '<p class="hint"><a href="#" id="crsRedo">Change my answers to the five questions</a></p></nav><div class="crs-main">' + (cur ? crsLessonHtml(cur, s, list) : '') + '</div></div>';
   }
   else if (s.view === 'ask') h += crsAskHtml(s);
   else if (s.view === 'gloss') h += crsGlossHtml();
   else if (s.view === 'cheat') h += crsCheatHtml();
   else h += crsRecordHtml(s, list);
+  const hadFocus = box.contains(document.activeElement);
   box.innerHTML = h + '</div>';
   crsWire(box, s, list, cur);
+  if (hadFocus) { const t = box.querySelector('.crs-main h3.crs-t') || box.querySelector('h3.crs-t') || box.querySelector('.crs-dec button'); if (t) { if (/^H3$/.test(t.tagName)) t.setAttribute('tabindex', '-1'); t.focus(); } }
   if (typeof glossMark === 'function') box.querySelectorAll('.crs-body, .crs-goal, .crs-check').forEach(el => glossMark(el));
 }
 function crsWire(box, s, list, cur) {
   box.querySelectorAll('[data-crsv]').forEach(b => b.onclick = () => { const t = crsState(); t.view = b.dataset.crsv; crsSave(t); courseRender(); });
-  box.querySelectorAll('[data-crsgo]').forEach(b => b.onclick = () => { const t = crsState(); t.cur = b.dataset.crsgo; t.view = 'lessons'; crsSave(t); QZ.lid = null; courseRender(); const m = box.querySelector('.crs-main'); if (m) m.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  box.querySelectorAll('[data-crsgo]').forEach(b => b.onclick = () => { const t = crsState(); t.cur = b.dataset.crsgo; t.view = 'lessons'; crsSave(t); QZ.lid = null; courseRender(); const m = box.querySelector('.crs-main'); if (m) m.scrollIntoView({ block: 'start', behavior: SMOOTH() }); });
   box.querySelectorAll('[data-intk]').forEach(b => b.onclick = () => { const t = crsState(); t.intake[b.dataset.intk] = +b.dataset.v; crsSave(t); courseRender(); });
   const st = $('crsStart'); if (st) st.onclick = () => { const t = crsState(); t.intakeDone = Date.now(); crsSave(t); courseRender(); };
   const rd = $('crsRedo'); if (rd) rd.onclick = e => { e.preventDefault(); const t = crsState(); t.intakeDone = 0; crsSave(t); courseRender(); };
@@ -31753,6 +31770,7 @@ function crsWire(box, s, list, cur) {
     const own = QZ.items.filter(x => !x.review); const pass = own.every(x => QZ.picked[QZ.items.indexOf(x)] === x.q.answer);
     t.tries = t.tries || {}; t.tries[l.id] = (t.tries[l.id] || 0) + 1;
     if (pass && !t.passed[l.id]) t.passed[l.id] = { at: Date.now(), tries: t.tries[l.id] };
+    t.cur = l.id; // stay on this lesson to show the answers and the Next lesson button
     crsSave(t); courseRender();
   };
   const ag = $('crsAgain'); if (ag) ag.onclick = () => { QZ.lid = null; courseRender(); };
@@ -31771,7 +31789,7 @@ let ASKI = null;
 function askNlp() { if (askNlp.n) return askNlp.n; try { const W = window.WINK, n = W.winkNLP(W.model); askNlp.n = { nlp: n, its: n.its }; } catch (e) { askNlp.n = null; } return askNlp.n; }
 function askToks(t) {
   t = String(t || '').toLowerCase().replace(/[’']/g, "'");
-  const codes = (t.match(/\b(gstr-?\d+[a-z]?|drc-?\d+|\d{1,2}[a-z]\d?|rule \d+[a-z]?|section \d+(\(\d+\))?|s\.\d+)\b/g) || []).map(x => x.replace(/[\s-]/g, '').replace(/^s\./, 'section'));
+  const codes = (t.match(/\b(gstr-?\d+[a-z]?|drc-?\d+|\d{1,2}[a-z]\d?|rule \d+[a-z]?|section \d+(\(\d+\))?|s\.\d+|table \d{1,2})\b/g) || []).map(x => x.replace(/[\s-]/g, '').replace(/^s\./, 'section'));
   const N = askNlp(); let w = [];
   if (N) { try { w = N.nlp.readDoc(t).tokens().filter(x => x.out(N.its.type) === 'word' && !x.out(N.its.stopWordFlag)).out(N.its.lemma); } catch (e) { w = []; } }
   if (!w.length) w = (t.match(/[a-z]{3,}/g) || []);
@@ -31788,16 +31806,26 @@ function askIndex() {
   const avg = docs.reduce((a, d) => a + d.toks.length, 0) / Math.max(1, docs.length);
   ASKI = { docs, df, avg, N: docs.length }; return ASKI;
 }
+// words that make a question a GST question (lemmas, as askToks makes them); gl: the glossary's own terms
+function askGst() {
+  if (askGst.s) return askGst.s;
+  const gl = new Set(); CRS.reference.glossary.forEach(g => askToks(g.term).forEach(w => gl.add(w)));
+  const s = new Set(askToks('gst gstr itc input credit tax taxes rcm reverse charge hsn sac uqc drc cgst sgst igst cess turnover invoice invoices bill bills claim claimed return returns annual reconciliation reconcile supply supplies supplier suppliers purchase purchases sale sales ledger refund interest fee late penalty audit auditor audited table tables rule rules section notification export exports import imports exempt nil zero rated ecommerce operator tally books amendment amend debit note notes filing file filed portal composition isd advance advances registration gstin pan liability payable paid reversal reverse reclaim lapse lapsed eligible ineligible blocked capital goods services goods rate rates certify certified revise revision due date json utility offline'));
+  gl.forEach(w => s.add(w)); s.gl = gl; askGst.s = s; return s;
+}
 function askFind(q) {
   let t = ' ' + String(q || '').toLowerCase() + ' '; ASK_SYN.forEach(([re, to]) => { t = t.replace(re, m => m + ' ' + to.replace('$1', (m.match(/\d/) || [''])[0])); });
   const I = askIndex(), qt = [...new Set(askToks(t))]; if (!qt.length) return { qt, hits: [] };
-  const hits = I.docs.map(d => { let sc = 0, hit = 0; qt.forEach(w => { const f = d.tf[w]; if (!f) return; hit++; const idf = Math.log(1 + (I.N - I.df[w] + .5) / (I.df[w] + .5)); sc += (/\d/.test(w) ? 1.5 : 1) * idf * f * 2.2 / (f + 1.2 * (.25 + .75 * d.toks.length / I.avg)); }); return { d, sc, cov: hit / qt.length }; })
+  const hits = I.docs.map(d => { let sc = 0, hit = 0; const words = []; qt.forEach(w => { const f = d.tf[w]; if (!f) return; hit++; words.push(w); const idf = Math.log(1 + (I.N - I.df[w] + .5) / (I.df[w] + .5)); sc += (/\d/.test(w) ? 1.5 : 1) * idf * f * 2.2 / (f + 1.2 * (.25 + .75 * d.toks.length / I.avg)); }); return { d, sc, cov: hit / qt.length, hit, words }; })
     .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
   return { qt, hits };
 }
 function askHtml(q) {
   const { qt, hits } = askFind(q), top = hits[0];
-  const ok = top && top.sc >= 4 && top.cov >= 0.34;
+  // refuse off-topic questions: a score bar, at least one GST word in the question, and two matched words unless the
+  // one match is a GST code (has a digit) or a glossary term
+  const gst = qt.filter(w => /\d/.test(w) || askGst().has(w)), one = top && top.hit === 1 && top.words.every(w => /\d/.test(w) || (askGst().gl.has(w) && top.cov >= 0.99));
+  const ok = top && top.sc >= 4 && top.cov >= 0.34 && gst.length > 0 && (top.hit >= 2 || one);
   const ptr = r => crsRef(r) || 'Section 44 and rule 80, CGST; ICAI Technical Guide on GSTR-9 (contents)';
   if (!ok) return '<div class="alert">Not in the course. Read section 44 and rule 80 of the CGST law, and the contents page of the ICAI Technical Guide on GSTR-9 (or GSTR-9C).</div>';
   const seen = new Set(), best = hits.filter(x => x.sc >= top.sc * 0.6 && x.cov >= 0.25).filter(x => { const k = x.d.kind + (x.d.lid || x.d.title); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
