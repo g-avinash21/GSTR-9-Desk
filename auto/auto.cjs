@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.9.5'
+const VERSION = '1.9.6'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 8;
@@ -28,7 +28,8 @@ const DEF = {
     authHint: '/services/auth/',
     annual: 'https://return.gst.gov.in/returns2/auth/annualreturn'
   },
-  loginMinutes: 15,
+  loginMinutes: 1, // login clock: the Edge login window closes when it runs out, so a half-typed login is not left open; +1 minute from the tool (up to loginMaxExtra times)
+  loginMaxExtra: 4,
   jsonMinutes: 30,
   genMinutes: 25,      // files the portal prepares (8A details, HSN): tried again for this long while the rest goes on
   portalProfile: ''    // the portal's own Edge profile (kept between runs); empty = %LOCALAPPDATA%\\GSTR9Desk\\EdgePortal
@@ -37,6 +38,7 @@ function loadConfig() {
   let c = {};
   try { c = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')); } catch (e) {}
   const o = Object.assign({}, DEF, c); o.portal = Object.assign({}, DEF.portal, c.portal || {});
+  if (c.loginMinutes === 15) o.loginMinutes = DEF.loginMinutes; // 15 was the old default copied into config.json; the login clock is now 1 minute
   if (o.clientsRoot && !path.isAbsolute(o.clientsRoot)) o.clientsRoot = path.resolve(HERE, o.clientsRoot);
   if (process.env.G9_PORTAL_BASE) { const b = process.env.G9_PORTAL_BASE; o.portal = { login: b + '/services/login', authHint: '/services/auth/', annual: b + '/returns2/auth/annualreturn' }; }
   if (process.env.G9_TALLY) o.tally = process.env.G9_TALLY;
@@ -697,9 +699,28 @@ async function runPortal(q) {
   try {
     await stepAuto('open', page, async () => { await page.goto(CFG.portal.login, { waitUntil: 'domcontentloaded', timeout: 60000 }); }, 'Open services.gst.gov.in in this Edge window.', async () => /gst\.gov\.in|services\/login/.test(page.url()));
     // login is the person's: wait for the portal to show the logged-in pages
-    setStep('login', 'needs_you', 'In Edge: user name, password, captcha, then OTP. The tool waits ' + CFG.loginMinutes + ' minutes.');
-    const loggedIn = await waitFor(async () => page.url().includes(CFG.portal.authHint) || ctx.pages().some(p => p.url().includes(CFG.portal.authHint)), CFG.loginMinutes * 60000, 1500);
-    if (!loggedIn) { setStep('login', 'failed', 'No login in ' + CFG.loginMinutes + ' minutes.'); throw new Error('Login not completed'); }
+    // login clock: visible in the Edge window and in GSTR-9 Desk; at 0:00 the Edge window is closed so a login page is not left open
+    const L = JOB.login = { deadline: Date.now() + CFG.loginMinutes * 60000, extra: 0, max: CFG.loginMaxExtra };
+    const loginStep = JOB.steps.find(x => x.id === 'login'); if (loginStep) loginStep.deadline = new Date(L.deadline).toISOString();
+    setStep('login', 'needs_you', 'In Edge: user name, password, captcha, then OTP. The login window closes in ' + CFG.loginMinutes + ' minute' + (CFG.loginMinutes > 1 ? 's' : '') + ' (add a minute from GSTR-9 Desk if the OTP is slow).');
+    const isIn = () => page.url().includes(CFG.portal.authHint) || ctx.pages().some(p => p.url().includes(CFG.portal.authHint));
+    const clock = async () => { // a small clock in the corner of the portal page; it does not touch the form
+      const left = Math.max(0, Math.round((L.deadline - Date.now()) / 1000));
+      for (const pg of ctx.pages()) await pg.evaluate(t => { let d = document.getElementById('g9desk-clock'); if (!d) { d = document.createElement('div'); d.id = 'g9desk-clock'; d.setAttribute('aria-live', 'polite'); d.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;pointer-events:none;font:600 20px/1.2 system-ui,sans-serif;padding:10px 14px;border-radius:12px;background:#111;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25);font-variant-numeric:tabular-nums'; document.documentElement.appendChild(d); } d.textContent = 'Login closes in ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); d.style.background = t <= 15 ? '#b42318' : '#111'; }, left).catch(() => {});
+    };
+    let loggedIn = false;
+    while (!loggedIn) {
+      if (JOB.cancel) throw new Error('Stopped');
+      if (isIn()) { loggedIn = true; break; }
+      if (Date.now() >= L.deadline) break;
+      await clock(); await sleep(1000);
+    }
+    for (const pg of ctx.pages()) await pg.evaluate(() => { const d = document.getElementById('g9desk-clock'); if (d) d.remove(); }).catch(() => {});
+    if (!loggedIn) {
+      setStep('login', 'failed', 'Login not finished in time, so the Edge login window was closed. Press Start again when you have the OTP handy.');
+      await ctx.close().catch(() => {});
+      throw new Error('Login not completed in time; login window closed');
+    }
     setStep('login', 'done');
     await page.waitForLoadState('domcontentloaded').catch(() => {});
     // identity: the GSTIN shown on the logged-in pages must be the client's
@@ -936,6 +957,7 @@ function serve() {
         case '/quit': send(res, 200, { ok: true }); log('closing: asked to stop'); setTimeout(() => process.exit(0), 300); return;
         case '/portal/have': { const g = String((body && body.gstin) || '').toUpperCase(), fy = (body && body.fy) || ''; return send(res, 200, { have: portalHave(clientDir((body && body.name) || g, g, fy), g) }); }
         case '/portal/job': return send(res, 200, { job: jobView() });
+        case '/portal/login-extra': { const L = JOB && JOB.login; if (!L || !JOB.steps.some(x => x.id === 'login' && x.status === 'needs_you')) return send(res, 409, { error: 'No login is waiting' }); if (L.extra >= L.max) return send(res, 409, { error: 'No more time can be added', job: jobView() }); L.extra++; L.deadline = Math.max(L.deadline, Date.now()) + 60000; const st = JOB.steps.find(x => x.id === 'login'); st.deadline = new Date(L.deadline).toISOString(); st.extra = L.extra; st.maxExtra = L.max; return send(res, 200, { job: jobView() }); }
         case '/portal/skip': if (JOB) JOB.skip = body.step || JOB.waiting; return send(res, 200, { job: jobView() });
         case '/portal/stop': if (JOB) { JOB.cancel = true; if (JOB.ctx) JOB.ctx.close().catch(() => {}); } return send(res, 200, { job: jobView() });
         case '/portal/files': {
