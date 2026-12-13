@@ -1010,7 +1010,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 13 Dec 2026, 11:44 pm IST (verification fixes)</span>
+        <span class="cd-date">Last updated 13 Dec 2026, 11:47 pm IST (verification fixes)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -30628,7 +30628,7 @@ const EZ = [
   ['c-7g', 'Taxable sales in the P&L and in GSTR-9 do not agree.', 'Same as above, for taxable sales only.', 'This usually clears once 5A is filled. Otherwise write the reason in Table 8 of GSTR-9C.'],
   ['c-12a', 'Credit as per books is not given for GSTR-9C.', '9C compares the credit in the books with the credit claimed.', 'Usually filled from Tally by itself. Otherwise type the credit after reversals (net of the Input CGST + SGST + IGST ledger totals in 12A.'],
   ['c-12f', 'Credit in the books and credit in GSTR-9 do not agree.', 'More credit claimed than in the books can lead to a demand; more credit in the books than claimed is credit not taken, with no tax.', 'Write the reason in Table 13 of GSTR-9C. Only an unexplained excess claim goes to Table 16.'],
-  ['c-9r', 'Tax by rate in GSTR-9C does not add up to tax paid.', 'Tax by rate must add up to the tax actually paid.', 'Check the rate rows in Table 9 of GSTR-9C.'],
+  ['c-9r', 'Tax by rate in GSTR-9C does not add up to the tax payable in GSTR-9.', 'Tax by rate should add up to Table 9 payable plus differential tax paid in Table 14 (instruction to GSTR-9C Table 9Q).', 'Check the rate rows in Table 9 of GSTR-9C.'],
   ['b-out', 'Tax in Tally (sales + reverse charge) is not the same as GSTR-9 Table 4 (sales + reverse charge 4G).', 'If the books show more tax than you paid, the shortfall is payable with interest. Reverse-charge tax is paid in cash only (s.49(4)).', 'In Tally: find RCM bills that are in no GSTR-3B, and GSTR-1 > Not Uploaded / Modified after upload. If tax was short, pay it with DRC-03 before filing.'],
   ['b-itc', 'Credit in Tally is not the same as credit in GSTR-3B.', 'Credit in the books not claimed by 30 November after the year lapses (section 16(4)).', 'Small gaps can be left with a reason. Credit you missed may still be in next year\'s returns (8C and 13).'],
   ['b-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
