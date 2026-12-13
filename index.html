@@ -1001,7 +1001,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 13 Dec 2026, 9:40 pm IST</span>
+        <span class="cd-date">Last updated 13 Dec 2026, 11:00 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -31393,7 +31393,7 @@ const GM = [
     ref: { tg: '9', p: 28 }, chk: /^(a-9c?$|tb-44|lf$)/, fix: { tab: 1, at: 'metabar' },
     fig: (R, C) => { const due = GE2.dueDate(gmFY(C)), lf = R.lf || {};
       return gmF('Turnover of this GSTIN (5N)', gmMoney(R.turnover), 'GSTR-9 Table 5N, from GSTR-1') + gmF('GSTR-9', R.need9 ? '<b>Required</b>' : 'Optional (up to ₹2 crore)', 'If other GSTINs share the PAN, add their turnover') + gmF('GSTR-9C', R.need9c ? '<b>Required</b>' : 'Not required (up to ₹5 crore)', 'Rule 80(3)') +
-        gmF('Due date', due ? due.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'year not known', 'Rule 80(1)') + gmF('Late fee so far', lf.total ? gmMoney(lf.total) + ' (' + lf.days + ' days)' : C.filingDate ? 'nil' : 'type the filing date on the metabar', 'Section 47(2)'); } }] },
+        gmF('Due date', due ? due.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'year not known', 'Rule 80(1)') + gmF('Late fee so far', lf.total ? gmMoney(lf.total) + ' (' + lf.days + ' days)' : 'nil', 'Section 47(2); counted to the filing date on the metabar'); } }] },
   { id: 'files', t: 'Collect the files', steps: [{ id: 'files', t: 'The files, and where each one is on the portal', lesson: 'L02', tut: 'portal',
     why: 'The tool can check only what it can read. Each missing file leaves a table compared with zero.',
     logic: 'Portal summaries give what was filed. Tally gives what the books say. Next year\'s GSTR-2B and GSTR-3B give this year\'s bills claimed late (8C and 13).',
@@ -31485,7 +31485,7 @@ const GM = [
     why: 'GSTR-9 cannot be revised. Read it once more against the files before it leaves this PC.',
     logic: 'Double-check reads back the upload file and adds the form up again. Senior review says how strong each figure\'s evidence is.',
     law: 'Section 44 (no revision); ICAI guide, points before filing', ref: { tg: '9', p: 32 }, chk: /^(dc-)/, fix: { tab: 5, at: 'dcBox' },
-    fig: R => gmF('Double-check', R.dc ? (R.dc.bad ? '<b>' + R.dc.bad.length + ' of ' + R.dc.n + ' do not agree</b>' : 'all ' + R.dc.n + ' agree') : 'not run', 'Upload file vs screen') + gmF('Still to fix', String(R.checks.filter(x => x.sev === 'fix').length), 'Checks tab') + gmF('Senior review', R.senior ? esc(R.senior[0]) : '–', 'Output tab') }] },
+    fig: R => gmF('Double-check', R.dc ? (+R.dc.bad ? '<b>' + (+R.dc.bad) + ' of ' + R.dc.n + ' do not agree</b>' : 'all ' + R.dc.n + ' agree') : 'not run', 'Upload file vs screen') + gmF('Still to fix', String(R.checks.filter(x => x.sev === 'fix').length), 'Checks tab') + gmF('Senior review', R.senior ? esc(R.senior[0]) : '–', 'Output tab') }] },
   { id: 'file', t: 'File on the portal', steps: [{ id: 'file', t: 'Upload and file (the tool never files)', lesson: 'L20', tut: 'file',
     why: 'Filing is yours, with DSC or EVC. The order matters: DRC-03, then GSTR-9, then GSTR-9C.',
     logic: 'GSTR-9: GSTR-9 Offline Tool > open this JSON > generate > portal GSTR-9 tile > PREPARE OFFLINE > Upload. Then PREPARE ONLINE > read the draft PDF > FILE GSTR-9. GSTR-9C: GSTR-9C tile > PREPARE OFFLINE > Upload the 9C JSON with the audited accounts > file.',
