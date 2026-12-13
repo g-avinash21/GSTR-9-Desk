@@ -64,6 +64,10 @@ def load_master(skip_flagged=True):
 
 class Model:
     def __init__(self, rows, guards):
+        if not rows:
+            # the repository ships no item lists (they came from client files); the user adds their own to data/
+            raise SystemExit('No item list in data/ yet. Add a CSV with columns item,hsn,source (for example from your own '
+                             'invoices, or `python hsn_feeder.py learn confirmed.csv`), then run again.')
         from sklearn.feature_extraction.text import TfidfVectorizer
         self.rows, self.guards = rows, guards
         self.vec = TfidfVectorizer(analyzer='char_wb', ngram_range=(2, 5), sublinear_tf=True)
