@@ -1010,7 +1010,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 13 Dec 2026, 11:39 pm IST (verification fixes)</span>
+        <span class="cd-date">Last updated 13 Dec 2026, 11:44 pm IST (verification fixes)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -31548,7 +31548,7 @@ const GM = [
   { id: 'pay', t: 'Pay first (DRC-03)', steps: [{ id: 'pay', t: 'Pay any shortfall before filing', lesson: 'L20', tut: 'pay',
     why: 'GSTR-9 pays no tax or interest (only its late fee is paid at filing). Tax found short is paid by DRC-03 first, with interest.',
     logic: 'Each line comes from one comparison: books vs Table 4, Table 9 payable vs paid, Tables 10/14, 9C Tables 11 and 16. Lines can overlap, so there is no grand total.',
-    law: 'Rule 142(2); section 73(5); interest section 50(1); late fee section 47(2). ' + DRC_PAY, ref: { tg: '9', p: 34 }, chk: /^(o-short|b-out)/, fix: { drc: 1 },
+    law: 'Rule 142(2); section 73(5); interest section 50(1); late fee section 47(2). ' + DRC_PAY.replace(/\.$/, ''), ref: { tg: '9', p: 34 }, chk: /^(o-short|b-out)/, fix: { drc: 1 },
     fig: R => { const L = GE2.drcList(R); return L.length ? L.map(x => gmF(x.what + ' (' + x.head + ')', gmMoney(x.amt), 'Pay only if: ' + x.cond)).join('') : gmF('DRC-03 lines', 'none', 'No comparison shows tax to pay'); } }] },
   { id: 'review', t: 'Review and export', steps: [{ id: 'review', t: 'Double-check, then download', lesson: 'L20', tut: 'senior',
     why: 'GSTR-9 cannot be revised. Read it once more against the files before it leaves this PC.',
