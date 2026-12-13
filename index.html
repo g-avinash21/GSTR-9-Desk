@@ -288,16 +288,7 @@ table.plist td:nth-child(2) { text-align: left; }
 #printReport .rp-sign { margin-top: 26px; }
 #printReport .rp-sign td { border: 0; text-align: left; font-size: 9pt; padding-right: 20px; }
 #printReport .rp-disc { margin-top: 12px; font-size: 7.4pt; color: #333; border-top: .5px solid #999; padding-top: 5px; }
-body.print-manual #printReport .rp-man section { page-break-inside: avoid; }
 table.year th:nth-child(2), table.year th:nth-child(7), table.year td:nth-child(7), table.files th:nth-child(2), table.files th:nth-child(3), table.plist th:nth-child(2) { text-align: left; }
-#printReport .rp-man .man-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
-#printReport .rp-man .man-flow > div { border: 1px solid #000; border-radius: 6px; padding: 6px; background: #fff !important; }
-#printReport .rp-man .man-flow > div::before { background: #000 !important; }
-#printReport .rp-man .man-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: 8.6pt; }
-#printReport .rp-man h4 { font-size: 10pt; margin: 8px 0 3px; }
-#printReport .rp-man * { color: #000 !important; }
-#printReport .rp-man .card-title { display: none; }
-#printReport .rp-man section { page-break-inside: avoid; }
 
 .concept { font-size: 11px; color: var(--rail-ink); padding: 0 2px; letter-spacing: .02em; }
 @media (max-width: 1080px) { .concept { display: none; } }
@@ -824,7 +815,6 @@ tr.ez-hit > td:first-child { box-shadow: inset 3px 0 0 var(--warn, #f59e0b); }
 .tut-b { padding: 0 16px 14px 46px; font-size: 14px; line-height: 1.55; }
 .tut-miss { background: var(--warn-bg); border-radius: 8px; padding: 8px 10px; }
 .tut-list li { margin: 4px 0; } .tut-gl dt { font-weight: 650; margin-top: 8px; } .tut-gl dd { margin: 2px 0 0; color: var(--mut); }
-.man-old > summary { cursor: pointer; }
 /* Practice coach */
 #coach { position: fixed; right: 20px; bottom: 96px; width: min(420px, calc(100vw - 40px)); max-height: 70vh; overflow: auto; z-index: 900; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px rgba(15, 23, 42, .25); padding: 16px 18px; font-size: 14px; line-height: 1.5; }
 #coach h3 { margin: 8px 0 8px; font-size: 17px; }
@@ -838,6 +828,22 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
 .demo-cta { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
 @media print { #coach { display: none; } }
 .pack-card { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+
+/* ---------- Round 2B: Advanced folds, DRC-03 card (variables only; see design.md) ---------- */
+details.adv { padding: 12px 16px; }
+details.adv > summary, details.adv-in > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink2); padding: 4px 0; }
+details.adv > summary .hint, details.adv-in > summary .hint { font-weight: 400; margin-left: 6px; }
+details.adv[open] > summary { margin-bottom: 12px; }
+details.adv-in { margin-top: 10px; font-size: 12.5px; }
+details.adv-in .row { margin-top: 8px; gap: 8px; align-items: center; }
+.drc-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.drc-t th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--mut); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.drc-t td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line2); vertical-align: top; color: var(--ink2); }
+.drc-t td.r, .drc-t th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drc-t td.r { color: var(--ink); font-weight: 600; }
+.drc-t small { display: block; color: var(--mut); font-size: 11.5px; margin-top: 2px; }
+.drc-why { margin: 0 0 12px; font-size: 13px; color: var(--ink2); }
+.chk-drc { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink2); }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -864,7 +870,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 13 Dec 2026, 9:40 pm IST (reasons drive the 9C checks; DRC-03 and Rules used sheets)</span>
+        <span class="cd-date">Last updated 13 Dec 2026, 9:40 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -916,13 +922,13 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
             <div class="row" style="margin-top:12px">
               <button id="btnPickFolder" class="p">Choose client folder</button>
               <button id="btnPickFiles">Choose files</button>
-              <button id="btnPickYear" title="A folder that holds one sub-folder per client">Open a year folder (all clients)</button>
               <button id="btnRescan" class="hide" title="Read the remembered folder again">Re-read folder</button>
               <input type="file" id="pickFiles" multiple class="hide" accept=".pdf,.xlsx,.xls,.json,.csv,.zip,.xml">
               <input type="file" id="pickFolder" webkitdirectory multiple class="hide">
               <input type="file" id="pickYear" webkitdirectory multiple class="hide">
             </div>
             <div class="hint" style="margin-top:8px">Folder layout is up to you: one folder per client is enough. <a href="#" id="lnkTemplate">Download a ready folder layout</a> with a note in each folder of what goes in it.</div>
+            <details class="adv-in"><summary>Advanced</summary><div class="row"><button id="btnPickYear" class="sm" title="A folder that holds one sub-folder per client">Open a year folder (all clients)</button><span class="hint">For the office: lists every client of a year with turnover and what is missing.</span></div></details>
           </div>
           <div class="side-note">
             <div class="lead">What the folder needs</div>
@@ -972,7 +978,6 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
       <div class="card">
         <div class="hero"><div class="ring" id="chkRing"></div><div><p class="hero-label">Before filing</p><div class="big" id="chkHero">—</div><div class="hint" id="chkSub"></div><div class="filters" id="chkFilter"><button class="sm on" data-f="all">All</button><button class="sm" data-f="fix">Fix</button><button class="sm" data-f="check">Check</button><button class="sm" data-f="info">Info</button></div></div></div>
         <div id="chkList"></div>
-        <div class="hint" style="margin-top:12px">Something looks wrong in the tool itself? <button id="btnDiag2">Export diagnostic file</button> GSTIN, PAN and client name are hidden in it, so it can be shared for help.</div>
       </div>
     </section>
 
@@ -987,6 +992,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
       <div id="trailBox"></div>
       <div id="srBox"></div>
       <div id="dcBox"></div>
+      <div id="drcBox"></div>
       <div class="card">
         <div class="card-title">Take it out</div>
         <div class="out-grid">
@@ -994,12 +1000,15 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
           <div class="out-i"><b>GSTR-9C upload file <span class="ob ob-p">Portal upload</span></b><span>JSON in the format of the GSTN GSTR-9C Offline Utility (v2.9, FY 2024-25 onwards). On the portal: Annual Return &gt; GSTR-9C tile &gt; PREPARE OFFLINE &gt; Upload. To look at it first, open it in the GSTN utility.</span><button id="btnJson9c">Download GSTR-9C JSON</button></div>
           <div class="out-i"><b>GSTR-9 file for the GSTN offline tool <span class="ob ob-p">Portal upload</span></b><span>Saves typing on the portal. In the free GSTR-9 Offline Tool (v2.2): Open downloaded GSTR-9 JSON file &gt; choose this file &gt; Validate sheets &gt; Generate JSON file to upload. Then GSTR-9 tile &gt; PREPARE OFFLINE &gt; Upload. Check the tool's sheets before you upload; 6A, 8A and 9 are taken from the portal anyway.</span><button id="btnJson9">Download GSTR-9 JSON</button></div>
           <div class="out-i"><b>Working paper <span class="ob ob-r">Review · A4</span></b><span>A4, black on white: GSTR-9 tables, the checks, GSTR-9C and sign-off lines. Choose "Save as PDF" to keep a copy.</span><button id="btnPrint2">Print</button></div>
+        </div>
+      </div>
+      <details class="card adv" id="outAdv"><summary>Advanced <span class="hint">sign-off seal, Tally add-on, diagnostic file</span></summary>
+        <div class="out-grid">
           <div class="out-i"><b>Finalise &amp; Seal <span class="ob ob-s">Sign-off</span></b><span>Locks this client's figures with a SHA-256 fingerprint of the GSTIN, year and key GSTR-9 / 9C totals. Printed on the working paper. Reopen keeps a history.</span><div id="sealBox"></div></div>
           <div class="out-i"><b>Tally add-on (TDL) <span class="ob">Optional</span></b><span>Not needed with Auto mode: the helper sends the same instructions to Tally by itself. Use it to export by hand: load it in TallyPrime (F1 Help &gt; TDLs &amp; Add-ons), open the three "GSTR-9 Desk" reports on the Gateway, F2 for 1 April to 31 March, Alt+E as XML into the client's folder. Read-only: it only adds reports.</span><button id="btnTdl" class="sec">Download GSTR9-Desk.tdl</button></div>
           <div class="out-i"><b>Diagnostic file <span class="ob">Support</span></b><span>For when the tool misbehaves: files read, checks, totals and self-test results, with GSTIN, PAN and names hidden.</span><button id="btnDiag">Export diagnostic file</button></div>
-          <div class="out-i"><b>Backup <span class="ob">Carry over</span></b><span>Saves the figures read and everything you typed, so another PC can carry on without the PDFs.</span><button id="btnSave2">Save backup</button></div>
         </div>
-      </div>
+      </details>
       <div class="card">
         <div class="card-title">Portal entry list <span class="badge">Only the cells to change on the portal, table by table</span></div>
         <div id="portalList"></div>
@@ -1009,7 +1018,6 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
     <!-- 6 GUIDE -->
     <section id="p6" class="page hide">
       <div id="tutBody"></div>
-      <details class="card man-old"><summary><b>How the tool works inside</b> (for the curious)</summary><div id="manual"></div></details>
     </section>
 
     <section id="p7" class="page hide"><div id="hbBody"></div></section>
@@ -26473,7 +26481,7 @@ function localISO(d) { d = d || new Date(); return d.getFullYear() + '-' + Strin
 const USER_KEYS = ['adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6', 'itcyr', 'amdnx', 'reconDone'];
 function userKey(C) { return 'g9desk:' + (C.gstin || C.folder) + ':' + C.fy; }
 const HSNDB_KEY = C => 'g9:hsndb:' + userKey(C);
-function hsnDbFileNote(C) { if (!C.files || C.files.some(f => f.kind === 'HSNDB' && f.kept)) return; C.files.push({ name: 'HSN database (loaded on the GSTR-9C tab)', kind: 'HSNDB', label: 'HSN database', used: 'used', kept: 1, note: 'Kept for this GSTIN and year, and put back after Read again. Table 17 lines come from it.' }); }
+function hsnDbFileNote(C) { if (!C.files || C.files.some(f => f.kind === 'HSNDB' && f.kept)) return; C.files.push({ name: 'HSN database (loaded earlier)', kind: 'HSNDB', label: 'HSN database', used: 'used', kept: 1, note: 'Kept for this GSTIN and year, and put back after Read again. Table 17 lines come from it.' }); }
 // after a (re)read: put back the HSN database the user loaded earlier, unless the folder itself has one
 function hsnDbRestore(C) { if (!C || C.demo || (C.HSN && C.HSN.via === 'database')) return; const j = LS.get(HSNDB_KEY(C), null); if (!j || !j.months) return; try { applyHsnDb(C, JSON.parse(JSON.stringify(j))); hsnDbFileNote(C); } catch (e) { console.error(e); } }
 function loadUser(C) { const u = JSON.parse(JSON.stringify(LS.get(userKey(C), {}) || {})); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
@@ -26541,6 +26549,7 @@ async function intake(list, opts) {
       if (!other.length) {
         const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
         C2.key = open.key; loadUser(C2); hsnDbRestore(C2); APP.clients[C2.key] = C2;
+        { const db = recs.find(r => r.kind === 'HSNDB' && (!r.fy || r.fy === C2.fy)); if (db && !C2.demo) { try { LS.set(HSNDB_KEY(C2), db.data); } catch (e) {} } }
         openClient(C2.key);
         const got = C2.files.filter(f => recs.some(r => r.name === f.name));
         const t = got.map(f => esc(f.name) + ' (' + esc(f.label || f.note || f.kind) + ')').join(', ');
@@ -26949,6 +26958,8 @@ function panel45(R) {
     // nothing to decide: one quiet line, the controls stay one click away
     return '<details class="panel quiet"><summary><b>Taxable and exempt split:</b> no change. GSTR-1 shows ₹' + fmt(tb.valDiff) + ' more taxable value than GSTR-3B with the same tax; ' + (bm.small ? 'too small to matter, Table 4 stays as filed in GSTR-1.' : 'the Tally books show no exempt / nil / non-GST sales, so nothing is moved.') + ' <span class="hint">Change</span></summary>' + panel45Controls(c, mode) + '</details>';
   }
+  if (Math.abs(tb.valDiff) <= 1000 && tb.taxAgrees !== false && !(bm && bm.applied) && mode === 'auto' && !c.from45 && !c.to45)
+    return '<details class="panel quiet"><summary><b>Taxable and exempt split:</b> ' + msg + ' Nothing to move. <span class="hint">Advanced: change how the split is made</span></summary>' + panel45Controls(c, mode) + '</details>';
   const applied = bm && bm.applied ? '<div style="margin-top:6px"><b>Applied:</b> ₹' + fmt(bm.moved) + ' moved out of ' + Object.entries(bm.took).map(([k, x]) => k + ' (₹' + fmt(x) + ')').join(' and ') + ' into ' + (bm.toNon ? '5F (₹' + fmt(bm.toNon) + ')' + (bm.rest ? ' and ' : '') : '') + (bm.rest ? bm.to + ' (₹' + fmt(bm.rest) + ')' : '') + '.</div>' : '';
   return '<div class="panel' + (tb.taxAgrees && tb.valDiff > 1000 ? ' warn' : '') + '"><h4>Taxable and exempt split</h4>' + msg + applied +
     panel45Controls(c, mode) + '</div>';
@@ -27120,6 +27131,7 @@ function renderC9() {
   // Table 5
   h += '<div class="card"><div class="card-title">Pt II · Table 5 · Reconciliation of gross turnover ' + refLink({ tg: '9C', p: 26 }, 'Reconciliation of gross turnover') + '</div><div class="row" style="margin-bottom:10px"><label style="margin:0">Act under which accounts are audited</label><select data-c9act style="max-width:260px"><option' + ((in9.act || 'INCOME TAX ACT 1961') === 'INCOME TAX ACT 1961' ? ' selected' : '') + '>INCOME TAX ACT 1961</option><option' + (in9.act === 'COMPANIES ACT 2013' ? ' selected' : '') + '>COMPANIES ACT 2013</option><option' + (in9.act === 'LLP ACT 2008' ? ' selected' : '') + '>LLP ACT 2008</option></select></div><table class="c9 g9"><colgroup><col style="width:46px"><col><col style="width:180px"></colgroup><tbody>';
   GE2.T5KEYS.forEach(([k, key, label, sg]) => {
+    if (k === 'G' && C.fy !== '2017-18') return; // April to June 2017 only exists in FY 2017-18; stays 0 in the upload file
     const auto = k === 'A' && (in9.t5.A === undefined || in9.t5.A === '');
     h += '<tr><td>' + k + '</td><td class="nm">' + esc(label) + (C9WHY[k] && k !== 'A' ? '<small class="why-in">' + esc(C9WHY[k]) + '</small>' : '') + (k === 'A' ? '<small>' + (c.t5.Asource === 'tax audit report' ? 'From the tax audit report (Form 3CD clause 40, signed ' + esc(C.TAR.signed || '') + '): ₹' + fmt(C.TAR.turnover) + '. Type to change.' : c.t5.Asource === 'financial statements' ? 'From the financial statements: ₹' + fmt(C.FS.sales) + '. Type to change.' : /^scanned/.test(c.t5.Asource) ? 'Read from the scanned P&L: ₹' + fmt(C.FS.scanSales) + ', the same as ' + esc(c.t5.scanWith) + ' to the rupee, so no digit was misread. Type to change.' : c.t5.Asource === 'tally books' ? 'From the Tally books (Sales Accounts, not yet audited): ₹' + fmt(c.t5.A) + '. Replace with the audited figure when the tax audit report is filed.' : c.t5.Asource === 'missing' ? (C.FS && C.FS.scanSales ? 'Read from a scanned copy: ₹' + fmt(C.FS.scanSales) + '. Not filled in, because a scanner can misread digits: check the signed accounts and type it.' : 'Not found. Type the sales as per the audited profit and loss account (for this GSTIN).') : 'Typed') + '</small>' : '') + (c.t5.carried && c.t5.carried[k] ? '<small>From last year\'s GSTR-9C (closing ' + (k === 'B' ? 'unbilled revenue, 5H' : 'advances, 5C') + '): ₹' + fmt(c.t5[k]) + '. Type to change.</small>' : '') + '</td><td>' + (k === 'A' ? inp('t5.A', in9.t5.A, auto && C.FS && C.FS.sales ? fmt(C.FS.sales) : '') : inp('t5.' + k, in9.t5[k], c.t5.carried && c.t5.carried[k] ? fmt(c.t5[k]) : '')) + '</td></tr>';
   });
@@ -27129,7 +27141,7 @@ function renderC9() {
     [['A', 'Annual turnover after adjustments (5P)', c.t7.A], ['B', 'Value of exempted, nil rated, non-GST and no-supply turnover (books)', c.t7.B, 0, 1], ['C', 'Zero rated supplies without payment of tax (books)', c.t7.C, 0, 1], ['D', 'Supplies on which tax is paid by the recipient on reverse charge (books)', c.t7.D, 0, 1], ['D1', 'Supplies on which e-commerce operator pays tax u/s 9(5) (books)', c.t7.D1, 0, 1], ['E', 'Taxable turnover as per adjustments (A−B−C−D−D1)', c.t7.E, 1], ['F', 'Taxable turnover as per GSTR-9 (4N − 4G − 4G1 + 10 − 11)', c.t7.F, 1], ['G', 'Unreconciled taxable turnover (F − E)', c.t7.G, 1]].map(([k, l, x, s, ty]) => '<tr' + (s ? ' class="sub"' : '') + '><td>' + k + '</td><td class="nm">' + esc(l) + (ty ? '<small>' + (c.t7.typed && c.t7.typed[k] ? 'Typed from the books.' : 'From GSTR-9 Table 5 (₹' + fmt((c.t7.def || {})[k]) + ') — replace with books.') + '</small>' : '') + '</td><td class="' + (k === 'G' && Math.abs(x) > 1 ? 'difp' : '') + '">' + (ty ? inp('t7.' + k, (in9.t7 || {})[k], fmt((c.t7.def || {})[k])) : fmt(x)) + '</td></tr>').join('') + '</tbody></table>' + rsnBox('t8', 'Table 8 · Reasons for un-reconciled taxable turnover', in9) + '</div>';
   // Table 9
   const rows9 = c.t9.rows;
-  h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9hdb">Load HSN database (JSON)</button><input type="file" id="c9hdbf" accept=".json" class="hide"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (R.hs ? (R.S.HSN && R.S.HSN.via === 'database' ? 'HSN database loaded. Rows come by rate from the sales ledgers when the HSN lines cover under 95% of Table 4, else from the HSN lines; reverse charge from Table 4G.' : 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.') : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
+  h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (R.hs ? (R.S.HSN && R.S.HSN.via === 'database' ? 'HSN database loaded. Rows come by rate from the sales ledgers when the HSN lines cover under 95% of Table 4, else from the HSN lines; reverse charge from Table 4G.' : 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.') : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
     rows9.map((r, i) => '<tr><td><select data-r9="' + i + '" data-f="desc">' + GE2.RATES9.map(([d, l]) => '<option value="' + d + '"' + (d === r.desc ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' + (r.from ? '<div class="mini">' + esc(r.from) + '</div>' : '') + '</td>' + ['val', 'cgst', 'sgst', 'igst', 'cess'].map(f => '<td><input type="number" step="0.01" data-r9="' + i + '" data-f="' + f + '" value="' + (r[f] ? R2(r[f]) : '') + '"></td>').join('') + '<td><button class="sm" data-r9del="' + i + '">×</button></td></tr>').join('') +
     '<tr class="sub"><td>P Total</td><td></td><td>' + fmt(c.t9.P.cgst) + '</td><td>' + fmt(c.t9.P.sgst) + '</td><td>' + fmt(c.t9.P.igst) + '</td><td>' + fmt(c.t9.P.cess) + '</td><td></td></tr><tr class="sub"><td>Q GSTR-9 Table 9</td><td></td><td>' + fmt(c.t9.Q.cgst) + '</td><td>' + fmt(c.t9.Q.sgst) + '</td><td>' + fmt(c.t9.Q.igst) + '</td><td>' + fmt(c.t9.Q.cess) + '</td><td></td></tr><tr class="sub"><td>R (Q − P)</td><td></td>' + ['cgst', 'sgst', 'igst', 'cess'].map(x => '<td class="' + (Math.abs(c.t9.R[x]) > 1 ? 'difp' : '') + '">' + fmt(c.t9.R[x]) + '</td>').join('') + '<td></td></tr></tbody></table></div>' + rsnBox('t10', 'Table 10 · Reasons for un-reconciled payment of tax', in9) + '</div>';
   // Table 12
@@ -27159,7 +27171,6 @@ function wireC9() {
   const take9 = () => { if (!in9.t9rows || !in9.t9rows.length) in9.t9rows = R.c9.t9.rows.map(r => Object.assign({}, r, { from: '' })); };
   box.querySelectorAll('[data-r9]').forEach(inp => inp.onchange = () => { take9(); const i = +inp.dataset.r9, f = inp.dataset.f; in9.t9rows[i][f] = f === 'desc' ? inp.value : R2(inp.value); changed('c9'); });
   box.querySelectorAll('[data-r9del]').forEach(b => b.onclick = () => { take9(); in9.t9rows.splice(+b.dataset.r9del, 1); if (!in9.t9rows.length) in9.t9rows = [{ desc: '18', val: 0 }]; changed('c9'); });
-  if ($('c9hdb')) { $('c9hdb').onclick = () => $('c9hdbf').click(); $('c9hdbf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; loadHsnDbFile(f); }; }
   if ($('c9add')) $('c9add').onclick = () => { take9(); in9.t9rows.push({ desc: '18', val: 0 }); changed('c9'); };
   if ($('c9auto')) $('c9auto').onclick = () => { delete in9.t9rows; changed('c9'); };
   const take14 = () => { if (!in9.t14 || !in9.t14.length) in9.t14 = R.c9.t14.items.map(r => ({ code: r.code, val: r.val, itc_amt: r.itc_amt, itc_avail: r.itc_avail })); };
@@ -27170,13 +27181,15 @@ function wireC9() {
 }
 
 /* ---------- 5 Output: what to type on the portal ---------- */
+// filled by the portal and not editable there (6A from GSTR-3B, 8A from GSTR-2B): never listed as "Enter"
+const PORTAL_LOCKED = new Set(['6A', '8A']);
 function renderPortalList() {
   const R = APP.R, box = $('portalList');
   if (!R) { box.innerHTML = '<p class="hint">Load a client first.</p>'; return; }
   const p9 = R.S.G9 && !R.S.G9.filed ? R.S.G9.v : null;
   const L = [];
   GE.ROWS.forEach(([key]) => {
-    const d = GE.ROWMAP[key]; if (SUBTOT.has(key) || d.sum) return;
+    const d = GE.ROWMAP[key]; if (SUBTOT.has(key) || d.sum || PORTAL_LOCKED.has(key)) return;
     const v = R.rows[key];
     d.heads.forEach(h => {
       const now = R2(v[h]), was = p9 && p9[key] ? R2(p9[key][h]) : null;
@@ -27188,6 +27201,7 @@ function renderPortalList() {
   if (p9) ['9A', '9B', '9C', '9D', '9E', '9F'].forEach(k => { if (p9[k] && Math.abs((p9[k].payable || 0) - t9[k].payable) > 0.5) L.push([k, 'payable', p9[k].payable, t9[k].payable]); });
   box.innerHTML = (p9 ? '<p class="hint">Compared with the GSTR-9 system computed summary. Every other cell can stay as the portal filled it.</p>' : '<p class="hint">No portal draft was loaded, so this lists the cells the portal does not fill and the cells the tool or you changed.</p>') +
     (L.length ? '<table class="plist"><thead><tr><th>Table</th><th>Description</th><th>Column</th><th>Portal shows</th><th>Enter</th></tr></thead><tbody>' + L.map(([k, h, was, now]) => '<tr><td>' + esc(k.replace('_', ' ')) + '</td><td>' + esc(((GE.ROWMAP[k] || {}).label || '').slice(0, 80)) + (TYPE(k) ? ' · ' + TYPE(k) : '') + '</td><td>' + esc(HD[h] || 'Tax payable') + '</td><td>' + (was === null ? '–' : fmt(was, false)) + '</td><td><b>' + fmt(now, false) + '</b></td></tr>').join('') + '</tbody></table>' : '<div class="alert ok">Nothing to change on the portal.</div>') +
+    '<p class="hint">6A and 8A are filled by the portal and cannot be typed there. If yours differ, see Checks. Table 9 "paid" columns also come from GSTR-3B.</p>' +
     '<p class="hint">GSTR-9 cannot be revised after filing. Pay any DRC-03 amount first, then file GSTR-9, then GSTR-9C (upload the JSON).</p>';
 }
 
@@ -27813,26 +27827,6 @@ function printReport() {
 
 /* ---------- guide ---------- */
 const DISCLAIMER = 'GSTR-9 Desk is a free working aid. It reads the GST portal summaries and your books and suggests figures; it does not file anything. The law and the portal change: check every figure against the books, the portal and the current notifications before filing. Everything runs inside this file on this computer; nothing is sent anywhere. References are to the ICAI Technical Guides on GSTR-9 (4th edition) and GSTR-9C (3rd edition), November 2026, free from idtc.icai.org. Concept by Avinash G. Code written with Claude (Anthropic). MIT licence.';
-function renderManual() {
-  $('manual').innerHTML = '<div class="card-title">How GSTR-9 Desk works <button class="sm" id="btnPrintManual">Print the guide</button></div>' +
-    '<p class="man-lead">Three PDFs from the portal give almost every figure. The tool fills GSTR-9 the way the portal does, fixes the usual mismatches, shows each one with the money involved, and gives you an Excel working with formulas and the GSTR-9C upload file. You type only what the portal and the books cannot tell.</p>' +
-    '<div class="man-flow"><div><b>Download</b><span>Three PDFs from the GSTR-9 page, or the GSTR-9 JSON (Tally exports only above ₹5 crore)</span></div><div><b>Drop</b><span>The client folder on Files. Names do not matter</span></div><div><b>Review</b><span>GSTR-9 tables. Click a row to see its source</span></div><div><b>Settle</b><span>Checks: fix the red ones, confirm the amber ones</span></div><div><b>Reconcile</b><span>GSTR-9C above ₹5 crore, from the audited accounts</span></div><div><b>File</b><span>Pay DRC-03 if any, type the listed cells, upload 9C JSON</span></div></div>' +
-    '<div class="man-grid">' +
-    '<section><h4>1. What to download from the portal</h4><ol><li>Services &gt; Returns &gt; Annual Return &gt; Financial Year &gt; SEARCH. GSTR-9 tile &gt; PREPARE ONLINE &gt; Nil return: No &gt; NEXT.</li><li><b>DOWNLOAD GSTR-9 SYSTEM COMPUTED SUMMARY (PDF)</b> before you save anything there. It carries Table 8A (credit as per GSTR-2B), which nothing else gives. PREVIEW DRAFT GSTR-9 (PDF) also works.</li><li><b>DOWNLOAD GSTR-1/IFF SUMMARY (PDF)</b> and <b>DOWNLOAD GSTR-3B SUMMARY (PDF)</b>. Monthly GSTR-1 and GSTR-3B PDFs also work; the tool adds them up and tells you if a month is missing.</li><li>Or the portal JSON: GSTR-9 tile &gt; PREPARE OFFLINE &gt; Download &gt; GENERATE JSON FILE TO DOWNLOAD, then "Click here to download - File 1" (about 20 minutes later). Drop the zip as it is: it gives the exact portal figures for Tables 4, 5, 6A, 8A and 9.</li><li>Files of another GSTIN or year in the folder are kept out and listed in red.</li><li>Optional: last year\'s filed GSTR-9 PDF, for 6A1.</li></ol></section>' +
-    '<section><h4>2. What to take from Tally (only if needed)</h4><ul><li><b>GSTR-1 HSN/SAC Summary</b>: Display More Reports &gt; GST Reports &gt; GSTR-1 &gt; HSN/SAC Summary, 1 April to 31 March, Alt+E &gt; Excel. Needed above ₹5 crore (Table 17 and 9C Table 9).</li><li><b>Audited P&amp;L and Balance Sheet</b> as a PDF printed from Tally or Word (not a scan) for 9C Tables 5 and 14. A scanned copy works too: type the sales and purchases.</li><li>Clients not on Tally: the portal PDFs are enough for GSTR-9.</li></ul></section>' +
-    '<section><h4>3. How the tables are filled</h4><ul><li><b>4 and 5</b> from GSTR-1, the way the portal fills them. When GSTR-1 shows more taxable value than GSTR-3B with the same tax, the difference is moved to 5D (exempt sales filed at 0%). You can change where it comes from and goes to.</li><li><b>6</b> from GSTR-3B Table 4. Reclaims (4D(1)) go to 6H, not 6B. Reverse charge credit goes to 6C; move the registered-supplier part to 6D.</li><li><b>7</b>: 4B(1) to 7C, 4B(2) to 7H; split them in the Table 7 panel.</li><li><b>8A</b> from the portal draft; 8D shows credit taken without GSTR-2B support.</li><li><b>9</b> from GSTR-3B 6.1 (cash and credit).</li><li><b>6A1, 8C, 10 to 16</b> you type, from the books and next year\'s returns.</li></ul></section>' +
-    '<section><h4>4. Changing a figure</h4><ul><li>Click any row: you see each source figure, the split, your adjustment, the portal draft, and the ICAI reference.</li><li>Type an adjustment (+ or −) and a reason. It shows amber and goes to the Adjustments sheet of the Excel file.</li><li>Rows that differ from the portal draft show "Differs from portal".</li><li>Everything you type is kept in this browser for that GSTIN and year. Save backup to move it to another PC.</li></ul></section>' +
-    '<section><h4>5. Checks</h4><ul><li><b>Fix</b>: tax short paid, credit above GSTR-2B, missing files, unreconciled 9C.</li><li><b>Check</b>: an assumption only you can confirm, e.g. the exempt split or 6C/6D.</li><li><b>Info</b>: for the file, e.g. GSTR-9 optional up to ₹2 crore.</li></ul></section>' +
-    '<section><h4>6. Output and filing</h4><ol><li>Pay any short tax or excess credit by DRC-03 first.</li><li>On the portal, enter only the cells in the Output tab\'s "Portal entry list". Tables 6A, 8A and 9 (except tax payable) cannot be edited there.</li><li>Compute liabilities, pay late fee if any, file GSTR-9 (DSC or EVC). It cannot be revised.</li><li>GSTR-9C: upload the JSON, then file.</li><li>Keep the Excel working and the print as the working paper.</li></ol></section>' +
-    '<section><h4>7. A whole year at once</h4><ul><li>Make one folder per client inside one year folder (<a href="#" id="lnkTemplate2">download the layout</a>).</li><li>"Open a year folder" lists every client with turnover, whether 9 / 9C apply, missing files and items to fix, and exports the list to Excel.</li><li>In Chrome or Edge the folder is remembered: next time click "Re-read folder".</li></ul></section>' +
-    '<section><h4>8. Handbook and HSN finder</h4><ul><li><b>Handbook</b>: GST basics and the logic of every GSTR-9 / 9C table, with flowcharts and a worked example. Print it for new staff.</li><li><b>HSN finder</b>: type an item in plain words (atta, toor dal, PVC pipe) and pick the line of business; it searches the official GSTN HSN master on this PC. "Check this client\'s HSN summary" compares each Tally HSN line with the official description. It does not give rates.</li></ul></section>' +
-    '<section><h4>Limits</h4><ul><li>The GSTR-1 summary gives credit and debit notes as one net figure; 4I/4J show the net.</li><li>Turnover decides 9 / 9C for the whole PAN; the tool sees one GSTIN.</li><li>It reads the portal\'s PDF layout as of FY 2024-25. If a figure comes in blank after a portal change, report it on GitHub.</li></ul></section>' +
-    '</div>';
-  $('btnPrintManual').onclick = () => { $('printReport').innerHTML = '<div class="rp-head"><div class="rp-title">GSTR-9 Desk · Guide</div><div class="rp-brand">GSTR-9 Desk</div></div><div class="rp-man">' + $('manual').innerHTML.replace(/<button[^>]*>.*?<\/button>/g, '') + '</div>'; window.print(); };
-  $('lnkTemplate2').onclick = e => { e.preventDefault(); downloadTemplate(); };
-}
-
-/* ---------- start ---------- */
 function init() {
   try { const t = LS.get('g9desk:theme', ''); if (t === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
   const setThemeBtn = () => $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? 'Light theme' : 'Dark theme';
@@ -27858,13 +27852,13 @@ function init() {
   $('btnYearExcel').onclick = () => busyRun('Building', ['each client', 'turnover', 'tax paid', 'checks'], exportYear);
   ['btnExcel', 'btnExcel2'].forEach(i => $(i).onclick = e => excelMenu(e.currentTarget));
   ['btnPrint', 'btnPrint2'].forEach(i => $(i).onclick = () => printReport());
-  ['btnSave', 'btnSave2'].forEach(i => $(i).onclick = saveBackup);
+  $('btnSave').onclick = saveBackup;
   $('btnJson9c').onclick = downloadJson9c;
   $('btnJson9').onclick = downloadJson9;
   $('btnOpen').onclick = () => $('backupFile').click();
   $('backupFile').onchange = e => { const f = e.target.files[0]; if (f) busyRun('Opening', ['the backup', 'your choices', 'notes', 'figures'], () => openBackup(f)); e.target.value = ''; };
   $('disclaimer').textContent = DISCLAIMER;
-  renderManual(); renderAll(); showTab(1);
+  renderAll(); showTab(1);
   if (location.protocol.startsWith('http') && !/^(localhost|127\.)/.test(location.hostname)) $('offlineNote').textContent = 'Runs in your browser · files stay on this PC';
 }
 document.addEventListener('DOMContentLoaded', init);
@@ -28142,7 +28136,7 @@ function a11yPass(root) {
 renderAll = function () { _renderAll.apply(this, arguments); try { decorateOptional(); renderSeal(); renderDeadline(); undoButton(); renderSumbar(); a11yPass(); } catch (e) { console.error(e); } };
 document.addEventListener('DOMContentLoaded', () => {
   const b = $('btnUndo'); if (b) b.onclick = undoLast;
-  const dg = $('btnDiag'), dg2 = $('btnDiag2'); if (dg) dg.onclick = exportDiagnostic; if (dg2) dg2.onclick = exportDiagnostic;
+  const dg = $('btnDiag'); if (dg) dg.onclick = exportDiagnostic;
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); undoLast(); } });
 });
 // tables redrawn on their own (a row opened, a value typed) keep their spoken names
@@ -28573,15 +28567,15 @@ function renderDupes() {
   const C = APP.clients[APP.cur]; let box = $('dupBox');
   if (!box) { const p = $('p3'); if (!p) return; box = document.createElement('div'); box.id = 'dupBox'; p.appendChild(box); }
   const D = dupAnalyse(C);
-  if (!D) { box.innerHTML = C && C.TUNC ? '' : '<div class="card"><div class="card-title">Duplicate vouchers in Tally</div><p class="hint">Tally lists double-booked bills under Annual Computation &gt; <b>Uncertain Transactions</b> &gt; Duplicate Voucher No./Document No. Open that list, press <b>Alt+E</b> &gt; Excel, and drop the file here (in Auto mode save it in the client folder). Add the GSTR-2B Excel (or GSTR-9 &gt; DOWNLOAD TABLE 8A DOCUMENT DETAILS) so the right copy can be picked.</p></div>'; return; }
+  if (!D) { box.innerHTML = ''; return; } // no Uncertain Transactions file: nothing to show
   const row = (v, tag, why) => '<tr class="' + tag + '"><td>' + (tag === 'cancel' ? '<span class="pill bad">Cancel</span>' : tag === 'keep' ? '<span class="pill ok">Keep</span>' : '<span class="pill mut">Review</span>') + '</td><td>' + esc(v.vtype) + ' ' + esc(v.vno) + '</td><td>' + esc(v.date) + '</td><td class="r">' + fmt(v.txval) + '</td><td class="r">' + fmt((+v.igst || 0) + (+v.cgst || 0) + (+v.sgst || 0) + (+v.cess || 0)) + '</td><td class="mini">' + esc(why || '') + '</td></tr>';
   const gh = D.groups.slice(0, 300).map(g => '<tbody><tr class="gh"><td colspan="6"><b>' + esc(g.party) + '</b> · Doc ' + esc(g.doc) + ' · ' + esc(g.docDate) + '</td></tr>' + g.vouchers.map((v, i) => { const c = D.cancel.find(x => x.vno === v.vno && x.vtype === v.vtype); return row(v, g.decision.review ? 'review' : c ? 'cancel' : 'keep', g.decision.review ? (i === 0 ? g.decision.review : '') : (c ? '' : g.decision.why)); }).join('') + '</tbody>').join('');
-  box.innerHTML = '<div class="card"><div class="card-title">Duplicate vouchers in Tally <span class="badge">' + D.vouchers + ' uncertain vouchers read · ' + D.groups.length + ' bills booked more than once</span></div>' +
+  box.innerHTML = '<details class="card adv"><summary>Advanced <span class="hint">duplicate vouchers in Tally (' + D.groups.length + ' bills)</span></summary><div class="card-title">Duplicate vouchers in Tally <span class="badge">' + D.vouchers + ' uncertain vouchers read · ' + D.groups.length + ' bills booked more than once</span></div>' +
     '<div class="kpis3"><div><b>' + D.cancel.length + '</b><span>copies to cancel</span></div><div><b>₹ ' + fmt(D.excessTotal) + '</b><span>ITC they add to the books</span></div><div><b>' + D.review.length + '</b><span>bills for you to decide</span></div></div>' +
     (D.has2B ? '' : '<div class="alert warn"><b>No GSTR-2B in the folder</b><small>Only exact copies are cancelled. For copies at different tax rates, add the GSTR-2B Excel (Returns Dashboard &gt; GSTR-2B &gt; DOWNLOAD EXCEL, each month) or the GSTR-9 Table 8A document details, and read the folder again.</small></div>') +
     '<div class="row" style="margin:10px 0"><button id="dupXls">Download the list (Excel)</button><button id="dupXml">Download Tally file (cancel ' + D.cancel.length + ')</button>' +
     '<label class="chk" style="margin:0 8px"><input type="checkbox" id="dupBackup"> I have a Tally backup</label><button id="dupSend" class="p"' + (D.cancel.length ? '' : ' disabled') + '>Cancel ' + D.cancel.length + ' in Tally now</button></div><div class="hint" id="dupMsg">Cancel keeps the voucher number and shows it as Cancelled; nothing is deleted. Try it first on a copy of the company if you can.</div>' +
-    '<details class="match"' + (D.groups.length <= 40 ? ' open' : '') + '><summary>All ' + D.groups.length + ' bills (' + D.review.length + ' to review)</summary><div class="scroll"><table class="dup-t"><thead><tr><th></th><th>Voucher</th><th>Date</th><th class="r">Taxable</th><th class="r">Tax</th><th>Why</th></tr></thead>' + gh + '</table></div></details></div>';
+    '<details class="match"' + (D.groups.length <= 40 ? ' open' : '') + '><summary>All ' + D.groups.length + ' bills (' + D.review.length + ' to review)</summary><div class="scroll"><table class="dup-t"><thead><tr><th></th><th>Voucher</th><th>Date</th><th class="r">Taxable</th><th class="r">Tax</th><th>Why</th></tr></thead>' + gh + '</table></div></details></details>';
   $('dupXls').onclick = () => busyRun('Building', ['groups', 'vouchers', 'amounts', 'totals'], () => dupExcel(C, D));
   $('dupXml').onclick = () => download('Tally_cancel_duplicates_' + (C.gstin || 'client') + '.xml', new Blob([dupCancelXml(C, D.cancel)], { type: 'text/xml' }));
   $('dupSend').onclick = () => dupSendToTally(C, D);
@@ -29538,7 +29532,7 @@ function books2BExcel(C, B) {
 function renderBooks2B() {
   const C = APP.clients[APP.cur]; let box = $('bkBox');
   if (!box) { const p = $('p3'); if (!p) return; box = document.createElement('div'); box.id = 'bkBox'; p.appendChild(box); }
-  if (!C || !bkVouchers(C).length) { box.innerHTML = C ? '<div class="card"><div class="card-title">Purchases in the books vs GSTR-2B</div><p class="hint">Sync from Tally in Auto mode: the helper reads every purchase and sales voucher of the year (read-only) and matches each bill with GSTR-2B here.</p></div>' : ''; return; }
+  if (!C || !bkVouchers(C).length) { box.innerHTML = ''; return; } // shown only when Tally vouchers were read
   const B = books2B(C); if (!B) { box.innerHTML = ''; return; }
   const kp = (n, l, cls) => '<div><b' + (cls ? ' class="' + cls + '"' : '') + '>' + n + '</b><span>' + l + '</span></div>';
   const row = x => { const b = x.books || {}, t = x.twoB || {}, tb = R2((+b.igst || 0) + (+b.cgst || 0) + (+b.sgst || 0) + (+b.cess || 0)), t2 = R2((+t.igst || 0) + (+t.cgst || 0) + (+t.sgst || 0) + (+t.cess || 0));
@@ -29584,13 +29578,15 @@ function renderZeroChecks() {
     ['8D = 8A − (8B + 8C) is zero or more in every tax head', Math.min(...['igst', 'cgst', 'sgst', 'cess'].map(h => +((R.rows['8D'] || {})[h]) || 0)), v => v >= -1, 'You cannot have claimed more credit than your suppliers uploaded (8A). Checked head by head: a negative IGST cannot be offset by a positive CGST. A negative 8D draws a notice: find the bills (see "Purchases in the books vs GSTR-2B"). The amount shown is the lowest head.', 'GSTR-9 Table 8'],
     ['Table 9: payable − paid = 0', t9d, v => Math.abs(v) <= 1, 'Every rupee of tax payable on this year\'s supplies must have been paid in GSTR-3B (cash or credit). A shortfall is paid by DRC-03.', 'GSTR-9 Table 9']];
   if (need9c) L.push(
-    ['9C 5R and 7G = 0', R2(Math.abs((c.t5 || {}).R || 0) + Math.abs((c.t7 || {}).G || 0)), v => v <= 1, 'Turnover in the audited accounts, after the listed adjustments, must equal turnover in GSTR-9 (5R gross, 7G taxable). Each rupee of gap needs a reason in Table 6 or 8.', 'GSTR-9C Tables 5 and 7'],
-    ['9C 9R and 12F = 0', R2(tot((c.t9 || {}).R) + Math.abs((c.t12 || {}).F || 0)), v => v <= 1, 'Tax worked out rate by rate on the reconciled turnover (9R), and credit in the books after adjustments (12F), must match what GSTR-9 declares.', 'GSTR-9C Tables 9 and 12']);
+    ['9C 5R = 0 (gross turnover)', R2((c.t5 || {}).R || 0), v => Math.abs(v) <= 1, 'Turnover in the audited accounts, after the listed adjustments, must equal turnover in GSTR-9. A gap needs a reason in Table 6.', 'GSTR-9C Table 5'],
+    ['9C 7G = 0 (taxable turnover)', R2((c.t7 || {}).G || 0), v => Math.abs(v) <= 1, 'Taxable turnover in the books must equal taxable turnover in GSTR-9. A gap needs a reason in Table 8.', 'GSTR-9C Table 7'],
+    ['9C 9R = 0 (tax by rate)', R2(tot((c.t9 || {}).R)), v => Math.abs(v) <= 1, 'Tax worked out rate by rate on the reconciled turnover must match the tax in GSTR-9 Table 9. All heads added. A gap needs a reason in Table 10.', 'GSTR-9C Table 9'],
+    ['9C 12F = 0 (credit)', R2((c.t12 || {}).F || 0), v => Math.abs(v) <= 1, 'Credit in the books after adjustments must match the net credit in GSTR-9 (7J). A gap needs a reason in Table 13.', 'GSTR-9C Table 12']);
   // a head that is short while another is in surplus by about the same amount: IGST claimed as CGST + SGST (or the reverse) in GSTR-3B
   const d8 = ['igst', 'cgst', 'sgst'].map(h => +((R.rows['8D'] || {})[h]) || 0), neg8 = d8.filter(x => x < -1).reduce((a, x) => a + x, 0), pos8 = d8.filter(x => x > 1).reduce((a, x) => a + x, 0);
   if (neg8 < -1 && Math.abs(neg8 + pos8) <= Math.max(10, Math.abs(neg8) * 0.02)) L[1][3] += ' Here the shortfall in one head is matched by a surplus in another: most likely IGST was claimed as CGST + SGST (or the reverse) in GSTR-3B; correct it by DRC-03 and reclaim in the right head.';
   const ok = L.filter(x => x[2](x[1])).length;
-  box.innerHTML = '<div class="card"><div class="card-title">The ' + (need9c ? 'five' : 'three') + ' zero checks <span class="badge">' + ok + ' of ' + L.length + ' hold</span></div>' +
+  box.innerHTML = '<div class="card"><div class="card-title">The ' + (need9c ? 'seven' : 'three') + ' zero checks <span class="badge">' + ok + ' of ' + L.length + ' hold</span></div>' +
     '<p class="hint">These are the identities the forms are built on. If they all hold, the return is internally consistent; each one that fails points to where to look.</p>' +
     '<div class="zero-list">' + L.map(([t, v, f, why, where]) => '<div class="zero ' + (f(v) ? 'ok' : 'bad') + '"><span class="zero-ic" aria-hidden="true">' + (f(v) ? '✓' : '!') + '</span><div><b>' + esc(t) + '</b> <small>' + esc(where) + '</small><p>' + esc(why) + '</p></div><span class="zero-v">₹ ' + fmt(v) + '</span></div>').join('') + '</div></div>';
 }
@@ -31067,5 +31063,32 @@ async function filingPack() {
 function renderPack() { const b = $('packBox'); if (!b) return; b.innerHTML = APP.R ? '<div class="card pack-card"><div><b>Filing pack (PDF)</b><p class="hint" style="margin:4px 0 0">One file for the records: the Senior review, Double-check, what changed, the key figures, open findings, then the audited accounts and portal summaries read in this session. Page-numbered, made on this PC.</p></div><button class="sm p" id="btnPack">Download filing pack</button></div>' : ''; const k = $('btnPack'); if (k) k.onclick = filingPack; }
 const _renderAllPack = renderAll;
 renderAll = function () { _renderAllPack.apply(this, arguments); try { renderPack(); } catch (e) { console.error(e); } };
+
+/* ======================= Round 2B ======================= */
+/* ---------- DRC-03 on screen: what may have to be paid before filing, line by line (GE2.drcList) ----------
+   Each line comes from one comparison. Lines from different comparisons can be the same rupee seen twice, so
+   there is no grand total. Law: voluntary payment in Form GST DRC-03 (rule 142(2), section 73(5)); interest u/s 50(1). */
+function drcHtml(R) {
+  const L = (R && GE2.drcList(R)) || [];
+  let h = '<div class="card" id="drcCard"><div class="card-title">DRC-03: pay before filing <span class="badge">' + (L.length ? L.length + ' line' + (L.length > 1 ? 's' : '') + ' · no grand total' : 'nothing found') + '</span></div>' +
+    '<p class="drc-why">Tax found short is paid on your own in Form GST DRC-03, before GSTR-9 is filed. GSTR-9 itself pays nothing (rule 142(2); section 73(5); interest under section 50(1)).</p>';
+  if (!L.length) return h + '<p class="hint">No comparison shows tax to pay. Checks still lists anything to confirm.</p></div>';
+  h += '<div class="scroll"><table class="drc-t"><thead><tr><th>What</th><th>Head</th><th class="r">Amount (₹)</th><th>Pay only if</th></tr></thead><tbody>';
+  let last = '';
+  L.forEach(x => { const k = x.what + '|' + x.from, first = k !== last; last = k;
+    h += '<tr><td>' + (first ? esc(x.what) + '<small>' + esc(x.from) + '</small>' : '') + '</td><td>' + esc(x.head) + '</td><td class="r">' + fmt(x.amt) + '</td><td>' + (first ? esc(x.cond) : '') + '</td></tr>'; });
+  return h + '</tbody></table></div><p class="hint">Do not add lines from different comparisons: they can be the same shortfall seen twice. Pay through the electronic cash ledger; reverse-charge tax is paid in cash only (section 49(4)). The Excel working has the same list on its DRC-03 sheet.</p></div>';
+}
+function renderDrc() { const b = $('drcBox'); if (!b) return; b.innerHTML = APP.R ? drcHtml(APP.R) : ''; }
+function drcGo() { showTab(5); setTimeout(() => { const c = $('drcCard'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); }
+const _renderAllDrc = renderAll;
+renderAll = function () { _renderAllDrc.apply(this, arguments); try { renderDrc(); } catch (e) { console.error(e); } };
+const _renderChecksDrc = renderChecks;
+renderChecks = function () {
+  _renderChecksDrc.apply(this, arguments);
+  try { const R = APP.R, box = $('chkList'); if (!R || !box) return; const n = GE2.drcList(R).length; if (!n) return;
+    const d = document.createElement('div'); d.className = 'chk-drc'; d.innerHTML = '<span>' + n + ' possible DRC-03 payment line' + (n > 1 ? 's' : '') + ' (each with its own condition).</span><button class="sm" data-drcgo="1">Open the DRC-03 card</button>';
+    box.appendChild(d); d.querySelector('[data-drcgo]').onclick = drcGo; } catch (e) { console.error(e); }
+};
 
 </script></body></html>
