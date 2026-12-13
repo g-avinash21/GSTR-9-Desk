@@ -701,7 +701,7 @@ async function runPortal(q) {
     // login is the person's: wait for the portal to show the logged-in pages
     // login clock: visible in the Edge window and in GSTR-9 Desk; at 0:00 the Edge window is closed so a login page is not left open
     const L = JOB.login = { deadline: Date.now() + CFG.loginMinutes * 60000, extra: 0, max: CFG.loginMaxExtra };
-    const loginStep = JOB.steps.find(x => x.id === 'login'); if (loginStep) loginStep.deadline = new Date(L.deadline).toISOString();
+    const loginStep = JOB.steps.find(x => x.id === 'login'); if (loginStep) { loginStep.deadline = new Date(L.deadline).toISOString(); loginStep.extra = 0; loginStep.maxExtra = L.max; }
     setStep('login', 'needs_you', 'In Edge: user name, password, captcha, then OTP. The login window closes in ' + CFG.loginMinutes + ' minute' + (CFG.loginMinutes > 1 ? 's' : '') + ' (add a minute from GSTR-9 Desk if the OTP is slow).');
     const isIn = () => page.url().includes(CFG.portal.authHint) || ctx.pages().some(p => p.url().includes(CFG.portal.authHint));
     const clock = async () => { // a small clock in the corner of the portal page; it does not touch the form
@@ -721,7 +721,7 @@ async function runPortal(q) {
       await ctx.close().catch(() => {});
       throw new Error('Login not completed in time; login window closed');
     }
-    setStep('login', 'done');
+    setStep('login', 'done', ''); // clear the 'closes in 1 minute' text
     await page.waitForLoadState('domcontentloaded').catch(() => {});
     // identity: the GSTIN shown on the logged-in pages must be the client's
     setStep('identity', 'running');
