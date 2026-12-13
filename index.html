@@ -864,7 +864,7 @@ body.demo-on #railClient::before { content: 'PRACTICE CLIENT'; display: block; f
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 11 Dec 2026, 8:20 pm IST (HSN database button on 9C Table 9)</span>
+        <span class="cd-date">Last updated 13 Dec 2026, 9:40 pm IST (reasons drive the 9C checks; DRC-03 and Rules used sheets)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -25546,6 +25546,40 @@ function lateFee(fy, turnover, filingDate) {
   return { days, rate, cap: R2(cap), perAct, total: R2(perAct * 2), due };
 }
 
+/* ---------- Rules the tool applies, with their source and the years each covers ----------
+   y0 / y1: first and last FY (start year) the rule is set for in this tool; y1 null = open. Checked against the notifications on 13 Dec 2026. */
+const RULES_USED = [
+  ['GSTR-9 required', 'Aggregate turnover above ₹2 crore. Up to ₹2 crore it need not be filed.', 'Section 44(1) first proviso; Notification 15/2025-CT dated 17-09-2025 (FY 2024-25 onwards)', 2024, null, 'The tool uses this GSTIN\'s turnover. The limit is for the PAN (all GSTINs together).'],
+  ['GSTR-9C required', 'Aggregate turnover above ₹5 crore. Self-certified by the taxpayer: no CA certificate, so no UDIN.', 'Section 44; rule 80(3) as substituted by Notification 30/2021-CT dated 30-07-2021', 2020, null, 'Same note on PAN turnover.'],
+  ['Due date', '31 December after the year.', 'Rule 80(1)', 2017, null, 'Unless the date is extended by notification.'],
+  ['Late fee', 'Per day under each of CGST and SGST: ₹25 (turnover up to ₹5 crore), ₹50 (up to ₹20 crore), ₹100 (above). Cap: 0.02% of State turnover each up to ₹20 crore, 0.25% above.', 'Section 47(2); Notification 07/2023-CT dated 31-03-2023 (FY 2022-23 onwards)', 2022, null, 'The slab is by aggregate turnover (PAN); the tool uses this GSTIN\'s turnover.'],
+  ['Late fee where 9C is required', 'The return is complete only when GSTR-9C is filed too; the fee runs until then.', 'Circular 246/03/2025-GST dated 30-01-2025', 2017, null, ''],
+  ['Optional tables', 'GSTR-9: 5D-5E (5F stays), 5H-5K, 6B-6D split, 15, 16, 18. GSTR-9C: 5B-5N, 14. Table 17 kept mandatory.', 'Notification 05/2026-CT dated 26-10-2026 (continues the earlier years\' relaxations for FY 2025-26); ICAI Technical Guide', 2025, 2025, 'Some commentaries list 5F and 17 as optional too; the tool follows the ICAI guide. Read the notification before leaving a table blank.'],
+  ['HSN digits in Table 17', '6 digits if the preceding year\'s aggregate turnover was above ₹5 crore; else 4 digits (B2B).', 'Rule 46 proviso; Notification 78/2020-CT dated 15-10-2020 (from 1-04-2021)', 2021, null, 'Uses last year\'s 5N when last year\'s GSTR-9 is in the folder; else this year\'s turnover.'],
+  ['ITC cut-off', 'Credit of the year can be taken up to 30 November after the year, or the date the annual return is filed, if earlier.', 'Section 16(4) as amended by the Finance Act, 2022', 2021, null, 'Credit missed by then cannot be claimed through GSTR-9.'],
+  ['Rate change mid-year', 'Rates changed on 22-09-2025; a code can appear at two rates in Table 17.', 'Notification 9/2025-CT(Rate) dated 17-09-2025; section 14 for supplies spanning the change', 2025, 2025, ''],
+  ['Interest on tax paid late', '18% a year from the due date of the month\'s return until paid. The tool does not work it out: the month of each item is not in the files.', 'Section 50(1); Notification 13/2017-CT', 2017, null, 'Paid with the tax through DRC-03 (rule 142(2)).']
+];
+function rulesFor(fy) {
+  const y = +String(fy || '').slice(0, 4);
+  return RULES_USED.map(([name, use, src, y0, y1, note]) => ({ name, use, src, note, ok: !!y && y >= y0 && (y1 == null || y <= y1), span: 'FY ' + y0 + '-' + String(y0 + 1).slice(2) + (y1 == null ? ' onwards' : y1 === y0 ? ' only' : ' to ' + y1 + '-' + String(y1 + 1).slice(2)) }));
+}
+/* ---------- Amounts that GSTR-9 cannot settle: tax to pay in cash through DRC-03 before filing (rule 142(2)) ---------- */
+function drcList(R) {
+  const { S, rows, t9 } = R, out = [], HS = ['igst', 'cgst', 'sgst', 'cess'], N = { igst: 'Integrated', cgst: 'Central', sgst: 'State/UT', cess: 'Cess' };
+  const put = (what, from, h, amt, cond) => { if (amt > 1) out.push({ what, from, head: N[h], amt: R2(amt), cond }); };
+  const g3 = S.G3 && S.G3.v;
+  if (g3 && rows['4N']) HS.forEach(h => put('Tax in GSTR-1 more than tax declared in GSTR-3B', 'GSTR-9 Table 4 against GSTR-3B 3.1(a)+(b)', h, v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h) - v(g3['31a'], h) - v(g3['31b'], h), 'If GSTR-1 is right (otherwise correct Table 4).'));
+  if (S.TANN && rows['4N']) { const T = S.TANN.L, g = k => T[k] || {};
+    HS.forEach(h => put('Tax in the books more than tax in GSTR-1', 'Tally Annual Computation against GSTR-9 Table 4', h, v(g('total liability'), h) - v(g('inward supplies on which tax is to be paid on reverse charge basis'), h) - (v(rows['4N'], h) - v(rows['4G'], h) - v(rows['4G1'], h)), 'If the books are right. Usually invoices entered or changed in Tally after GSTR-1 was filed.')); }
+  [['9A', 'igst'], ['9B', 'cgst'], ['9C', 'sgst'], ['9D', 'cess']].forEach(([k, h]) => t9 && t9[k] && put('Tax payable more than tax paid', 'GSTR-9 Table 9', h, t9[k].diff, 'As declared in the returns.'));
+  const a14 = (S.adj || {})['14'] || {};
+  if (rows['10'] && rows['11']) HS.forEach(h => put('Differential tax on Tables 10 and 11 not paid', 'GSTR-9 Table 14', h, Math.max(0, R2(v(rows['10'], h) - v(rows['11'], h))) - (+a14[h] || 0), 'Payable less what you typed as paid.'));
+  const c9 = R.c9 || {};
+  (c9.t11 || []).forEach(x => HS.forEach(h => put('Additional liability from the reconciliation', 'GSTR-9C Table 11', h, +x[h] || 0, 'As typed in Table 11.')));
+  const t16 = c9.t16 || {}; HS.forEach(h => put('Tax on unreconciled excess ITC', 'GSTR-9C Table 16', h, +t16[h] || 0, 'As typed in Table 16.'));
+  return out;
+}
 /* ---------- HSN (Table 17) from the Tally HSN/SAC summary ---------- */
 function hsnSummary(list) {
   if (!list || !list.length) return null;
@@ -25839,6 +25873,8 @@ function checks(R) {
     }
   }
   if (S.dup && S.dup.groups) add(S.dup.cancel || S.dup.review ? 'fix' : 'info', 'b-dup', S.dup.groups + ' bills booked more than once in Tally' + (S.dup.excessTotal ? ': ₹' + fmt(S.dup.excessTotal) + ' extra ITC in the books' : ''), S.dup.cancel + ' copies can be cancelled' + (S.dup.review ? ', ' + S.dup.review + ' bills need a decision' : '') + (S.dup.has2B ? ' (checked against GSTR-2B).' : ' (GSTR-2B not in the folder: only exact copies decided).'), 'See "Duplicate vouchers in Tally" at the end of this tab: cancel them in Tally, then export the Annual Computation again.', S.dup.excessTotal || null, null, 'checks');
+  // rules not set for this FY
+  { const miss = rulesFor(S.fy).filter(x => !x.ok); if (S.fy && miss.length) add('check', 'a-fy', miss.length + ' rule' + (miss.length > 1 ? 's' : '') + ' in this tool are not set for FY ' + S.fy, miss.map(x => x.name + ' (set for ' + x.span + ')').join('; ') + '.', 'Check these against the notifications for FY ' + S.fy + ' before relying on the figures. The Rules used sheet of the Excel export lists each rule and its source.', null, null, 'checks'); }
   // applicability
   const T = R.turnover;
   if (S.G1 || S.G3) {
@@ -25938,14 +25974,19 @@ function checks(R) {
   }
   // 9C
   if (R.need9c) {
+    // a difference needs a reason (GSTR-9C Tables 6, 8, 10, 13, 15). Empty reason: Fix. Reason typed: Check, quoting it, so a reviewer reads it.
+    const rsn = t => ((c9.reasons || {})[t] || []).map(x => String(x || '').trim()).filter(Boolean);
+    const said = (t, tn) => rsn(t).length ? ' Reason in ' + tn + ': "' + rsn(t).join('"; "') + '".' : ' No reason in ' + tn + ' yet.';
+    const sev9 = (t, base) => rsn(t).length ? 'check' : base;
+    const act9 = (t, tn, todo) => rsn(t).length ? 'Reason given. Confirm it names the entries and the amount; a general reason does not explain a difference.' : todo;
     if (c9.t5.Asource === 'missing') add('fix', 'c-5a', 'GSTR-9C 5A: turnover as per audited accounts is missing', 'The reconciliation starts from the audited profit and loss account.', 'On the Files tab, drop the audited financial statements (PDF) in the box, or type the sales from the audited P&L in 5A on the GSTR-9C tab.', null, { tg: '9C', p: 29 }, 'g9c');
-    if (Math.abs(c9.t5.R) > 1) add('fix', 'c-5r', 'GSTR-9C 5R: unreconciled turnover ₹' + fmt(c9.t5.R), 'Turnover in GSTR-9 ₹' + fmt(c9.t5.Q) + ' against audited turnover after adjustments ₹' + fmt(c9.t5.P) + '.', 'Explain it with the adjustments 5B to 5O (unbilled revenue, advances, credit notes, other income in "Sales"), and give the reasons in Table 6.', c9.t5.R, { tg: '9C', p: 76 }, 'g9c');
-    if (Math.abs(c9.t7.G) > 1) add('check', 'c-7g', 'GSTR-9C 7G: unreconciled taxable turnover ₹' + fmt(c9.t7.G), '', 'Give the reasons in Table 8.', c9.t7.G, { tg: '9C', p: 84 }, 'g9c');
+    if (Math.abs(c9.t5.R) > 1) add(c9.t5.Asource === 'missing' ? 'fix' : sev9('t6', 'fix'), 'c-5r', 'GSTR-9C 5R: unreconciled turnover ₹' + fmt(c9.t5.R), 'Turnover in GSTR-9 ₹' + fmt(c9.t5.Q) + ' against audited turnover after adjustments ₹' + fmt(c9.t5.P) + '.' + (c9.t5.Asource === 'missing' ? '' : said('t6', 'Table 6')), c9.t5.Asource === 'missing' ? 'Fill 5A first (audited turnover).' : act9('t6', 'Table 6', 'Explain it with the adjustments 5B to 5O (unbilled revenue, advances, credit notes, other income in "Sales"), and give the reasons in Table 6.'), c9.t5.R, { tg: '9C', p: 76 }, 'g9c');
+    if (Math.abs(c9.t7.G) > 1) add(c9.t5.Asource === 'missing' ? 'check' : sev9('t8', 'fix'), 'c-7g', 'GSTR-9C 7G: unreconciled taxable turnover ₹' + fmt(c9.t7.G), 'Taxable turnover in GSTR-9 against the audited figure after the Table 7 adjustments.' + (c9.t5.Asource === 'missing' ? ' It follows 5A, which is empty.' : said('t8', 'Table 8')), c9.t5.Asource === 'missing' ? 'Fill 5A first; this usually clears with it.' : act9('t8', 'Table 8', 'Give the reasons in Table 8.'), c9.t7.G, { tg: '9C', p: 84 }, 'g9c');
     const r9 = ['igst', 'cgst', 'sgst', 'cess'].map(h => [h, c9.t9.R[h]]).filter(x => Math.abs(x[1]) > 1);
-    if (r9.length) add('fix', 'c-9r', 'GSTR-9C 9R: rate-wise tax does not tie to GSTR-9 Table 9', r9.map(x => x[0].toUpperCase() + ' ₹' + fmt(x[1])).join(', ') + '.', c9.t9.rows.length ? 'Check the rate-wise rows (taken from the HSN summary). Give reasons in Table 10.' : 'Drop the Tally HSN/SAC summary so the rates come in, or type the rate-wise rows.', r9.reduce((s, x) => s + Math.abs(x[1]), 0), { tg: '9C', p: 107 }, 'g9c');
+    if (r9.length) add(sev9('t10', 'fix'), 'c-9r', 'GSTR-9C 9R: rate-wise tax does not tie to GSTR-9 Table 9', r9.map(x => x[0].toUpperCase() + ' ₹' + fmt(x[1])).join(', ') + '.' + said('t10', 'Table 10'), c9.t9.rows.length ? act9('t10', 'Table 10', 'Check the rate-wise rows. Give reasons in Table 10.') : 'Drop the Tally HSN/SAC summary so the rates come in, or type the rate-wise rows.', r9.reduce((s, x) => s + Math.abs(x[1]), 0), { tg: '9C', p: 107 }, 'g9c');
     if (c9.t12.Asource === 'assumed equal to GSTR-9 7J') add('check', 'c-12a', 'GSTR-9C 12A: ITC as per books is assumed equal to GSTR-9', 'No ledger figure was given, so 12F shows nil.', 'Type the total of the Input CGST, SGST and IGST ledgers (debits for the year, before set-off) from the audited books.', null, { tg: '9C', p: 129 }, 'g9c');
-    if (Math.abs(c9.t12.F) > 1) add('fix', 'c-12f', 'GSTR-9C 12F: unreconciled ITC ₹' + fmt(c9.t12.F), '', 'Give the reasons in Table 13; tax on an unexplained excess goes in Table 16.', c9.t12.F, { tg: '9C', p: 136 }, 'g9c');
-    if (Math.abs(c9.t14.T) > 1) add('check', 'c-14t', 'GSTR-9C 14T: expense-wise ITC does not add up to GSTR-9 by ₹' + fmt(c9.t14.T), '', 'Complete Table 14 heads (purchases, freight, rent…) or give reasons in Table 15.', c9.t14.T, { tg: '9C', p: 137 }, 'g9c');
+    if (Math.abs(c9.t12.F) > 1) add(sev9('t13', 'fix'), 'c-12f', 'GSTR-9C 12F: unreconciled ITC ₹' + fmt(c9.t12.F), 'Credit in the books (12D) against credit claimed in GSTR-9 (12E).' + said('t13', 'Table 13'), act9('t13', 'Table 13', 'Give the reasons in Table 13; tax on an unexplained excess goes in Table 16.'), c9.t12.F, { tg: '9C', p: 136 }, 'g9c');
+    if (Math.abs(c9.t14.T) > 1) add('check', 'c-14t', 'GSTR-9C 14T: expense-wise ITC does not add up to GSTR-9 by ₹' + fmt(c9.t14.T), 'Table 14 is optional for FY 2023-24 onwards (Notification 05/2026-CT continues it for FY 2025-26).' + said('t15', 'Table 15'), act9('t15', 'Table 15', 'Complete Table 14 heads (purchases, freight, rent…) or give reasons in Table 15.'), c9.t14.T, { tg: '9C', p: 137 }, 'g9c');
   }
   const order = { fix: 0, check: 1, info: 2 };
   L.sort((a, b) => order[a.sev] - order[b.sev]);
@@ -25985,7 +26026,7 @@ function json9(R) {
   return d;
 }
 
-const API = { json9, turnoverBasis, basisMoves, table9, lateFee, dueDate, hsnSummary, gstr9c, json9c, compute, checks, RATES9, RATES11, T5KEYS, T14, rcmRates, default9Rows };
+const API = { json9, turnoverBasis, basisMoves, table9, lateFee, dueDate, hsnSummary, gstr9c, json9c, compute, checks, RATES9, RATES11, T5KEYS, T14, rcmRates, default9Rows, drcList, rulesFor, RULES_USED };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GE2 = API;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -27488,6 +27529,23 @@ function exportExcel(mode) {
     hs.v('A' + r, 'Total', st.txtB); ['B', 'C', 'D', 'E'].forEach(cc => hs.v(cc + r, '', st.txtB)); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.f(cc + r, 'SUM(' + cc + '5:' + cc + (r - 1) + ')', R.hs.total[['val', 'cgst', 'sgst', 'igst', 'cess'][i]], st.calcB));
   }
 
+  // DRC-03: tax GSTR-9 cannot settle (working copy only)
+  let dr = null;
+  if (!share) {
+    dr = new Sheet(); head(dr, 1, 'DRC-03 · tax to pay in cash before filing GSTR-9');
+    const L = GE2.drcList(R);
+    hdr(dr, 4, ['What', 'Found in', 'Head', 'Amount (₹)', 'Pay only if', 'Interest']); r = 5;
+    if (!L.length) { dr.v('A' + r, 'Nothing found to pay. The figures compared: GSTR-1 against GSTR-3B, the books against GSTR-1, Table 9, Table 14, GSTR-9C Tables 11 and 16.', st.txt); r++; }
+    L.forEach(x => { dr.v('A' + r, x.what, st.txt); dr.v('B' + r, x.from, st.mut); dr.v('C' + r, x.head, st.txt); dr.v('D' + r, x.amt, st.inp); dr.v('E' + r, x.cond, st.txt); dr.v('F' + r, 'Due u/s 50(1) at 18% a year from the due date of the month\'s GSTR-3B; not worked out here (month not known).', st.mut); r++; });
+    if (L.length) { dr.v('A' + r, 'Total', st.txtB); ['B', 'C'].forEach(cc => dr.v(cc + r, '', st.txtB)); dr.f('D' + r, 'SUM(D5:D' + (r - 1) + ')', R2(L.reduce((a, x) => a + x.amt, 0)), st.calcB); r += 2; }
+    dr.v('A' + r, 'Lines from different comparisons can overlap (for example books against GSTR-1 and GSTR-1 against GSTR-3B together make books against GSTR-3B). Decide which figure is right before paying. Interest and penalty are paid in cash; tax through DRC-03 (rule 142(2)).', st.note);
+  }
+  // Rules used: each threshold, date and rate, with its source and the years it is set for
+  const ru = new Sheet(); head(ru, 1, 'Rules used for FY ' + (C.fy || ''));
+  hdr(ru, 4, ['Rule', 'What the tool uses', 'Source', 'Set for', 'FY ' + (C.fy || '') + '?', 'Note']); r = 5;
+  GE2.rulesFor(C.fy).forEach(x => { ru.v('A' + r, x.name, st.txtB); ru.v('B' + r, x.use, st.txt); ru.v('C' + r, x.src, st.txt); ru.v('D' + r, x.span, st.mut); ru.v('E' + r, x.ok ? 'Yes' : 'NOT SET: check', x.ok ? st.txt : st.diff); ru.v('F' + r, x.note, st.mut); r++; });
+  r++; ru.v('A' + r, 'Checked against the notifications on 13 December 2026. A later notification can change any of these.', st.note);
+
   // Summary (first sheet)
   const s = new Sheet(); head(s, 1, 'GSTR-9 working · ' + (C.name || ''));
   const kv = [['Legal name', C.legal], ['Trade name', C.name], ['GSTIN', C.gstin], ['Financial year', C.fy], ['GSTR-9', R.need9 ? 'Required (turnover above ₹2 crore)' : 'Not required if the PAN\'s aggregate turnover (all GSTINs) is up to ₹2 crore (Notification 15/2025-CT)'], ['GSTR-9C', R.need9c ? 'Required (turnover above ₹5 crore)' : 'Not required']];
@@ -27509,11 +27567,15 @@ function exportExcel(mode) {
      ['GSTR-9C sheet', 'Table 5 carries a note on each adjustment (column D). Table 5Q and the Table 7 / 9 / 12 links pull from the GSTR-9 sheet.'],
      ['Checks sheet', 'Fix = wrong or missing until settled. Check = the tool assumed something only you can confirm. Info = for the file.'],
      ['HSN sheet', C.HSN ? 'Table 17 from the HSN summary on file.' : 'Table 17 drafted from rate-wise turnover (books without stock items): confirm every code.'],
+     ['DRC-03 sheet', 'Tax that GSTR-9 cannot settle, by head, with the condition under which it is payable. Interest is not worked out (the month of each item is not in the files).'],
+     ['Rules used sheet', 'Each threshold, date and rate the tool applied, with its notification and the years it is set for.'],
      ['To share', 'For a client, partner or reviewer use Export Excel > To share: same formulas, without these notes and the internal checks.']].forEach(([a, b], i) => { rm.v('A' + (4 + i), a, st.txtB); rm.v('B' + (4 + i), b, st.txt); });
   }
   const sheets = [['Summary', s.done([34, 44, 22, 14, 14, 14, 14, 14, 14])], ['GSTR-9', g.done([7, 9, 58, 17, 15, 15, 15, 12, 44].concat(share ? [15, 15] : [70, 15]))], ['GSTR-9C', c.done([16, 52, 18, share ? 16 : 60, 16, 16, 12])]];
   if (hs) sheets.push(['HSN', hs.done([11, 30, 12, 12, 8, 17, 15, 15, 15, 12])]);
   if (!share) sheets.push(['Checks', k.done([8, 44, 52, 56, 16, 18])]);
+  if (dr) sheets.push(['DRC-03', dr.done([44, 40, 12, 16, 50, 50])]);
+  sheets.push(['Rules used', ru.done([26, 60, 56, 18, 14, 50])]);
   sheets.push(['Sources', so.done([16, 44, 24, 17, 15, 15, 15, 12])], ['Adjustments', ad.done([9, 12, 56, 17, 15, 15, 15, 12])]);
   if (rm) sheets.push(['Read me', rm.done([18, 120])]);
   sheets.forEach(([n, ws]) => X.utils.book_append_sheet(wb, ws, n));
@@ -30316,7 +30378,7 @@ renderChecks = function () {
   const R = APP.R; if (!APP.ez || !R) return;
   const L = R.checks, act = L.filter(x => x.sev !== 'info'), info = L.filter(x => x.sev === 'info');
   $('chkSub').textContent = 'Simple view. Work down the list; "Why?" shows the reasoning and what the ICAI guide says.';
-  $('chkList').innerHTML = ezSteps(R) + '<ol class="ez-list">' + act.map(x => { const e = ezOf(x.id); return '<li class="ez-item ' + x.sev + '"><div class="ez-t">' + esc(e ? e[1] : x.title) + (x.amt != null && Math.abs(x.amt) >= 1 ? ' <span class="ez-amt">₹' + fmt0(Math.abs(x.amt)) + '</span>' : '') + '</div>' + (e && e[2] ? '<div class="ez-why1"><b>Why it matters:</b> ' + esc(e[2]) + '</div>' : '') + '<div class="ez-do"><b>Next:</b> ' + esc(e ? e[3] : (x.action || x.title)) + '</div><div class="row go">' + (tabOf(x.tab) ? '<button class="sm p" data-go="' + tabOf(x.tab) + '"' + chkAt(x.id) + '>Go there</button>' : '') + '<details class="ez-why"><summary>Why?</summary><p><b>' + esc(x.title) + '</b></p>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</details></div></li>'; }).join('') + '</ol>' +
+  $('chkList').innerHTML = ezSteps(R) + '<ol class="ez-list">' + act.map(x => { const e = ezOf(x.id); return '<li class="ez-item ' + x.sev + '"><div class="ez-t">' + esc(e ? e[1] : x.title) + (x.amt != null && Math.abs(x.amt) >= 1 ? ' <span class="ez-amt">₹' + fmt0(Math.abs(x.amt)) + '</span>' : '') + '</div>' + (e && e[2] ? '<div class="ez-why1"><b>Why it matters:</b> ' + esc(e[2]) + '</div>' : '') + '<div class="ez-do"><b>Next:</b> ' + esc(/^Reason given\./.test(x.action || '') ? ((String(x.detail || '').match(/Reason in Table \d+: .*$/) || [''])[0] + ' ' + x.action).trim() : e ? e[3] : (x.action || x.title)) + '</div><div class="row go">' + (tabOf(x.tab) ? '<button class="sm p" data-go="' + tabOf(x.tab) + '"' + chkAt(x.id) + '>Go there</button>' : '') + '<details class="ez-why"><summary>Why?</summary><p><b>' + esc(x.title) + '</b></p>' + (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + (x.action ? '<p class="act">' + esc(x.action) + '</p>' : '') + refLink(x.ref, [x.title, x.detail, x.action].join('. ')) + '</details></div></li>'; }).join('') + '</ol>' +
     (info.length ? '<details class="ez-info"><summary>' + info.length + ' note' + (info.length > 1 ? 's' : '') + ' for the file (no action needed)</summary><ul>' + info.map(x => '<li>' + esc(x.title) + '</li>').join('') + '</ul></details>' : '') + (act.length ? '' : '<p class="hint">Nothing to do. Go to Output.</p>');
   $('chkList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => showTab(+b.dataset.go));
 };
