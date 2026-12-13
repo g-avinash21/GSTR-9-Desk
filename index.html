@@ -844,6 +844,19 @@ details.adv-in .row { margin-top: 8px; gap: 8px; align-items: center; }
 .drc-t small { display: block; color: var(--mut); font-size: 11.5px; margin-top: 2px; }
 .drc-why { margin: 0 0 12px; font-size: 13px; color: var(--ink2); }
 .chk-drc { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--ink2); }
+
+/* next-year GSTR-2B card */
+.nx-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.nx-t th { font-size: 11.5px; font-weight: 600; color: var(--mut); text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.nx-t td { padding: 6px 8px; border-bottom: 1px solid var(--line2); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nx-t th.l, .nx-t td.l { text-align: left; white-space: normal; }
+.nx-t td small { display: block; color: var(--mut); font-size: 11.5px; }
+.nx-t tr.on td { background: var(--acc-bg); }
+.nx-t tfoot td { font-weight: 600; border-top: 1px solid var(--line); border-bottom: 0; }
+.nx-t input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--acc); }
+.nx-sum { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 4px; font-size: 13px; color: var(--ink2); }
+.nx-sum b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.nx-h { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: var(--ink); }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -26000,7 +26013,7 @@ function checks(R) {
       else if (d > 1000) add('info', 'b-8d-' + h, h.toUpperCase() + ' credit in GSTR-2B not taken: ₹' + fmt(d) + ' (8D positive)', 'Credit in GSTR-2B that was neither taken this year (6B) nor next year (8C).', 'Show it in 8E (not availed) or 8F (ineligible). It lapses. Check whether some of it was taken in April–November of next year (8C and Table 13).', d, { tg: '9', p: 86 }, 'g9');
     });
   } else if (!a8nil) add('fix', 'b-8a', 'Table 8A (GSTR-2B credit) is not available', 'Without it Table 8D cannot be checked.', 'Drop the GSTR-9 system computed summary (PDF) or the GSTR-9 JSON, or type 8A by hand.', null, null, 'g9');
-  if (!sum(rows['8C']) && !sum(rows['13'])) add('check', 'b-8c', 'Credit of this year taken next year (8C and 13)', 'Bills of this year claimed in GSTR-3B of April to 30 November next year go in 8C and 13. Mandatory from FY 2024-25.', 'Take them from next year\'s GSTR-3B / books and type them in Table 8C and Table 13.', null, { tg: '9', p: 84 }, 'g9');
+  if (!sum(rows['8C']) && !sum(rows['13'])) add('check', 'b-8c', 'Credit of this year taken next year (8C and 13)', 'Bills of this year claimed in GSTR-3B of April to 30 November next year go in 8C and 13. Mandatory from FY 2024-25.', 'Drop next year\'s GSTR-2B (Excel) and GSTR-3B of April to November on Files, then tick this year\'s bills in the card under Table 8. Or type them in Table 8C and Table 13.', null, { tg: '9', p: 84 }, 'g9');
   // 8G: IGST paid on imports (bills of entry) is typed; without it 8I, 8J and 8K go negative (TG p.87-88)
   const e6 = sum(rows['6E_i']) + sum(rows['6E_c']);
   if (e6 > 1 && !(sum(rows['8G']) > 0)) add('fix', 'b-8g', 'Import credit ₹' + fmt(e6) + ' in 6E, but 8G (IGST paid on imports) is blank', 'With 8G blank, 8I is ₹' + fmt(sum(rows['8I'])) + ', 8J ₹' + fmt(sum(rows['8J'])) + ' and 8K (credit to lapse) ₹' + fmt(sum(rows['8K'])) + ': negative figures that mean nothing.', 'Type the IGST paid on bills of entry (ICEGATE, including SEZ) in 8G. 8J is the IGST paid but not taken and lapses.', e6, { tg: '9', p: 87 }, 'g9');
@@ -26190,6 +26203,24 @@ function pdfLib() {
   if (lib && !pdfReady) { try { lib.GlobalWorkerOptions.workerSrc = ''; } catch (e) {} pdfReady = true; }
   return lib;
 }
+/* GSTR-2B Excel: the "Read me" sheet names the year, month and GSTIN; the IMPG / IMPGSEZ sheets list bills of entry
+   (number, date, taxable value, IGST, cess). An 8A download has no "Read me": null. */
+function twoBHead(wb) {
+  const rm = wb.SheetNames.find(n => /^read ?me$/i.test(n.trim())); if (!rm) return null;
+  const rows = GP.sheetRows(wb.Sheets[rm], XLSX), get = re => { const r = rows.find(r => re.test(String(r[0] || '').trim())); return r ? String(r.slice(1).find(x => x !== '' && x != null) || '').trim() : ''; };
+  const fy = get(/^financial year$/i), period = get(/^tax period$/i), gstin = get(/^gstin$/i).toUpperCase();
+  if (!/^\d{4}-\d{2}$/.test(fy) || !period) return null;
+  const impg = [];
+  wb.SheetNames.filter(n => /^IMPG(SEZ)?$/i.test(n.trim())).forEach(n => {
+    const r = GP.sheetRows(wb.Sheets[n], XLSX), hi = r.findIndex(x => x.some(c => /bill of entry/i.test(String(c)))); if (hi < 0) return;
+    const H2 = (r[hi + 1] || []).map(c => String(c).toLowerCase()), H = r[hi].map(c => String(c).toLowerCase());
+    const at = re => { let i = H2.findIndex(x => re.test(x)); if (i < 0) i = H.findIndex(x => re.test(x)); return i; };
+    const cNo = at(/^number$|entry number/), cDt = H2.findIndex((x, i) => /^date$/.test(x) && i > cNo), cTx = at(/taxable/), cIg = at(/integrated/), cCs = at(/^cess/);
+    for (let i = hi + 2; i < r.length; i++) { const x = r[i]; if (!x || x[cNo] === '' || x[cNo] == null) continue;
+      impg.push({ no: String(x[cNo]).trim(), date: GP.isoDate ? GP.isoDate(x[cDt]) : String(x[cDt] || ''), txval: GP.num(x[cTx]), igst: GP.num(x[cIg]), cgst: 0, sgst: 0, cess: cCs >= 0 ? GP.num(x[cCs]) : 0, sheet: n.trim(), gstin: '', name: 'Import (bill of entry)' }); }
+  });
+  return { fy, period, gstin, impg };
+}
 async function readOne(file, path) {
   const name = file.name, ext = (name.split('.').pop() || '').toLowerCase();
   const rec = { name, path: path || file.webkitRelativePath || name, size: file.size, kind: '', label: '', gstin: '', fy: '', note: '', data: null };
@@ -26231,7 +26262,9 @@ async function readOne(file, path) {
         }
         // GSTR-2B / Table 8A: every B2B-like sheet of the workbook
         const b2 = GP.parse2B(rows, sn);
-        if (b2) { const all = wb.SheetNames.map(n => GP.parse2B(GP.sheetRows(wb.Sheets[n], XLSX), n)).filter(Boolean).flatMap(x => x.list); rec.data = { kind: 'B2B', list: all }; rec.kind = 'B2B'; rec.label = 'GSTR-2B / Table 8A invoices, ' + all.length + ' lines'; break; }
+        if (b2) { const all = wb.SheetNames.map(n => GP.parse2B(GP.sheetRows(wb.Sheets[n], XLSX), n)).filter(Boolean).flatMap(x => x.list); rec.data = { kind: 'B2B', list: all }; rec.kind = 'B2B'; rec.label = 'GSTR-2B / Table 8A invoices, ' + all.length + ' lines';
+          const m2 = twoBHead(wb); if (m2) { Object.assign(rec.data, m2); rec.gstin = m2.gstin || rec.gstin; rec.label = 'GSTR-2B ' + m2.period + ' (FY ' + m2.fy + '), ' + all.length + ' lines' + (m2.impg.length ? ' + ' + m2.impg.length + ' bills of entry' : ''); }
+          break; }
         const ta = GP.parseTallyAnnual(rows);
         if (ta) { rec.data = ta; rec.kind = 'TANN'; rec.label = 'Tally Annual Computation (' + ta.head.from + ' to ' + ta.head.to + ')'; rec.gstin = ta.head.gstin; rec.fy = tallyFY(ta.head); break; }
         const tr = GP.parseTallyReturn(rows);
@@ -26325,6 +26358,7 @@ function nameLike(a, b) {
   const words = split(b), flat = words.join('');
   return toks.some(t => flat.includes(t) || words.some(w => sk(w) === sk(t) && sk(t).length >= 2));
 }
+const nxYear = d => { const y = +String(d.fy || '').slice(0, 4); return y ? (MONTHS.indexOf(d.period) >= 9 ? y + 1 : y) : ''; };
 function buildClient(recs, folderName) {
   const issues = [];
   const issue = (sev, title, detail) => issues.push({ sev, title, detail });
@@ -26345,7 +26379,8 @@ function buildClient(recs, folderName) {
     if (r.gstin && gstin && r.gstin !== gstin) { f.used = 'other'; f.note = 'Belongs to another GSTIN (' + r.gstin + '). Not used for this client.'; C.files.push(f); return; }
     const sameFY = !r.fy || r.fy === fy, prevFY = r.fy === prev;
     const nextFY = (() => { const y = +String(fy || '').slice(0, 4); return y ? (y + 1) + '-' + String(y + 2).slice(2) : ''; })();
-    const wrongYear = () => { if (r.fy === nextFY && ['G1M', 'G3M', 'G3Y'].includes(r.kind)) { f.used = 'ref'; f.note = 'Next year\'s return (FY ' + r.fy + '): kept aside, not part of FY ' + fy + '.'; issue('info', (KIND_NAME[r.kind] || r.kind) + ' of FY ' + r.fy + ' left out', r.name + ' is of the next year. It does not change the year being prepared (FY ' + fy + ').'); return; }
+    const wrongYear = () => { if (r.fy === nextFY && ['G3M', 'G3Y'].includes(r.kind)) { f.used = 'ref'; f.note = 'Next year\'s GSTR-3B (' + ((r.data.head || {}).period || 'FY ' + r.fy) + '): its credit taken is shown beside the next-year GSTR-2B list (8C / 13). It does not change FY ' + fy + '.'; (C.NX3B = C.NX3B || []).push({ name: r.name, fy: r.fy, period: (r.data.head || {}).period || '', v: r.data.v }); return; }
+      if (r.fy === nextFY && ['G1M'].includes(r.kind)) { f.used = 'ref'; f.note = 'Next year\'s return (FY ' + r.fy + '): kept aside, not part of FY ' + fy + '.'; issue('info', (KIND_NAME[r.kind] || r.kind) + ' of FY ' + r.fy + ' left out', r.name + ' is of the next year. It does not change the year being prepared (FY ' + fy + ').'); return; }
       f.used = 'other'; f.note = 'Year ' + r.fy + ', not ' + fy + '. Not used.'; if (CORE.includes(r.kind)) issue('fix', (KIND_NAME[r.kind] || r.kind) + ' is for FY ' + r.fy + ', not ' + fy, r.name + ' was left out. Download the FY ' + fy + ' copy from the portal and put it in the folder.'); };
     switch (r.kind) {
       case 'G1': if (sameFY && !C.G1) { C.G1 = r.data; f.used = 'used'; } else if (sameFY) { f.used = 'dup'; f.note = 'A second GSTR-1 summary; the first is used'; } else wrongYear(); break;
@@ -26390,7 +26425,13 @@ function buildClient(recs, folderName) {
         break;
       }
       case 'TUNC': if (r.fy && !sameFY) { wrongYear(); break; } C.TUNC = C.TUNC || { list: [], reasons: [] }; C.TUNC.list = C.TUNC.list.concat(r.data.list.map(x => Object.assign({ reason: r.data.reason }, x))); C.TUNC.reasons.push(r.data.reason); f.used = 'used'; break;
-      case 'B2B': C.B2B = (C.B2B || []).concat(r.data.list); f.used = 'used'; break;
+      case 'B2B':
+        // a monthly GSTR-2B of next year (April to November): not this year's 8A; its documents dated in this year are
+        // offered for 8C / 8H1 / 13 on the GSTR-9 tab (the user ticks what was claimed). It never changes the year.
+        if (r.data.fy && r.data.fy === nextFY) { C.NX2B = C.NX2B || []; if (C.NX2B.some(x => x.period === r.data.period)) { f.used = 'dup'; f.note = 'Same month again (' + r.data.period + '); the first copy is used'; break; }
+          C.NX2B.push({ name: r.name, fy: r.data.fy, period: r.data.period, list: r.data.list, impg: r.data.impg || [] }); f.used = 'used'; f.label = 'Next year\'s GSTR-2B (' + r.data.period + ' ' + nxYear(r.data) + ')'; f.note = 'Bills of FY ' + fy + ' in it are listed for 8C / 13 on the GSTR-9 tab'; break; }
+        if (r.data.fy && !sameFY) { f.used = 'other'; f.note = 'GSTR-2B of FY ' + r.data.fy + ', not ' + fy + '. Not used.'; break; }
+        C.B2B = (C.B2B || []).concat(r.data.list); f.used = 'used'; break;
       case 'TVP': {
         // add-on exports carry no GSTIN: taken as this client's; their dates are checked against the year
         if (r.data.part !== 'M' && r.fy && !sameFY) { wrongYear(); break; }
@@ -26544,7 +26585,9 @@ async function intake(list, opts) {
     const useful = recs.some(r => ['G1', 'G1M', 'G3Y', 'G3M', 'G9', 'BACKUP', 'TANN', 'TUNC'].includes(r.kind));
     // only side files (P&L, 8A, HSN, last year's return …) while a client is open: they belong to that client
     const open = APP.cur && APP.clients[APP.cur];
-    if (!useful && !many && open && open._recs) {
+    const nxFY = open && open.fy ? (+open.fy.slice(0, 4) + 1) + '-' + String(+open.fy.slice(0, 4) + 2).slice(2) : '';
+    const nxOnly = !!(open && nxFY && recs.every(r => !r.gstin || r.gstin === open.gstin) && recs.some(r => r.fy === nxFY || (r.data && r.data.fy === nxFY)) && recs.filter(r => CORE.includes(r.kind)).every(r => r.fy === nxFY));
+    if ((!useful || nxOnly) && !many && open && open._recs) {
       const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
       if (!other.length) {
         const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
@@ -30454,7 +30497,7 @@ const EZ = [
   ['b-itc', 'Credit in Tally is not the same as credit in GSTR-3B.', 'Credit in the books not claimed by 30 November after the year lapses (section 16(4)).', 'Small gaps can be left with a reason. Credit you missed may still be in next year\'s returns (8C and 13).'],
   ['b-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
   ['i-6a1', 'Last year\'s credit claimed this year needs to be shown (6A1).', 'From FY 2024-25 the form asks this separately, so credit is not counted twice.', 'Drop last year\'s filed GSTR-9, or type the figure in 6A1.'],
-  ['b-8c', 'This year\'s bills claimed next year (8C and 13) are not given.', 'Credit of this year taken late must be shown, or 8D looks wrong.', 'From next year\'s April to November GSTR-3B, total the credit of this year\'s bills and type it in 8C and 13.'],
+  ['b-8c', 'This year\'s bills claimed next year (8C and 13) are not given.', 'Credit of this year taken late must be shown, or 8D looks wrong.', 'Drop next year\'s GSTR-2B (Excel) and GSTR-3B for April to November on Files. Then tick the bills you claimed in the card under Table 8.'],
   ['y-next', 'Next year\'s April to November is not in the Tally company that was read.', 'Tables 8C, 10, 11 and 13 come from next year\'s entries for this year\'s bills; without them they stay nil.', 'If the client has a separate Tally company per year, load next year\'s company too and press Start again. Only the missing part is read.'],
   ['y-prev', 'Last year\'s October to March is not in Tally.', 'Bills from those months reach 180 days this year (Rule 37).', 'Load last year\'s Tally company too and press Start again, or check those bills by hand.'],
   ['y-amd', 'Tables 10 and 11 were filled from next year\'s sales credit and debit notes.', 'Sales of this year corrected next year (up to 30 November) are reported there, not in Table 4.', 'Check the notes were in next year\'s GSTR-1 by 30 November; change the figure on the GSTR-9 tab if needed.'],
@@ -31089,6 +31132,75 @@ renderChecks = function () {
   try { const R = APP.R, box = $('chkList'); if (!R || !box) return; const n = GE2.drcList(R).length; if (!n) return;
     const d = document.createElement('div'); d.className = 'chk-drc'; d.innerHTML = '<span>' + n + ' possible DRC-03 payment line' + (n > 1 ? 's' : '') + ' (each with its own condition).</span><button class="sm" data-drcgo="1">Open the DRC-03 card</button>';
     box.appendChild(d); d.querySelector('[data-drcgo]').onclick = drcGo; } catch (e) { console.error(e); }
+};
+
+/* ---------- Next year's GSTR-2B and GSTR-3B (April to November of FY+1): this year's bills for 8C / 8H1 / 13 ----------
+   Tally data is kept per year, so next year's claims come from the portal. Documents dated on or before 31 March of
+   the year are offered; nothing is ticked by the tool. Ticked totals go to 8C (B2B, notes) and 8H1 (imports), and both
+   to 13, as "From next-year GSTR-2B, ticked by you". Law: s.16(4) (30 November after the year, or the annual return if
+   earlier); Table 8C / 13 (ICAI TG on GSTR-9 p.85, 87). A figure the user typed is never replaced. */
+const NX_NOTE = 'From next-year GSTR-2B, ticked by you';
+const nxKey = (m, x) => [m.period, x.gstin, x.no, x.date, x.sheet].join('|');
+function nxEnd(C) { const y = +String(C.fy || '').slice(0, 4); return y ? (y + 1) + '-03-31' : ''; }
+function nxCands(C) {
+  const end = nxEnd(C), out = [];
+  (C.NX2B || []).forEach(m => {
+    m.list.filter(x => x.date && x.date <= end).forEach(x => { const sg = x.note && x.ntype === 'C' ? -1 : 1; out.push({ key: nxKey(m, x), m, x, imp: false, sg, type: x.note ? (x.ntype === 'C' ? 'Credit note' : 'Debit note') : 'Invoice' }); });
+    (m.impg || []).filter(x => x.date && x.date <= end).forEach(x => out.push({ key: nxKey(m, x), m, x, imp: true, sg: 1, type: 'Bill of entry' }));
+  });
+  return out;
+}
+function nxTotals(C) {
+  const t = (C.choices && C.choices.nx2b) || {}, H = ['igst', 'cgst', 'sgst', 'cess'], z = () => ({ igst: 0, cgst: 0, sgst: 0, cess: 0 }), b = z(), i = z(); let n = 0;
+  nxCands(C).forEach(c => { if (!t[c.key]) return; n++; H.forEach(h => (c.imp ? i : b)[h] = R2((c.imp ? i : b)[h] + c.sg * (+c.x[h] || 0))); });
+  return { n, b, i, t13: { igst: R2(b.igst + i.igst), cgst: b.cgst, sgst: b.sgst, cess: R2(b.cess + i.cess) } };
+}
+// ticked totals into 8C, 8H1 and 13; a row typed by hand (or filled from Tally) with figures is left alone and named
+function nxApply(C) {
+  const T = nxTotals(C), H = ['igst', 'cgst', 'sgst', 'cess'], kept = [];
+  const put = (k, o) => { const a = C.adj[k] || {}, mine = String(a.note || '').startsWith(NX_NOTE), has = H.some(h => +a[h]);
+    if (has && !mine) { kept.push(k); return; }
+    if (!H.some(h => +o[h])) { if (mine) delete C.adj[k]; return; }
+    C.adj[k] = Object.assign({ igst: o.igst, cgst: o.cgst, sgst: o.sgst, cess: o.cess }, { note: NX_NOTE + ': ' + T.n + ' document' + (T.n > 1 ? 's' : '') }); };
+  put('8C', T.b); put('8H1', { igst: T.i.igst, cgst: 0, sgst: 0, cess: T.i.cess }); put('13', T.t13);
+  return kept;
+}
+function nxHtml(C, R) {
+  if (!C || (!(C.NX2B || []).length && !(C.NX3B || []).length)) return '';
+  const end = nxEnd(C), y1 = +String(C.fy).slice(0, 4) + 1, cands = nxCands(C), t = (C.choices && C.choices.nx2b) || {}, T = nxTotals(C);
+  const months = [...new Set((C.NX2B || []).map(m => m.period).concat((C.NX3B || []).map(m => m.period)).filter(Boolean))].sort((a, b) => MONTHS.indexOf(a) - MONTHS.indexOf(b));
+  const v = (o, h) => fmt(+((o || {})[h]) || 0);
+  let h = '<div class="card" id="nxCard"><div class="card-title">Next year\'s GSTR-2B: this year\'s bills for 8C and 13 <span class="badge">' + months.length + ' month' + (months.length !== 1 ? 's' : '') + ' of FY ' + (y1) + '-' + String(y1 + 1).slice(2) + ' · ' + cands.length + ' dated on or before 31 March ' + y1 + '</span></div>' +
+    '<p class="drc-why">Bills of this year that you claimed in GSTR-3B of April to November ' + y1 + ' go in 8C (8H1 for imports) and again in 13. Tick each one you claimed; nothing is ticked for you. Credit on this year\'s bills cannot be taken after 30 November ' + y1 + ' (section 16(4)).</p>';
+  h += '<div class="nx-h">Month by month</div><div class="scroll"><table class="nx-t"><thead><tr><th class="l">Month</th><th>GSTR-2B documents</th><th>Dated up to 31 Mar</th><th>3B 4(A)(5) integrated</th><th>central</th><th>state/UT</th><th>3B 4(A)(1) imports</th></tr></thead><tbody>' +
+    months.map(p => { const m = (C.NX2B || []).find(x => x.period === p), g = (C.NX3B || []).find(x => x.period === p), a5 = g && g.v && g.v['4A5'], a1 = g && g.v && g.v['4A1'];
+      return '<tr><td class="l">' + esc(p) + ' ' + (MONTHS.indexOf(p) >= 9 ? y1 + 1 : y1) + '</td><td>' + (m ? m.list.length + (m.impg.length ? ' + ' + m.impg.length + ' BoE' : '') : 'not loaded') + '</td><td>' + (m ? cands.filter(c => c.m === m).length : '–') + '</td>' +
+        (g ? '<td>' + v(a5, 'igst') + '</td><td>' + v(a5, 'cgst') + '</td><td>' + v(a5, 'sgst') + '</td><td>' + v(a1, 'igst') + '</td>' : '<td colspan="4" class="l hint">GSTR-3B not loaded</td>') + '</tr>'; }).join('') + '</tbody></table></div>' +
+    '<p class="hint">GSTR-3B 4(A)(5) is all credit taken that month (this year\'s and next year\'s bills together). It is shown for reference only.</p>';
+  if (!cands.length) return h + '<div class="alert ok">None of these GSTR-2B documents is dated on or before 31 March ' + y1 + ', so nothing from them goes to 8C or 13.</div></div>';
+  h += '<div class="nx-h">Documents dated on or before 31 March ' + y1 + '</div><div class="scroll" style="max-height:420px"><table class="nx-t"><thead><tr><th class="l">Claimed in 3B</th><th class="l">Supplier / document</th><th class="l">Date</th><th>Taxable</th><th>Integrated</th><th>Central</th><th>State/UT</th><th>Cess</th></tr></thead><tbody>' +
+    cands.map(c => '<tr' + (t[c.key] ? ' class="on"' : '') + '><td class="l"><input type="checkbox" data-nx="' + esc(c.key) + '"' + (t[c.key] ? ' checked' : '') + ' aria-label="Claimed in GSTR-3B: ' + esc(c.type + ' ' + c.x.no) + '"></td><td class="l">' + esc(c.x.name || '') + '<small>' + esc((c.x.gstin ? c.x.gstin + ' · ' : '') + c.type + ' ' + c.x.no + ' · 2B ' + c.m.period + (c.imp ? ' · goes to 8H1' : '')) + '</small></td><td class="l">' + esc(c.x.date) + '</td>' +
+      ['txval', 'igst', 'cgst', 'sgst', 'cess'].map(k => '<td>' + fmt(c.sg * (+c.x[k] || 0)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  h += '<div class="nx-sum"><span>Ticked: <b>' + T.n + '</b></span><span>8C: <b>₹' + fmt(T.b.igst + T.b.cgst + T.b.sgst + T.b.cess) + '</b></span><span>8H1: <b>₹' + fmt(T.i.igst + T.i.cess) + '</b></span><span>13: <b>₹' + fmt(T.t13.igst + T.t13.cgst + T.t13.sgst + T.t13.cess) + '</b></span></div>' +
+    '<p class="hint">Ticked totals fill 8C, 8H1 and 13 head by head, marked "' + NX_NOTE + '". A figure you typed in those rows is kept.</p></div>';
+  return h;
+}
+function nxWire(box) {
+  box.querySelectorAll('[data-nx]').forEach(cb => cb.onchange = () => {
+    const C = APP.clients[APP.cur]; C.choices = C.choices || {}; const t = C.choices.nx2b = Object.assign({}, C.choices.nx2b || {});
+    if (cb.checked) t[cb.dataset.nx] = 1; else delete t[cb.dataset.nx];
+    if (!Object.keys(t).length) delete C.choices.nx2b;
+    const kept = nxApply(C); if (kept.length) notify('Kept your own figure in ' + kept.join(', ') + '. Clear it there to use the ticked total.', 6000);
+    changed('g9');
+  });
+}
+const _renderG9NX = renderG9;
+renderG9 = function () {
+  _renderG9NX.apply(this, arguments);
+  try { const C = APP.clients[APP.cur], box = $('g9Body'); if (!C || !APP.R || !box) return; const h = nxHtml(C, APP.R); if (!h) return;
+    const at = $('t8'); if (!at && APP.part !== 'all' && APP.part !== 'III' && APP.part !== 'V') return;
+    const d = document.createElement('div'); d.innerHTML = h; const card = d.firstChild;
+    if (at) at.after(card); else box.appendChild(card); nxWire(card); } catch (e) { console.error(e); }
 };
 
 </script></body></html>
