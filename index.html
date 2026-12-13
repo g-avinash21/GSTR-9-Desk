@@ -873,6 +873,56 @@ details.adv-in .row { margin-top: 8px; gap: 8px; align-items: center; }
 .lclock .lc-txt small { display: block; color: var(--mut); font-size: 12.5px; margin-top: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { .lclock .lc-n, .lclock .lc-ring .fg { transition: none; } .lclock .lc-n.lc-tick { opacity: 1; transform: none; } }
+/* ---------- Guide me panel (beside the screen; variables only, see design.md) ---------- */
+.gm { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; z-index: 45; background: var(--card); border-left: 1px solid var(--line); box-shadow: var(--shadow); overflow-y: auto; padding: 16px 24px 24px; font-size: 13px; color: var(--ink2); }
+body.gm-open .main { margin-right: 400px; }
+.gm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gm-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.gm-head h2:focus { outline: none; }
+.gm-sub { font-size: 12.5px; color: var(--mut); margin: 4px 0 8px; }
+.gm-bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; margin-bottom: 12px; }
+.gm-bar span { display: block; height: 100%; background: var(--acc); transition: width .25s var(--ease); }
+.gm-stages { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gm-st { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); cursor: pointer; font-size: 13px; color: var(--ink2); }
+.gm-st:hover { background: var(--line2); }
+.gm-st:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--acc); }
+.gm-st small { display: block; font-size: 11.5px; color: var(--mut); }
+.gm-n { flex: none; width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; border: 1px solid var(--rule); color: var(--mut); }
+.gm-stages li.here .gm-st { background: var(--acc-bg); color: var(--ink); font-weight: 600; }
+.gm-stages li.here .gm-n { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.gm-stages li.done .gm-n { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.gm-stages li.na .gm-st { color: var(--mut); }
+.gm-step { border-top: 1px solid var(--line); padding-top: 16px; }
+.gm-kicker { font-size: 11.5px; font-weight: 600; color: var(--mut); }
+.gm-step h3 { margin: 2px 0 12px; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.gm-why, .gm-logic { margin: 0 0 8px; line-height: 1.55; }
+.gm-why b, .gm-logic b, .gm-law b { color: var(--ink); }
+.gm-h { font-size: 11.5px; font-weight: 600; color: var(--mut); margin: 16px 0 6px; }
+.gm-fig { width: 100%; border-collapse: collapse; }
+.gm .scroll { overflow: visible; }
+body.gm-open .topbar { flex-wrap: wrap; }
+body.gm-open .topbar .brand { flex: 1 1 100%; }
+body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
+.gm-fig th { white-space: normal; text-transform: none; letter-spacing: normal; font-size: 13px; background: none; text-align: left; font-weight: 400; color: var(--ink2); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
+.gm-fig th small { display: block; font-size: 11.5px; color: var(--mut); text-transform: none; letter-spacing: normal; }
+.gm-fig td { text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line2); font-variant-numeric: tabular-nums; color: var(--ink); vertical-align: top; white-space: nowrap; }
+.gm-fig tr.miss td { color: var(--bad); }
+.gm-fig tr.ok td { color: var(--ok); }
+.gm-chk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gm-chk li { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; line-height: 1.5; }
+.gm-chk .sev { margin-right: 4px; }
+.gm-amt { font-variant-numeric: tabular-nums; color: var(--mut); font-weight: 600; }
+.gm-do { color: var(--mut); font-size: 12.5px; margin-top: 4px; }
+.gm-none { margin: 0; color: var(--ok); }
+.gm-dec { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0 12px; }
+.gm-law { font-size: 12.5px; color: var(--mut); line-height: 1.5; border-top: 1px solid var(--line2); padding-top: 10px; }
+.gm-law .kbref { margin-top: 6px; }
+.gm-nav { display: flex; justify-content: space-between; margin-top: 16px; }
+.gm-ez { display: flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 12.5px; font-weight: 400; color: var(--mut); }
+.gm-hl { outline: 2px solid var(--acc); outline-offset: 4px; border-radius: var(--radius); transition: outline-color .3s var(--ease); }
+.gm-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+@media (max-width: 1280px) { .gm { width: 360px; } body.gm-open .main { margin-right: 360px; } }
+@media (prefers-reduced-motion: reduce) { .gm-bar span, .gm-hl { transition: none; } }
 </style></head><body>
 <div class="app">
   <aside class="side">
@@ -31267,5 +31317,235 @@ async function loginExtra() {
   } catch (e) { notify('Could not add time: ' + e.message); }
   LC.busy = false; const b2 = $('loginExtra'); if (b2) { b2.disabled = LC.no; b2.textContent = LC.no ? 'No more time' : '+1 minute'; }
 }
+
+/* ---------- Guide me: one mentor, beside the screen you are on ----------
+   Built on Learn's step list (TUT) and replaces Simple view's three steps: its button opens Guide me, and the
+   "only the tables that need me" filter is a switch inside it. Eight stages in filing order. Each step: Why (first),
+   Logic (source and formula), Your figure (this client's, with its source), Check (only this table's findings),
+   Decide (Looks right / Fix it), the law and the ICAI guide page, and Learn this (lesson and quiz). A step is done only
+   when you say so; progress is kept per client on this PC. Nothing here changes a figure. */
+const GM_KEY = C => 'g9:gm:' + (C ? userKey(C) : 'none');
+const gmMoney = x => '₹' + fmt(+x || 0, false);
+const gmTax = o => R2(['igst', 'cgst', 'sgst', 'cess'].reduce((a, h) => a + (+((o || {})[h]) || 0), 0));
+const gmRow = (R, k) => ((R && R.rows) || {})[k] || {};
+const gmHeads = o => ['igst', 'cgst', 'sgst', 'cess'].filter(h => Math.abs(+((o || {})[h]) || 0) >= 0.01).map(h => ({ igst: 'Integrated', cgst: 'Central', sgst: 'State/UT', cess: 'Cess' })[h] + ' ' + gmMoney(o[h])).join(' · ') || 'nil';
+const gmF = (label, value, src) => '<tr><th>' + esc(label) + (src ? '<small>' + esc(src) + '</small>' : '') + '</th><td>' + value + '</td></tr>';
+const gmFY = C => (C && C.fy) || '2025-26', gmY1 = C => +String(gmFY(C)).slice(0, 4) + 1;
+/* stage → steps. chk: which findings belong to this step (by id). fix: where "Fix it" goes. lesson: course lesson. */
+const GM = [
+  { id: 'need', t: 'Do I need to file?', steps: [{ id: 'need', t: 'GSTR-9 and GSTR-9C: needed or not', lesson: 'L01', tut: 'who',
+    why: 'Filing what the law does not ask for wastes a day. Missing a return that is due costs a late fee for every day.',
+    logic: 'Aggregate turnover of the whole PAN decides it, not one GSTIN. GSTR-9: above ₹2 crore. GSTR-9C: above ₹5 crore, signed by the taxpayer. Due date: 31 December after the year.',
+    law: 'Section 44; rule 80(1) and 80(3); Notification 15/2025-CT (₹2 crore); Notification 30/2021-CT (self-certified 9C); late fee section 47(2), Notification 07/2023-CT',
+    ref: { tg: '9', p: 28 }, chk: /^(a-9c?$|tb-44|lf$)/, fix: { tab: 1, at: 'metabar' },
+    fig: (R, C) => { const due = GE2.dueDate(gmFY(C)), lf = R.lf || {};
+      return gmF('Turnover of this GSTIN (5N)', gmMoney(R.turnover), 'GSTR-9 Table 5N, from GSTR-1') + gmF('GSTR-9', R.need9 ? '<b>Required</b>' : 'Optional (up to ₹2 crore)', 'If other GSTINs share the PAN, add their turnover') + gmF('GSTR-9C', R.need9c ? '<b>Required</b>' : 'Not required (up to ₹5 crore)', 'Rule 80(3)') +
+        gmF('Due date', due ? due.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'year not known', 'Rule 80(1)') + gmF('Late fee so far', lf.total ? gmMoney(lf.total) + ' (' + lf.days + ' days)' : C.filingDate ? 'nil' : 'type the filing date on the metabar', 'Section 47(2)'); } }] },
+  { id: 'files', t: 'Collect the files', steps: [{ id: 'files', t: 'The files, and where each one is on the portal', lesson: 'L02', tut: 'portal',
+    why: 'The tool can check only what it can read. Each missing file leaves a table compared with zero.',
+    logic: 'Portal summaries give what was filed. Tally gives what the books say. Next year\'s GSTR-2B and GSTR-3B give this year\'s bills claimed late (8C and 13).',
+    law: 'Section 44; rule 80; Table 8A from GSTR-2B (Notification 20/2024-CT)', ref: { tg: '9', p: 37 }, chk: /^(f-|y-next|y-prev|b-8a0?$)/, fix: { tab: 1, at: 'needList' },
+    fig: (R, C) => gmFiles(R, C) }] },
+  { id: 'client', t: 'Confirm client and year', steps: [{ id: 'client', t: 'One client, one year, every file', lesson: 'L02', tut: 'load',
+    why: 'One file of another GSTIN or year spoils every figure. Check this once, before reading any table.',
+    logic: 'Each file is recognised by what is inside it: GSTIN, year and kind. Files of another GSTIN or year are left out and listed.',
+    law: 'Section 44 (one annual return per GSTIN per year)', ref: { tg: '9', p: 29 }, chk: /^(a-fy|d-)/, fix: { tab: 1, at: 'filesCard' },
+    fig: (R, C) => { const f = C.files || [], used = f.filter(x => x.used === 'used').length, ref = f.filter(x => x.used === 'ref').length, out = f.filter(x => x.used === 'other' || x.used === 'skipped').length;
+      return gmF('GSTIN', esc(C.gstin || 'not read'), 'From the returns') + gmF('Name', esc(C.name || C.legal || 'not read'), 'From the returns') + gmF('Year being prepared', 'FY ' + esc(gmFY(C)), 'Most of the core returns are of this year') +
+        gmF('Files used', String(used), 'Shown on Files > Files read') + (ref ? gmF('Kept for reference', String(ref), 'For example next year\'s GSTR-3B') : '') + gmF('Left out', out ? '<b>' + out + '</b>' : 'none', 'Another GSTIN or year, or unreadable') +
+        ((C.issues || []).filter(x => x.sev !== 'info').length ? gmF('Points to look at', String((C.issues || []).filter(x => x.sev !== 'info').length), 'On the Files tab') : ''); } }] },
+  { id: 'g9', t: 'GSTR-9, part by part', steps: [
+    { id: 'p2', t: 'Part II: sales (Tables 4 and 5)', lesson: 'L03', tut: 't4', part: 'II', at: 't4',
+      why: 'Sales are where tax is due. A sale missing here is tax unpaid, with interest.',
+      logic: 'From GSTR-1: 4A to 4L with tax, 5A to 5K without. 4N = 4H + 4M. 5N = 4N + 5M − 4G − 4G1. Compared with Tally sales.',
+      law: 'Form GSTR-9 Tables 4 and 5; Notification 12/2024-CT (5N)', ref: { tg: '9', p: 46 }, chk: /^(b-out|o-(?!short)|rc-|x-4n|hw-ex|hw-ng|p-ex)/,
+      fig: R => gmF('Taxable value (4N)', gmMoney(gmRow(R, '4N').val), 'GSTR-1') + gmF('Tax on it (4N)', gmMoney(gmTax(gmRow(R, '4N'))), 'All heads, with reverse charge 4G') + gmF('Reverse charge purchases (4G)', gmMoney(gmRow(R, '4G').val), 'GSTR-3B 3.1(d)') + gmF('Turnover (5N)', gmMoney(gmRow(R, '5N').val), '4N + 5M − 4G − 4G1') },
+    { id: 'p3', t: 'Part III: credit (Tables 6, 7 and 8)', lesson: 'L05', tut: 't6', part: 'III', at: 't6',
+      why: 'Credit is what officers check first. Credit above GSTR-2B (8D negative) is the usual notice after GSTR-9.',
+      logic: '6A from GSTR-3B 4(A), locked. 6A1 takes out last year\'s bills. 6B to 6H split this year\'s credit. 7 reverses by rule. 8D = 8A − (8B + 8C).',
+      law: 'Sections 16 and 17; rules 37, 42, 43; Form GSTR-9 Tables 6 to 8', ref: { tg: '9', p: 62 }, chk: /^(b-itc|b-6a1|i-6|r-6cd|r-gap|r-itc|r-37|v-7|b-8|bk-|hw-blk|hw-cap|hw-rcm|p-42|p-imp|x-6a|y-itc|b-unc|b-used|s-175d|s-cess|ml-)/,
+      fig: R => { const imp = gmTax(gmRow(R, '6E_i')) + gmTax(gmRow(R, '6E_c')) + gmTax(gmRow(R, '8G'));
+        return gmF('Credit taken in GSTR-3B (6A)', gmMoney(gmTax(gmRow(R, '6A'))), 'GSTR-3B 4(A), filled by the portal') + gmF('Last year\'s bills (6A1)', gmMoney(gmTax(gmRow(R, '6A1'))), 'Last year\'s GSTR-9 or Tally, else typed') + gmF('Not split (6J)', gmMoney(gmTax(gmRow(R, '6J'))), 'Should be nil') +
+          gmF('Net credit (7J)', gmMoney(gmTax(gmRow(R, '7J'))), '6O − 7I') + gmF('GSTR-2B credit (8A)', gmMoney(gmTax(gmRow(R, '8A'))), 'Portal, not editable') + gmF('8D by head', gmHeads(gmRow(R, '8D')), '8A − (8B + 8C); negative needs an answer') +
+          (imp ? '' : gmF('Imports', 'none', '6E and 8G to 8K stay nil')); } },
+    { id: 'p4', t: 'Part IV: tax paid (Table 9)', lesson: 'L08', tut: 't9', part: 'IV', at: 't9',
+      why: 'Tax payable on the year\'s sales must have been paid. A shortfall is paid by DRC-03 before filing.',
+      logic: 'Payable from Tables 4 and 5 (via GSTR-3B 3.1). Paid in cash and by credit from GSTR-3B 6.1. Difference = payable − paid.',
+      law: 'Form GSTR-9 Table 9; section 49; rule 142(2) for DRC-03', ref: { tg: '9', p: 89 }, chk: /^(t9|o-short)/,
+      fig: R => ['9A', '9B', '9C', '9D'].map(k => { const t = (R.t9 || {})[k] || {}; return gmF({ '9A': 'Integrated', '9B': 'Central', '9C': 'State/UT', '9D': 'Cess' }[k] + ': payable / paid', gmMoney(t.payable) + ' / ' + gmMoney(R2((t.payable || 0) - (t.diff || 0))), 'Difference ' + gmMoney(t.diff)); }).join('') },
+    { id: 'p5', t: 'Part V: next year\'s entries (Tables 10 to 14)', lesson: 'L09', tut: 't10', part: 'V', at: 't10',
+      why: 'This year\'s bills and credit reported from April to November next year belong to this year. They go here, not in Tables 4 to 9.',
+      logic: '10 and 11: sales added or reduced in next year\'s returns. 12: credit reversed next year. 13: credit taken next year (same as 8C + 8H1). 14: tax on 10 less 11.',
+      law: 'Sections 16(4), 34(2), 37(3) and 39(9); cut-off 30 November', ref: { tg: '9', p: 93 }, chk: /^(b-12|b-13|y-amd|j-14|b-8c)/,
+      fig: (R, C) => gmF('Table 10 (value)', gmMoney(gmRow(R, '10').val), 'Next year\'s GSTR-1, or typed') + gmF('Table 11 (value)', gmMoney(gmRow(R, '11').val), 'Next year\'s GSTR-1, or typed') + gmF('Table 12 (tax)', gmMoney(gmTax(gmRow(R, '12'))), 'Typed') + gmF('Table 13 (tax)', gmMoney(gmTax(gmRow(R, '13'))), (((C.adj || {})['13'] || {}).note || 'Typed, or ticked from next year\'s GSTR-2B')) +
+        gmF('Next year\'s GSTR-2B loaded', (C.NX2B || []).length ? (C.NX2B || []).map(m => esc(m.period)).join(', ') : 'none', 'Drop April to November on Files') },
+    { id: 'p6', t: 'Part VI: other information (Tables 15 to 19)', lesson: 'L13', tut: 't17', part: 'VI', at: 't17',
+      why: 'Table 17 (HSN of sales) is compulsory for every GSTR-9 filer. The other tables here are filled only when they apply.',
+      logic: 'Table 17 from GSTR-1 Table 12 or Tally. Digits: 6 if last year\'s turnover was above ₹5 crore, else 4. 15, 16 and 18 are optional for FY 2025-26.',
+      law: 'Notification 78/2020-CT (HSN digits); Notification 05/2026-CT (optional tables); section 47(2) (Table 19 late fee)', ref: { tg: '9', p: 102 }, chk: /^(h-|rt-hsn)/,
+      fig: R => { const L = (R.hs && (R.hs.list || R.hs.rows)) || (R.S.HSN && R.S.HSN.list) || [], tot = L.reduce((a, x) => a + (+x.val || 0), 0);
+        return gmF('Table 17 lines', String(L.length), R.S.HSN ? (R.S.HSN.via === 'database' ? 'HSN database' : 'HSN file') : 'no HSN file loaded') + gmF('Their value', gmMoney(tot), 'Should be close to Table 4 + 5 sales') + gmF('Sales (5N)', gmMoney(gmRow(R, '5N').val), 'For comparison'); } }
+  ] },
+  { id: 'c9', t: 'GSTR-9C', only9c: true, steps: [
+    { id: 'c5', t: 'Table 5: turnover in the audited accounts', lesson: 'L15', tut: 'c5', c9: 5,
+      why: 'GSTR-9C starts from the audited accounts. If 5A is copied from GSTR-9, the reconciliation proves nothing.',
+      logic: '5A from the audited P&L or tax audit report. 5B to 5O adjust it to GST\'s count (5P). 5Q = 5N + 10 − 11. 5R = 5Q − 5P.',
+      law: 'Section 44; rule 80(3); Form GSTR-9C Part II', ref: { tg: '9C', p: 26 }, chk: /^(c-5|c-tar)/,
+      fig: R => { const t = (R.c9 || {}).t5 || {}; return gmF('5A turnover in the accounts', t.Asource === 'missing' ? '<b>missing</b>' : gmMoney(t.A), t.Asource || '') + gmF('5Q turnover in GSTR-9', gmMoney(t.Q), '5N + 10 − 11') + gmF('5R unreconciled', gmMoney(t.R), 'Q − P; needs a reason in Table 6'); } },
+    { id: 'c7', t: 'Table 7: taxable turnover', lesson: 'L16', tut: 'c7', c9: 7,
+      why: 'Taxable turnover in the books must match GSTR-9. The gap is tax that may be due.',
+      logic: '7E = 7A − 7B − 7C − 7D − 7D1 (books). 7F = 4N − 4G − 4G1 + 10 − 11. 7G = 7F − 7E.',
+      law: 'Form GSTR-9C Table 7', ref: { tg: '9C', p: 104 }, chk: /^c-7/,
+      fig: R => { const t = (R.c9 || {}).t7 || {}; return gmF('7E per the books', gmMoney(t.E), '7A less exempt, zero-rated, RCM, 9(5)') + gmF('7F per GSTR-9', gmMoney(t.F), '4N − 4G − 4G1 + 10 − 11') + gmF('7G unreconciled', gmMoney(t.G), 'Reason in Table 8'); } },
+    { id: 'c9t', t: 'Table 9: tax by rate', lesson: 'L17', tut: 'c7', c9: 9,
+      why: 'Tax worked out rate by rate shows a sale billed at the wrong rate.',
+      logic: '9P: taxable value at each rate × rate. 9Q: tax paid as per GSTR-9 Table 9 (and 14). 9R = 9Q − 9P.',
+      law: 'Form GSTR-9C Table 9', ref: { tg: '9C', p: 110 }, chk: /^c-9/,
+      fig: R => { const t = (R.c9 || {}).t9 || {}; return gmF('9P per books', gmHeads(t.P), 'Rate rows') + gmF('9Q per GSTR-9', gmHeads(t.Q), 'Table 9 paid') + gmF('9R unreconciled', gmHeads(t.R), 'Reason in Table 10'); } },
+    { id: 'c12', t: 'Table 12: credit in the books', lesson: 'L18', tut: 'c12', c9: 12,
+      why: 'Credit claimed above the books can lead to a demand. Credit in the books not claimed is lost, with no tax.',
+      logic: '12D = 12A + 12B − 12C (books). 12E = GSTR-9 7J. 12F = 12E − 12D.',
+      law: 'Form GSTR-9C Table 12; section 16', ref: { tg: '9C', p: 129 }, chk: /^c-12/,
+      fig: R => { const t = (R.c9 || {}).t12 || {}; return gmF('12A credit in the books', gmMoney(t.A), t.Asource || '') + gmF('12E credit in GSTR-9 (7J)', gmMoney(t.E), '') + gmF('12F unreconciled', gmMoney(t.F), 'Reason in Table 13'); } },
+    { id: 'creason', t: 'Reasons: Tables 6, 8, 10, 13 and 15', lesson: 'L19', tut: 'creason', c9: 5, at: 'rsn',
+      why: 'A difference is allowed. A difference without a reason is not.',
+      logic: 'Each gap (5R, 7G, 9R, 12F, 14T) gets a reason with the amount, for example: credit notes of March issued in April, ₹2,10,000.',
+      law: 'Form GSTR-9C Tables 6, 8, 10, 13 and 15', ref: { tg: '9C', p: 137 }, chk: /^c-(5r|7g|9r|12f)/,
+      fig: (R, C) => { const r = ((C.c9 || {}).reasons) || {}; return ['t6', 't8', 't10', 't13', 't15'].map(k => gmF('Table ' + k.slice(1), (r[k] || []).length ? (r[k] || []).length + ' reason' + ((r[k] || []).length > 1 ? 's' : '') : 'none', '')).join(''); } },
+    { id: 'c14', t: 'Table 14: credit by expense head (optional)', lesson: 'L19', tut: 'c12', c9: 14, optional: 1,
+      why: 'Table 14 is optional for FY 2025-26. Skip it unless you have the expense-wise credit from the books.',
+      logic: '14R: eligible credit by head from the books. 14S: GSTR-9 7J. 14T = 14S − 14R.',
+      law: 'Notification 05/2026-CT and its corrigendum (optional tables)', ref: { tg: '9C', p: 139 }, chk: /^c-14/,
+      fig: R => { const t = (R.c9 || {}).t14 || {}; return gmF('Table 14', t.typed ? gmMoney(t.R) + ' typed' : 'Not filled (optional)', ''); } },
+    { id: 'c16', t: 'Table 16: tax on unreconciled credit', lesson: 'L19', tut: 'c12', c9: 16,
+      why: 'Only an unexplained excess credit goes here. It is then paid by DRC-03.',
+      logic: 'Typed by you from Tables 13 and 15. It also appears in the DRC-03 list.',
+      law: 'Form GSTR-9C Table 16; rule 142(2)', ref: { tg: '9C', p: 144 }, chk: /^c-16/,
+      fig: (R, C) => { const t = ((C.c9 || {}).t16) || {}; return gmF('Table 16', gmHeads(t), 'Typed'); } }
+  ] },
+  { id: 'pay', t: 'Pay first (DRC-03)', steps: [{ id: 'pay', t: 'Pay any shortfall before filing', lesson: 'L20', tut: 'pay',
+    why: 'GSTR-9 pays nothing. Tax found short is paid by DRC-03 first, with interest.',
+    logic: 'Each line comes from one comparison: books vs Table 4, Table 9 payable vs paid, Tables 10/14, 9C Tables 11 and 16. Lines can overlap, so there is no grand total.',
+    law: 'Rule 142(2); section 73(5); interest section 50(1); reverse charge in cash only, section 49(4)', ref: { tg: '9', p: 34 }, chk: /^(o-short|b-out)/, fix: { drc: 1 },
+    fig: R => { const L = GE2.drcList(R); return L.length ? L.map(x => gmF(x.what + ' (' + x.head + ')', gmMoney(x.amt), 'Pay only if: ' + x.cond)).join('') : gmF('DRC-03 lines', 'none', 'No comparison shows tax to pay'); } }] },
+  { id: 'review', t: 'Review and export', steps: [{ id: 'review', t: 'Double-check, then download', lesson: 'L20', tut: 'senior',
+    why: 'GSTR-9 cannot be revised. Read it once more against the files before it leaves this PC.',
+    logic: 'Double-check reads back the upload file and adds the form up again. Senior review says how strong each figure\'s evidence is.',
+    law: 'Section 44 (no revision); ICAI guide, points before filing', ref: { tg: '9', p: 32 }, chk: /^(dc-)/, fix: { tab: 5, at: 'dcBox' },
+    fig: R => gmF('Double-check', R.dc ? (R.dc.bad ? '<b>' + R.dc.bad.length + ' of ' + R.dc.n + ' do not agree</b>' : 'all ' + R.dc.n + ' agree') : 'not run', 'Upload file vs screen') + gmF('Still to fix', String(R.checks.filter(x => x.sev === 'fix').length), 'Checks tab') + gmF('Senior review', R.senior ? esc(R.senior[0]) : '–', 'Output tab') }] },
+  { id: 'file', t: 'File on the portal', steps: [{ id: 'file', t: 'Upload and file (the tool never files)', lesson: 'L20', tut: 'file',
+    why: 'Filing is yours, with DSC or EVC. The order matters: DRC-03, then GSTR-9, then GSTR-9C.',
+    logic: 'GSTR-9: GSTR-9 Offline Tool > open this JSON > generate > portal GSTR-9 tile > PREPARE OFFLINE > Upload. Then PREPARE ONLINE > read the draft PDF > FILE GSTR-9. GSTR-9C: GSTR-9C tile > PREPARE OFFLINE > Upload the 9C JSON with the audited accounts > file.',
+    law: 'Rule 80; section 44(2) (no filing after three years from the due date)', ref: { tg: '9', p: 10 }, chk: /^$/, fix: { tab: 5, at: 'portalList' },
+    fig: R => gmF('Cells to change on the portal', String(document.querySelectorAll('#portalList tbody tr').length), 'Output > Portal entry list') + gmF('GSTR-9C needed', R.need9c ? 'yes, after GSTR-9' : 'no', 'Rule 80(3)') }] }
+];
+function gmFiles(R, C) {
+  const S = (R && R.S) || {}, y1 = gmY1(C), nx = (C.NX2B || []).map(m => m.period), nx3 = (C.NX3B || []).map(m => m.period);
+  const L = [
+    ['GSTR-9 system computed summary (PDF)', !!S.G9, 1, 'Services > Returns > Annual Return > FY ' + gmFY(C) + ' > SEARCH > GSTR-9 PREPARE ONLINE > Nil return: No > NEXT > DOWNLOAD GSTR-9 SYSTEM COMPUTED SUMMARY (PDF)'],
+    ['GSTR-1/IFF summary (PDF)', !!S.G1, 1, 'Same page > DOWNLOAD GSTR-1/IFF SUMMARY (PDF)'],
+    ['GSTR-3B summary (PDF)', !!S.G3, 1, 'Same page > DOWNLOAD GSTR-3B SUMMARY (PDF)'],
+    ['Table 8A document details (Excel)', !!(C.B2B && C.B2B.length), 1, 'Same page > DOWNLOAD TABLE 8A DOCUMENT DETAILS'],
+    ['HSN details (Table 17)', !!S.HSN, 1, 'Same page > DOWNLOAD TABLE 12 OF GSTR-1/GSTR-1A HSN DETAILS, or Tally HSN/SAC Summary (Alt+E, Excel)'],
+    ['Tally Annual Computation (Excel)', !!S.TANN, 1, 'TallyPrime: Display More Reports > GST Reports > Annual Computation, F2: 1-Apr to 31-Mar, Alt+E > Excel'],
+    ['Last year\'s filed GSTR-9 (PDF)', !!S.PREV9, 0, 'Annual Return > previous year > GSTR-9 > VIEW / DOWNLOAD (PDF)'],
+    ['Next year\'s GSTR-2B, April to November ' + y1 + ' (Excel)', nx.length ? nx.join(', ') : false, 0, 'Returns Dashboard > FY ' + y1 + '-' + String(y1 + 1).slice(2) + ' > month > GSTR-2B > DOWNLOAD EXCEL (one per month)'],
+    ['Next year\'s GSTR-3B, April to November ' + y1 + ' (PDF)', nx3.length ? nx3.join(', ') : false, 0, 'Returns Dashboard > FY ' + y1 + '-' + String(y1 + 1).slice(2) + ' > month > GSTR-3B > DOWNLOAD (PDF)']
+  ].concat(R && R.need9c ? [['Audited P&L or tax audit report (3CD)', !!(S.FS || S.TAR || C.TAR), 1, 'e-filing portal: e-File > Income Tax Forms > View Filed Forms > Form 3CA/3CB-3CD, or the audited accounts PDF']] : []);
+  return L.map(([t, ok, must, how]) => '<tr class="' + (ok ? 'ok' : must ? 'miss' : '') + '"><th>' + esc(t) + '<small>' + esc(how) + '</small></th><td>' + (ok ? (ok === true ? 'Found' : 'Found: ' + esc(ok)) : must ? '<b>Needed</b>' : 'Optional') + '</td></tr>').join('');
+}
+function gmState() { const C = APP.clients[APP.cur]; let s = null; try { s = LS.get(GM_KEY(C), null); } catch (e) {} return s && typeof s === 'object' ? s : { done: {}, cur: 'need' }; }
+function gmSave(s) { try { LS.set(GM_KEY(APP.clients[APP.cur]), s); } catch (e) {} }
+function gmSteps() { const R = APP.R; return GM.flatMap(g => g.steps.map(s => Object.assign({ stage: g }, s))).map(s => Object.assign(s, { na: gmNA(s, R) })); }
+// a stage or step that does not apply to this client, with the reason; null when it applies
+function gmNA(s, R) {
+  if (!R) return null;
+  if (s.stage.only9c && !R.need9c) return 'Not needed for this client: turnover ' + gmMoney(R.turnover) + ' is up to ₹5 crore (rule 80(3)). If the PAN has other GSTINs, add their turnover first.';
+  if (s.id === 'need' || s.id === 'files' || s.id === 'client') return null;
+  if (!R.need9 && s.stage.id !== 'need') return null; // optional filer: the steps still apply if they choose to file
+  return null;
+}
+function gmOpen(stepId) {
+  APP.gm = true; document.body.classList.add('gm-open'); const p = $('gmPanel'); if (p) p.classList.remove('hide');
+  if (stepId) { const s = gmState(); s.cur = stepId; gmSave(s); }
+  gmRender(); const h = p && p.querySelector('h2'); if (h) h.focus();
+}
+function gmClose() { APP.gm = false; document.body.classList.remove('gm-open'); const p = $('gmPanel'); if (p) p.classList.add('hide'); const b = $('ezBtn'); if (b) b.focus(); }
+function gmHL(el) { if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('gm-hl'); void el.offsetWidth; el.classList.add('gm-hl'); setTimeout(() => el.classList.remove('gm-hl'), 2600); }
+// rows named by this step's findings (8D, 6C, 4A …), to highlight after "Fix it"
+function gmRowsOf(list, R) { const all = new Set(Object.keys(R.rows || {})), out = new Set();
+  list.forEach(x => { const m = String(x.id).match(/^[a-z]+-(\d{1,2}[a-z]?\d?)/i); if (m && all.has(m[1].toUpperCase())) out.add(m[1].toUpperCase());
+    (String(x.title).match(/\b\d{1,2}[A-Z]\d?\b/g) || []).forEach(k => { if (all.has(k)) out.add(k); }); });
+  return [...out]; }
+function gmFix(s) {
+  const R = APP.R, list = R ? R.checks.filter(x => s.chk.test(x.id)) : [];
+  if (s.fix && s.fix.drc) return drcGo();
+  if (s.part) { showTab(2); goPart(s.part, s.at); setTimeout(() => { const rows = gmRowsOf(list, R); const tr = rows.map(k => document.querySelector('#g9Body tr[data-row="' + k + '"]')).filter(Boolean); if (tr.length) { tr.forEach(t => t.classList.add('ez-hit')); gmHL(tr[0]); } else gmHL($(s.at)); }, 200); return; }
+  if (s.c9) { showTab(4); setTimeout(() => { if (s.at === 'rsn') { const t = [...document.querySelectorAll('#c9Body textarea[data-rsn]')].find(x => !x.value); return gmHL(t || document.querySelector('#c9Body textarea[data-rsn]')); } gmHL(typeof c9card === 'function' ? c9card(s.c9) : null); }, 120); return; }
+  if (s.fix) { showTab(s.fix.tab); setTimeout(() => gmHL($(s.fix.at)), 120); }
+}
+function gmRender() {
+  const p = $('gmPanel'); if (!p || p.classList.contains('hide')) return;
+  const R = APP.R, C = APP.clients[APP.cur], st = gmState(), steps = gmSteps(), app = steps.filter(s => !s.na);
+  let cur = steps.find(s => s.id === st.cur) || steps[0];
+  const nDone = app.filter(s => st.done[s.id]).length;
+  let h = '<div class="gm-head"><h2 tabindex="-1">Guide me</h2><button class="sm ghost" id="gmX" aria-label="Close Guide me">Close</button></div>' +
+    '<div class="gm-sub">' + (C ? esc(C.name || C.gstin || '') + ' · FY ' + esc(gmFY(C)) : 'No client open') + ' · ' + nDone + ' of ' + app.length + ' steps done</div>' +
+    '<div class="gm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + app.length + '" aria-valuenow="' + nDone + '" aria-label="Steps done"><span style="width:' + Math.round(nDone / Math.max(1, app.length) * 100) + '%"></span></div>' +
+    '<ol class="gm-stages">' + GM.map((g, i) => { const ss = steps.filter(s => s.stage === g), na = ss.every(s => s.na), done = !na && ss.every(s => st.done[s.id] || s.na), here = ss.includes(cur);
+      return '<li class="' + (here ? 'here' : '') + (done ? ' done' : '') + (na ? ' na' : '') + '"><button class="gm-st" data-gms="' + ss[0].id + '"' + (here ? ' aria-current="step"' : '') + '><span class="gm-n">' + (done ? '✓' : i + 1) + '</span><span>' + esc(g.t) + (na ? '<small>Not needed</small>' : ss.length > 1 ? '<small>' + ss.filter(s => st.done[s.id]).length + ' of ' + ss.length + '</small>' : '') + '</span></button></li>'; }).join('') + '</ol>';
+  h += '<div class="gm-step" aria-live="polite">' + gmStepHtml(cur, R, C, st) + '</div>';
+  const i = steps.indexOf(cur);
+  h += '<div class="gm-nav"><button class="sm ghost" id="gmPrev"' + (i <= 0 ? ' disabled' : '') + '>Back</button><button class="sm ghost" id="gmNext"' + (i >= steps.length - 1 ? ' disabled' : '') + '>Skip for now</button></div>' +
+    '<label class="gm-ez"><input type="checkbox" id="gmEz"' + (APP.ez ? ' checked' : '') + '> On GSTR-9 and 9C, show only the tables that need me</label>';
+  p.innerHTML = h;
+  if (typeof glossMark === 'function') glossMark(p.querySelector('.gm-step'));
+  $('gmX').onclick = gmClose;
+  p.querySelectorAll('[data-gms]').forEach(b => b.onclick = () => { const s = gmState(); s.cur = b.dataset.gms; gmSave(s); gmRender(); });
+  const go = d => { const s = gmState(); const nx = steps[Math.min(steps.length - 1, Math.max(0, i + d))]; s.cur = nx.id; gmSave(s); gmRender(); };
+  $('gmPrev').onclick = () => go(-1); $('gmNext').onclick = () => go(1);
+  const ok = $('gmOk'); if (ok) ok.onclick = () => { const s = gmState(); s.done[cur.id] = Date.now(); const nx = steps.slice(i + 1).find(x => !x.na && !s.done[x.id]) || steps.slice(i + 1).find(x => !x.na); if (nx) s.cur = nx.id; gmSave(s); gmRender(); };
+  const un = $('gmUndo'); if (un) un.onclick = () => { const s = gmState(); delete s.done[cur.id]; gmSave(s); gmRender(); };
+  const fx = $('gmFix'); if (fx) fx.onclick = () => gmFix(cur);
+  const lt = $('gmLearn'); if (lt) lt.onclick = () => { if (typeof courseOpen === 'function') courseOpen(cur.lesson); else { showTab(6); const d = $('tut-' + cur.tut); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } } };
+  const ld = $('gmLoad'); if (ld) ld.onclick = () => showTab(1);
+  $('gmEz').onchange = () => { if (!!APP.ez !== $('gmEz').checked) ezToggle(); };
+  if (typeof a11yPass === 'function') try { a11yPass(p); } catch (e) {}
+}
+function gmStepHtml(s, R, C, st) {
+  const head = '<div class="gm-kicker">' + esc(s.stage.t) + (s.optional ? ' · optional' : '') + '</div><h3>' + esc(s.t) + '</h3>';
+  if (s.na) return head + '<div class="alert">' + esc(s.na) + '</div>';
+  let h = head + '<p class="gm-why"><b>Why.</b> ' + esc(s.why) + '</p>' + '<p class="gm-logic"><b>Logic.</b> ' + esc(s.logic) + '</p>';
+  if (!R || !C) return h + '<div class="alert">Your figures appear here once a client is open. <button class="sm" id="gmLoad">Open Files</button></div>' + gmRefHtml(s) + '<div class="gm-dec"><button class="sm" id="gmLearn">Learn this</button></div>';
+  let fig = ''; try { fig = s.fig(R, C); } catch (e) { console.error(e); fig = gmF('Figures', 'not available', 'Load the files this step needs'); }
+  h += '<div class="gm-h">Your figure</div><div class="scroll"><table class="gm-fig">' + fig + '</table></div>';
+  const L = R.checks.filter(x => s.chk.test(x.id) && x.sev !== 'info'), I = R.checks.filter(x => s.chk.test(x.id) && x.sev === 'info');
+  h += '<div class="gm-h">Check</div>' + (L.length ? '<ul class="gm-chk">' + L.map(x => { const e = typeof ezOf === 'function' ? ezOf(x.id) : null;
+    return '<li class="' + x.sev + '"><span class="sev ' + x.sev + '">' + (x.sev === 'fix' ? 'Fix' : 'Check') + '</span> ' + esc(e ? e[1] : x.title) + (x.amt != null && Math.abs(x.amt) >= 1 ? ' <span class="gm-amt">' + gmMoney(Math.abs(x.amt)) + '</span>' : '') + '<div class="gm-do">' + esc(e ? e[3] : (x.action || '')) + '</div></li>'; }).join('') + '</ul>' : '<p class="gm-none">Nothing found for this step.</p>') +
+    (I.length ? '<p class="hint">' + I.length + ' note' + (I.length > 1 ? 's' : '') + ' for the file: ' + I.map(x => esc(x.title)).join('; ') + '.</p>' : '');
+  const done = st.done[s.id];
+  h += '<div class="gm-dec">' + (done ? '<span class="pill ok">Confirmed</span><button class="sm ghost" id="gmUndo">Not yet</button>' : '<button class="p" id="gmOk">Looks right</button>') + '<button class="sm" id="gmFix">' + (L.length ? 'Fix it' : 'Open it') + '</button><button class="sm" id="gmLearn">Learn this</button></div>';
+  return h + gmRefHtml(s);
+}
+function gmRefHtml(s) { return '<div class="gm-law"><b>Law.</b> ' + esc(s.law) + '. ICAI guide on GSTR-' + esc(s.ref.tg) + ', p.' + s.ref.p + '.' + (typeof refLink === 'function' ? refLink(s.ref, s.t + '. ' + s.logic) : '') + '</div>'; }
+// the panel, and Simple view's button now opens it
+window.addEventListener('load', () => {
+  if (!$('gmPanel')) { const a = document.createElement('aside'); a.id = 'gmPanel'; a.className = 'gm hide'; a.setAttribute('aria-label', 'Guide me'); document.body.appendChild(a); }
+  const b = $('ezBtn'); if (b) { b.onclick = () => APP.gm ? gmClose() : gmOpen(); b.title = 'Guide me: the whole job, step by step, beside the screen'; }
+  const top = document.querySelector('.top-ref'); if (top && !$('gmTop')) { const g = document.createElement('button'); g.className = 'ref-btn'; g.id = 'gmTop'; g.innerHTML = '<svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>Guide me'; g.onclick = () => APP.gm ? gmClose() : gmOpen(); top.appendChild(g); }
+  ezApply();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && APP.gm && document.activeElement && $('gmPanel').contains(document.activeElement)) gmClose(); });
+});
+// the button keeps its place and now names Guide me
+ezApply = function () { document.body.classList.toggle('ez', !!APP.ez); const b = $('ezBtn'); if (b) { b.textContent = APP.gm ? 'Close Guide me' : 'Guide me'; b.setAttribute('aria-pressed', APP.gm ? 'true' : 'false'); } const t = $('gmTop'); if (t) t.classList.toggle('on', !!APP.gm); };
+const _gmOpen = gmOpen, _gmClose = gmClose;
+gmOpen = function () { _gmOpen.apply(this, arguments); ezApply(); };
+gmClose = function () { _gmClose.apply(this, arguments); ezApply(); };
+const _renderAllGM = renderAll;
+renderAll = function () { _renderAllGM.apply(this, arguments); try { if (APP.gm) gmRender(); } catch (e) { console.error(e); } };
+// Learn's "You are here" opens the matching Guide me step
+const GM_FROM_TUT = { big: 'need', who: 'need', mode: 'files', portal: 'files', books: 'files', more: 'files', load: 'client', checks: 'p2', t4: 'p2', t6: 'p3', t7: 'p3', t8: 'p3', t9: 'p4', t10: 'p5', t17: 'p6', c5: 'c5', c7: 'c7', c12: 'c12', creason: 'creason', senior: 'review', pay: 'pay', file: 'file' };
+const _renderTutGM = renderTut;
+renderTut = function () { _renderTutGM.apply(this, arguments); try { const box = $('tutBody'); if (!box || box.querySelector('.gm-cta')) return; const here = tutHere(), d = document.createElement('div'); d.className = 'alert gm-cta'; d.innerHTML = '<b>Guide me</b> walks the same steps beside your screens, with this client\'s figures and checks. <button class="sm p" data-gmopen="' + (GM_FROM_TUT[here] || 'need') + '">Open Guide me</button>'; box.insertBefore(d, box.firstChild); d.querySelector('[data-gmopen]').onclick = e => gmOpen(e.currentTarget.dataset.gmopen); } catch (e) { console.error(e); } };
 
 </script></body></html>
