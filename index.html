@@ -25125,7 +25125,7 @@ function parse2B(rows, sheetName) {
   const H = rows[hi].map(c => String(c).replace(/\s+/g, ' ').trim().toLowerCase()), H2 = (rows[hi + 1] || []).map(c => String(c).replace(/\s+/g, ' ').trim().toLowerCase());
   const both = H.map((x, k) => (x + ' ' + (H2[k] || '')).trim());
   const col = re => { let i = H.findIndex(x => re.test(x)); if (i < 0) i = both.findIndex(x => re.test(x)); if (i < 0) i = H2.findIndex(x => re.test(x)); return i; };
-  const C = { gstin: col(/gstin of (the )?supplier/), name: col(/trade|legal name/), no: col(/(invoice|document|note) (number|no)/), dt: col(/(invoice|document|note) date/), tx: col(/taxable value/), ig: col(/integrated tax/), cg: col(/central tax/), sg: col(/state\/?ut tax/), cs: col(/^cess|cess/), itc: col(/itc availability|eligib/) };
+  const C = { gstin: col(/gstin of (the )?supplier/), name: col(/trade|legal name/), no: col(/(invoice|document|note) (number|no)/), dt: col(/(invoice|document|note) date/), tx: col(/taxable value/), ig: col(/integrated tax/), cg: col(/central tax/), sg: col(/state\/?ut tax/), cs: col(/^cess|cess/), itc: col(/itc availability|eligib/), rc: col(/reverse charge/) };
   // Table 8A Excel (Nov 2026 layout): ITC the portal actually counted in the 8A summary
   const cons = both.findIndex(x => /actual itc amount considered/.test(x));
   C.ntype = H2.findIndex(x => /^note type$/.test(x)); if (C.ntype < 0) C.ntype = H.findIndex(x => /^note type$/.test(x));
@@ -25136,7 +25136,7 @@ function parse2B(rows, sheetName) {
     const r = rows[i]; const g = String(r[C.gstin] || '').trim().toUpperCase();
     if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(g)) continue;
     const n = k => C[k] >= 0 ? num(r[C[k]]) : 0;
-    list.push({ gstin: g, name: String(r[C.name] || '').trim(), no: String(r[C.no] == null ? '' : r[C.no]).trim(), date: isoDate(r[C.dt]), txval: n('tx'), igst: n('ig'), cgst: n('cg'), sgst: n('sg'), cess: n('cs'), note: isNote, itc: C.itc >= 0 ? String(r[C.itc] || '') : '' });
+    list.push({ gstin: g, name: String(r[C.name] || '').trim(), no: String(r[C.no] == null ? '' : r[C.no]).trim(), date: isoDate(r[C.dt]), txval: n('tx'), igst: n('ig'), cgst: n('cg'), sgst: n('sg'), cess: n('cs'), note: isNote, itc: C.itc >= 0 ? String(r[C.itc] || '') : '', rc: C.rc >= 0 && /^y/i.test(String(r[C.rc] == null ? '' : r[C.rc]).trim()) });
     const L = list[list.length - 1];
     if (cons >= 0) { L.considered = num(r[cons]); L.cons = { igst: num(r[cons]), cgst: num(r[cons + 1]), sgst: num(r[cons + 2]), cess: num(r[cons + 3]) }; L.in8A = L.considered !== 0 || L.cons.cgst !== 0 || L.cons.sgst !== 0; }
     if (isNote) { const nt = String(r[C.ntype] == null ? '' : r[C.ntype]).trim().toUpperCase(); L.ntype = /^C/.test(nt) ? 'C' : /^D/.test(nt) ? 'D' : ''; }
@@ -26647,7 +26647,7 @@ function hsnDbRestore(C) { if (!C || C.demo || (C.HSN && C.HSN.via === 'database
 function loadUser(C) { const u = JSON.parse(JSON.stringify(LS.get(userKey(C), {}) || {})); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
 function saveUser(C) { const u = {}; USER_KEYS.forEach(k => u[k] = C[k]); LS.set(userKey(C), u); }
 function applyBackup(C, b) {
-  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
+  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP', 'NX2B', 'NX3B'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
   USER_KEYS.forEach(k => { if (b.user && b.user[k] !== undefined) C[k] = b.user[k]; });
   if (!C.gstin) C.gstin = b.gstin; if (!C.fy) C.fy = b.fy; if (!C.name) C.name = b.name; if (!C.legal) C.legal = b.legal;
 }
@@ -26710,7 +26710,7 @@ async function intake(list, opts) {
       const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
       if (!other.length) {
         const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
-        C2.key = open.key; loadUser(C2); hsnDbRestore(C2); APP.clients[C2.key] = C2;
+        C2.key = open.key; loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2;
         { const db = recs.find(r => r.kind === 'HSNDB' && (!r.fy || r.fy === C2.fy)); if (db && !C2.demo) { try { LS.set(HSNDB_KEY(C2), db.data); } catch (e) {} } }
         openClient(C2.key);
         const got = C2.files.filter(f => recs.some(r => r.name === f.name));
@@ -26724,7 +26724,7 @@ async function intake(list, opts) {
     for (const part of splitByGstin(recs)) {
       if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC']).includes(r.kind))) continue;
       const C = buildClient(part, g); C._recs = part;
-      loadUser(C); hsnDbRestore(C);
+      loadUser(C); hsnDbRestore(C); nxRestore(C); nxSave(C);
       if (C.backup) { applyBackup(C, C.backup); }
       // two folders read in this run with returns of the same GSTIN and year: keep both, flag both
       const twin = built.find(b => b.key === C.key);
@@ -27934,7 +27934,7 @@ function downloadJson9() {
 function saveBackup() {
   const C = APP.clients[APP.cur]; if (!C) return;
   const b = { app: 'GSTR-9 Desk', v: 1, saved: new Date().toISOString(), gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, src: {}, user: {} };
-  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP'].forEach(k => { if (C[k]) b.src[k] = C[k]; });
+  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP', 'NX2B', 'NX3B'].forEach(k => { if (C[k]) b.src[k] = C[k]; });
   USER_KEYS.forEach(k => b.user[k] = C[k]);
   download('GSTR-9_Desk_' + safeName(C.name) + '_FY' + C.fy + '.json', new Blob([JSON.stringify(b)], { type: 'application/json' }));
 }
@@ -27944,7 +27944,7 @@ async function openBackup(file) {
     if (b.app !== 'GSTR-9 Desk') { notify('This is not a GSTR-9 Desk backup.'); return; }
     const C = { key: (b.gstin || 'client') + '|' + b.fy, gstin: b.gstin, fy: b.fy, name: b.name, legal: b.legal, folder: '', files: [{ name: file.name, label: 'Backup saved ' + (b.saved || '').slice(0, 10), used: 'used', gstin: b.gstin, fy: b.fy }] };
     applyBackup(C, b); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {};
-    APP.clients[C.key] = C; saveUser(C); openClient(C.key); notify('Backup opened.');
+    APP.clients[C.key] = C; saveUser(C); nxSave(C); openClient(C.key); notify('Backup opened.');
   } catch (e) { notify('Could not open the backup: ' + e.message); }
 }
 
@@ -31253,55 +31253,89 @@ renderChecks = function () {
     box.appendChild(d); d.querySelector('[data-drcgo]').onclick = drcGo; } catch (e) { console.error(e); }
 };
 
-/* ---------- Next year's GSTR-2B and GSTR-3B (April to November of FY+1): this year's bills for 8C / 8H1 / 13 ----------
+/* ---------- Next year's GSTR-2B and GSTR-3B (FY+1): this year's bills for 8C / 8H1 / 13 ----------
    Tally data is kept per year, so next year's claims come from the portal. Documents dated on or before 31 March of
-   the year are offered; nothing is ticked by the tool. Ticked totals go to 8C (B2B, notes) and 8H1 (imports), and both
-   to 13, as "From next-year GSTR-2B, ticked by you". Law: s.16(4) (30 November after the year, or the annual return if
-   earlier); Table 8C / 13 (ICAI TG on GSTR-9 p.85, 87). A figure the user typed is never replaced. */
+   the year are offered; nothing is ticked by the tool. Credit of the year can be taken only in a GSTR-3B filed by
+   30 November after the year (s.16(4)), i.e. GSTR-3B of April to October: a document that first appears in a GSTR-2B
+   of November or later is shown as too late and cannot be ticked (ICAI TG on GSTR-9 p.12, 92-93). Reverse-charge
+   documents go to 13 only: 8C excludes reverse charge (TG p.82, 84). Imports go to 8H1 and 13; the rest to 8C and 13.
+   A figure the user typed in 8C, 8H1 or 13 wins: then the ticks fill none of the three (shown on the card).
+   The next-year files are kept for this GSTIN and year on this PC (like the HSN database), so ticks never lose their card. */
 const NX_NOTE = 'From next-year GSTR-2B, ticked by you';
+const NX_ROWS = ['8C', '8H1', '13'], NX_H = ['igst', 'cgst', 'sgst', 'cess'];
 const nxKey = (m, x) => [m.period, x.gstin, x.no, x.date, x.sheet].join('|');
+const NX_KEY = C => 'g9:nx:' + userKey(C);
 function nxEnd(C) { const y = +String(C.fy || '').slice(0, 4); return y ? (y + 1) + '-03-31' : ''; }
+// GSTR-2B of November (MONTHS index 7) or later: its documents could not be claimed in a GSTR-3B filed by 30 November
+const nxLate = m => MONTHS.indexOf(m.period) >= 7;
 function nxCands(C) {
   const end = nxEnd(C), out = [];
   (C.NX2B || []).forEach(m => {
-    m.list.filter(x => x.date && x.date <= end).forEach(x => { const sg = x.note && x.ntype === 'C' ? -1 : 1; out.push({ key: nxKey(m, x), m, x, imp: false, sg, type: x.note ? (x.ntype === 'C' ? 'Credit note' : 'Debit note') : 'Invoice' }); });
-    (m.impg || []).filter(x => x.date && x.date <= end).forEach(x => out.push({ key: nxKey(m, x), m, x, imp: true, sg: 1, type: 'Bill of entry' }));
+    const late = nxLate(m);
+    m.list.filter(x => x.date && x.date <= end).forEach(x => { const sg = x.note && x.ntype === 'C' ? -1 : 1, na = /^no/i.test(String(x.itc || '').trim());
+      out.push({ key: nxKey(m, x), m, x, imp: false, rc: !!x.rc, sg, late, na, ok: !late && !na, type: x.note ? (x.ntype === 'C' ? 'Credit note' : 'Debit note') : 'Invoice' }); });
+    (m.impg || []).filter(x => x.date && x.date <= end).forEach(x => out.push({ key: nxKey(m, x), m, x, imp: true, rc: false, sg: 1, late, na: false, ok: !late, type: 'Bill of entry' }));
   });
   return out;
 }
 function nxTotals(C) {
-  const t = (C.choices && C.choices.nx2b) || {}, H = ['igst', 'cgst', 'sgst', 'cess'], z = () => ({ igst: 0, cgst: 0, sgst: 0, cess: 0 }), b = z(), i = z(); let n = 0;
-  nxCands(C).forEach(c => { if (!t[c.key]) return; n++; H.forEach(h => (c.imp ? i : b)[h] = R2((c.imp ? i : b)[h] + c.sg * (+c.x[h] || 0))); });
-  return { n, b, i, t13: { igst: R2(b.igst + i.igst), cgst: b.cgst, sgst: b.sgst, cess: R2(b.cess + i.cess) } };
+  const t = (C.choices && C.choices.nx2b) || {}, z = () => ({ igst: 0, cgst: 0, sgst: 0, cess: 0 }), b = z(), i = z(), r = z(); let n = 0;
+  nxCands(C).forEach(c => { if (!t[c.key] || !c.ok) return; n++; const o = c.imp ? i : c.rc ? r : b; NX_H.forEach(h => o[h] = R2(o[h] + c.sg * (+c.x[h] || 0))); });
+  return { n, b, i, r, t13: { igst: R2(b.igst + i.igst + r.igst), cgst: R2(b.cgst + r.cgst), sgst: R2(b.sgst + r.sgst), cess: R2(b.cess + i.cess + r.cess) } };
 }
-// ticked totals into 8C, 8H1 and 13; a row typed by hand (or filled from Tally) with figures is left alone and named
+const nxMine = (C, k) => String(((C.adj || {})[k] || {}).note || '').startsWith(NX_NOTE);
+// rows of 8C / 8H1 / 13 that carry a figure the user typed (or Tally filled): those win over the ticks, for all three rows
+const nxTyped = C => NX_ROWS.filter(k => { const a = (C.adj || {})[k] || {}; return !nxMine(C, k) && NX_H.some(h => +a[h]); });
 function nxApply(C) {
-  const T = nxTotals(C), H = ['igst', 'cgst', 'sgst', 'cess'], kept = [];
-  const put = (k, o) => { const a = C.adj[k] || {}, mine = String(a.note || '').startsWith(NX_NOTE), has = H.some(h => +a[h]);
-    if (has && !mine) { kept.push(k); return; }
-    if (!H.some(h => +o[h])) { if (mine) delete C.adj[k]; return; }
-    C.adj[k] = Object.assign({ igst: o.igst, cgst: o.cgst, sgst: o.sgst, cess: o.cess }, { note: NX_NOTE + ': ' + T.n + ' document' + (T.n > 1 ? 's' : '') }); };
+  const T = nxTotals(C), typed = nxTyped(C);
+  const put = (k, o) => { if (typed.length || !NX_H.some(h => +o[h])) { if (nxMine(C, k)) delete C.adj[k]; return; }
+    C.adj[k] = { igst: o.igst, cgst: o.cgst, sgst: o.sgst, cess: o.cess, note: NX_NOTE + ': ' + T.n + ' document' + (T.n > 1 ? 's' : '') }; };
   put('8C', T.b); put('8H1', { igst: T.i.igst, cgst: 0, sgst: 0, cess: T.i.cess }); put('13', T.t13);
-  return kept;
+  return typed;
 }
+// keep next year's 2B / 3B for this GSTIN and year (only what the card needs), and put them back after Read again
+function nxSave(C) {
+  if (!C || C.demo || (!(C.NX2B || []).length && !(C.NX3B || []).length)) return;
+  const end = nxEnd(C), keep = l => (l || []).filter(x => x.date && x.date <= end);
+  try { LS.set(NX_KEY(C), { v: 1, b: (C.NX2B || []).map(m => ({ name: m.name, fy: m.fy, period: m.period, n: m.n != null ? m.n : m.list.length, ni: m.ni != null ? m.ni : (m.impg || []).length, list: keep(m.list), impg: keep(m.impg) })), g: C.NX3B || [] }); } catch (e) { console.error(e); }
+}
+function nxRestore(C) {
+  if (!C || C.demo) return; const j = LS.get(NX_KEY(C), null); if (!j || !j.b) return;
+  const b = C.NX2B = C.NX2B || [], g = C.NX3B = C.NX3B || []; let n = 0;
+  j.b.forEach(m => { if (!b.some(x => x.period === m.period)) { b.push(m); n++; } });
+  (j.g || []).forEach(m => { if (!g.some(x => x.period === m.period)) { g.push(m); n++; } });
+  if (n && C.files && !C.files.some(f => f.kind === 'NXKEPT')) C.files.push({ name: 'Next year\'s GSTR-2B / GSTR-3B (loaded earlier)', kind: 'NXKEPT', label: 'Next year\'s returns', used: 'used', kept: 1, note: 'Kept for this GSTIN and year, and put back after Read again. Listed for 8C / 13 on the GSTR-9 tab.' });
+  if (!b.length) delete C.NX2B; if (!g.length) delete C.NX3B;
+}
+function nxForget(C) { try { LS.set(NX_KEY(C), null); } catch (e) {} delete C.NX2B; delete C.NX3B; if (C.choices) delete C.choices.nx2b; NX_ROWS.forEach(k => { if (nxMine(C, k)) delete C.adj[k]; }); if (C.files) C.files = C.files.filter(f => f.kind !== 'NXKEPT'); }
 function nxHtml(C, R) {
-  if (!C || (!(C.NX2B || []).length && !(C.NX3B || []).length)) return '';
-  const end = nxEnd(C), y1 = +String(C.fy).slice(0, 4) + 1, cands = nxCands(C), t = (C.choices && C.choices.nx2b) || {}, T = nxTotals(C);
+  const t = (C && C.choices && C.choices.nx2b) || {};
+  if (!C) return '';
+  if (!(C.NX2B || []).length && !(C.NX3B || []).length) {
+    if (!Object.keys(t).length) return '';
+    const n = Object.keys(t).length;
+    return '<div class="card" id="nxCard"><div class="card-title">Next year\'s GSTR-2B is not loaded now</div><div class="alert warn">' + n + ' bill' + (n > 1 ? 's' : '') + ' ticked earlier for 8C / 13 cannot be shown, because next year\'s GSTR-2B is not loaded. Drop it again on Files to see them, or clear the ticks.</div><button class="sm" data-nxclear="1">Clear the ticks</button></div>';
+  }
+  const end = nxEnd(C), y1 = +String(C.fy).slice(0, 4) + 1, cands = nxCands(C), T = nxTotals(C), typed = nxTyped(C), ok = cands.filter(c => c.ok);
   const months = [...new Set((C.NX2B || []).map(m => m.period).concat((C.NX3B || []).map(m => m.period)).filter(Boolean))].sort((a, b) => MONTHS.indexOf(a) - MONTHS.indexOf(b));
-  const v = (o, h) => fmt(+((o || {})[h]) || 0);
+  const v = (o, h) => fmt(+((o || {})[h]) || 0), cnt = m => (m.n != null ? m.n : m.list.length), cnti = m => (m.ni != null ? m.ni : (m.impg || []).length);
   let h = '<div class="card" id="nxCard"><div class="card-title">Next year\'s GSTR-2B: this year\'s bills for 8C and 13 <span class="badge">' + months.length + ' month' + (months.length !== 1 ? 's' : '') + ' of FY ' + (y1) + '-' + String(y1 + 1).slice(2) + ' · ' + cands.length + ' dated on or before 31 March ' + y1 + '</span></div>' +
-    '<p class="drc-why">Bills of this year that you claimed in GSTR-3B of April to November ' + y1 + ' go in 8C (8H1 for imports) and again in 13. Tick each one you claimed; nothing is ticked for you. Credit on this year\'s bills cannot be taken after 30 November ' + y1 + ' (section 16(4)).</p>';
+    '<p class="drc-why">Credit on this year\'s bills can be taken only in a GSTR-3B filed by 30 November ' + y1 + ', that is GSTR-3B of April to October ' + y1 + ' (section 16(4)). Bills you claimed there go in 8C (8H1 for imports) and again in 13; reverse-charge bills go in 13 only (8C excludes reverse charge, ICAI guide p.84). Tick each one you claimed; nothing is ticked for you.</p>';
   h += '<div class="nx-h">Month by month</div><div class="scroll"><table class="nx-t"><thead><tr><th class="l">Month</th><th>GSTR-2B documents</th><th>Dated up to 31 Mar</th><th>3B 4(A)(5) integrated</th><th>central</th><th>state/UT</th><th>3B 4(A)(1) imports</th></tr></thead><tbody>' +
     months.map(p => { const m = (C.NX2B || []).find(x => x.period === p), g = (C.NX3B || []).find(x => x.period === p), a5 = g && g.v && g.v['4A5'], a1 = g && g.v && g.v['4A1'];
-      return '<tr><td class="l">' + esc(p) + ' ' + (MONTHS.indexOf(p) >= 9 ? y1 + 1 : y1) + '</td><td>' + (m ? m.list.length + (m.impg.length ? ' + ' + m.impg.length + ' BoE' : '') : 'not loaded') + '</td><td>' + (m ? cands.filter(c => c.m === m).length : '–') + '</td>' +
+      return '<tr><td class="l">' + esc(p) + ' ' + (MONTHS.indexOf(p) >= 9 ? y1 + 1 : y1) + (MONTHS.indexOf(p) >= 7 ? '<small>Reference only: filed after 30 November</small>' : '') + '</td><td>' + (m ? cnt(m) + (cnti(m) ? ' + ' + cnti(m) + ' BoE' : '') : 'not loaded') + '</td><td>' + (m ? cands.filter(c => c.m === m).length : '–') + '</td>' +
         (g ? '<td>' + v(a5, 'igst') + '</td><td>' + v(a5, 'cgst') + '</td><td>' + v(a5, 'sgst') + '</td><td>' + v(a1, 'igst') + '</td>' : '<td colspan="4" class="l hint">GSTR-3B not loaded</td>') + '</tr>'; }).join('') + '</tbody></table></div>' +
     '<p class="hint">GSTR-3B 4(A)(5) is all credit taken that month (this year\'s and next year\'s bills together). It is shown for reference only.</p>';
-  if (!cands.length) return h + '<div class="alert ok">None of these GSTR-2B documents is dated on or before 31 March ' + y1 + ', so nothing from them goes to 8C or 13.</div></div>';
+  const foot = '<button class="sm" data-nxforget="1">Forget next year\'s files</button></div>';
+  if (!cands.length) return h + '<div class="alert ok">None of these GSTR-2B documents is dated on or before 31 March ' + y1 + ', so nothing from them goes to 8C or 13.</div>' + foot;
+  const where = c => c.late ? 'too late to claim (s.16(4))' : c.na ? 'GSTR-2B: ITC not available' : c.imp ? 'goes to 8H1 and 13' : c.rc ? 'reverse charge: 13 only' : '';
   h += '<div class="nx-h">Documents dated on or before 31 March ' + y1 + '</div><div class="scroll" style="max-height:420px"><table class="nx-t"><thead><tr><th class="l">Claimed in 3B</th><th class="l">Supplier / document</th><th class="l">Date</th><th>Taxable</th><th>Integrated</th><th>Central</th><th>State/UT</th><th>Cess</th></tr></thead><tbody>' +
-    cands.map(c => '<tr' + (t[c.key] ? ' class="on"' : '') + '><td class="l"><input type="checkbox" data-nx="' + esc(c.key) + '"' + (t[c.key] ? ' checked' : '') + ' aria-label="Claimed in GSTR-3B: ' + esc(c.type + ' ' + c.x.no) + '"></td><td class="l">' + esc(c.x.name || '') + '<small>' + esc((c.x.gstin ? c.x.gstin + ' · ' : '') + c.type + ' ' + c.x.no + ' · 2B ' + c.m.period + (c.imp ? ' · goes to 8H1' : '')) + '</small></td><td class="l">' + esc(c.x.date) + '</td>' +
+    cands.map(c => '<tr' + (t[c.key] && c.ok ? ' class="on"' : '') + '><td class="l">' + (c.ok ? '<input type="checkbox" data-nx="' + esc(c.key) + '"' + (t[c.key] ? ' checked' : '') + ' aria-label="Claimed in GSTR-3B: ' + esc(c.type + ' ' + c.x.no) + '">' : '<span class="hint">' + (c.late ? 'Too late' : 'Not available') + '</span>') + '</td><td class="l">' + esc(c.x.name || '') + '<small>' + esc((c.x.gstin ? c.x.gstin + ' · ' : '') + c.type + ' ' + c.x.no + ' · 2B ' + c.m.period + (where(c) ? ' · ' + where(c) : '')) + '</small></td><td class="l">' + esc(c.x.date) + '</td>' +
       ['txval', 'igst', 'cgst', 'sgst', 'cess'].map(k => '<td>' + fmt(c.sg * (+c.x[k] || 0)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
-  h += '<div class="nx-sum"><span>Ticked: <b>' + T.n + '</b></span><span>8C: <b>₹' + fmt(T.b.igst + T.b.cgst + T.b.sgst + T.b.cess) + '</b></span><span>8H1: <b>₹' + fmt(T.i.igst + T.i.cess) + '</b></span><span>13: <b>₹' + fmt(T.t13.igst + T.t13.cgst + T.t13.sgst + T.t13.cess) + '</b></span></div>' +
-    '<p class="hint">Ticked totals fill 8C, 8H1 and 13 head by head, marked "' + NX_NOTE + '". A figure you typed in those rows is kept.</p></div>';
+  if (cands.length > ok.length) h += '<p class="hint">' + (cands.length - ok.length) + ' document' + (cands.length - ok.length > 1 ? 's' : '') + ' cannot be ticked: first shown in a GSTR-2B of November or later (too late to claim: section 16(4)), or marked "ITC Availability: No" in GSTR-2B.</p>';
+  h += '<div class="nx-sum"><span>Ticked: <b>' + T.n + '</b></span><span>8C: <b>₹' + fmt(T.b.igst + T.b.cgst + T.b.sgst + T.b.cess) + '</b></span><span>8H1: <b>₹' + fmt(T.i.igst + T.i.cess) + '</b></span><span>Reverse charge (13 only): <b>₹' + fmt(T.r.igst + T.r.cgst + T.r.sgst + T.r.cess) + '</b></span><span>13: <b>₹' + fmt(T.t13.igst + T.t13.cgst + T.t13.sgst + T.t13.cess) + '</b></span></div>' +
+    (typed.length ? '<div class="alert warn">Used now: your own figure in ' + typed.join(', ') + '. The ticked totals are not put in 8C, 8H1 or 13. Clear ' + typed.join(', ') + ' on this tab to use the ticks.</div>'
+      : '<p class="hint">Used now: the ticked totals, in 8C, 8H1 and 13 head by head, marked "' + NX_NOTE + '". If you type a figure in 8C, 8H1 or 13, your figure is used instead and the ticks fill none of the three.</p>') + foot;
   return h;
 }
 function nxWire(box) {
@@ -31309,14 +31343,29 @@ function nxWire(box) {
     const C = APP.clients[APP.cur]; C.choices = C.choices || {}; const t = C.choices.nx2b = Object.assign({}, C.choices.nx2b || {});
     if (cb.checked) t[cb.dataset.nx] = 1; else delete t[cb.dataset.nx];
     if (!Object.keys(t).length) delete C.choices.nx2b;
-    const kept = nxApply(C); if (kept.length) notify('Kept your own figure in ' + kept.join(', ') + '. Clear it there to use the ticked total.', 6000);
+    const typed = nxApply(C); if (typed.length) notify('Your own figure in ' + typed.join(', ') + ' is used; the ticks fill none of 8C, 8H1 and 13. Clear it there to use the ticked totals.', 7000);
     changed('g9');
   });
+  box.querySelectorAll('[data-nxclear]').forEach(b => b.onclick = () => { const C = APP.clients[APP.cur]; if (C.choices) delete C.choices.nx2b; NX_ROWS.forEach(k => { if (nxMine(C, k)) delete C.adj[k]; }); notify('Ticks cleared: 8C, 8H1 and 13 no longer carry the ticked totals.', 5000); changed('g9'); });
+  box.querySelectorAll('[data-nxforget]').forEach(b => b.onclick = () => { const C = APP.clients[APP.cur]; if (!confirm('Forget next year\'s GSTR-2B and GSTR-3B for this client and year, and clear the ticks?')) return; nxForget(C); notify('Next year\'s files forgotten; ticks cleared.', 5000); changed('g9'); });
 }
+// b-8c: once next year's GSTR-2B is loaded, do not ask for it again; say what was loaded and what is left (verify_it D5)
+const _recomputeNX = recompute;
+recompute = function () {
+  const R = _recomputeNX.apply(this, arguments);
+  try { const C = APP.clients[APP.cur], x = R && R.checks && R.checks.find(c => c.id === 'b-8c');
+    if (x && C && (C.NX2B || []).length) { const mo = (C.NX2B || []).map(m => m.period).sort((a, b) => MONTHS.indexOf(a) - MONTHS.indexOf(b)), n = nxCands(C).filter(c => c.ok).length;
+      x.title = 'Next year\'s GSTR-2B loaded for ' + mo.join(', ') + ': ' + (n ? n + ' bill' + (n > 1 ? 's' : '') + ' of this year listed, none ticked' : 'no bill dated on or before 31 March');
+      x.action = (n ? 'Tick the bills you claimed in the card under Table 8. ' : '') + (mo.filter(m => MONTHS.indexOf(m) <= 6).length < 7 ? 'Load the other months up to October (GSTR-3B filed by 30 November, section 16(4)), or confirm 8C and 13 are nil.' : 'All months up to October are loaded: if nothing was claimed, 8C and 13 are nil.'); } } catch (e) { console.error(e); }
+  return R;
+};
 const _renderG9NX = renderG9;
 renderG9 = function () {
   _renderG9NX.apply(this, arguments);
-  try { const C = APP.clients[APP.cur], box = $('g9Body'); if (!C || !APP.R || !box) return; const h = nxHtml(C, APP.R); if (!h) return;
+  try { const C = APP.clients[APP.cur], box = $('g9Body'); if (!C || !APP.R || !box) return;
+    // a typed figure in 8C / 8H1 / 13 wins over the ticks: keep the rows in step after any edit
+    if (C.choices && C.choices.nx2b && (C.NX2B || []).length) { const before = JSON.stringify(NX_ROWS.map(k => C.adj[k] || null)); nxApply(C); if (JSON.stringify(NX_ROWS.map(k => C.adj[k] || null)) !== before) { setTimeout(() => changed('g9'), 0); return; } }
+    const h = nxHtml(C, APP.R); if (!h) return;
     const at = $('t8'); if (!at && APP.part !== 'all' && APP.part !== 'III' && APP.part !== 'V') return;
     const d = document.createElement('div'); d.innerHTML = h; const card = d.firstChild;
     if (at) at.after(card); else box.appendChild(card); nxWire(card); } catch (e) { console.error(e); }
