@@ -1010,7 +1010,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 13 Dec 2026, 11:47 pm IST (verification fixes)</span>
+        <span class="cd-date">Last updated 17 Dec 2026, 6:12 pm IST (reverse charge paid next year)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -31276,7 +31276,7 @@ renderChecks = function () {
    the year are offered; nothing is ticked by the tool. Credit of the year can be taken only in a GSTR-3B filed by
    30 November after the year (s.16(4)), i.e. GSTR-3B of April to October: a document that first appears in a GSTR-2B
    of November or later is shown as too late and cannot be ticked (ICAI TG on GSTR-9 p.12, 92-93). Reverse-charge
-   documents go to 13 only: 8C excludes reverse charge (TG p.82, 84). Imports go to 8H1 and 13; the rest to 8C and 13.
+   documents go to 13 only, and only where the reverse-charge tax was paid in a GSTR-3B of the FY and just the credit was taken next year; 8C excludes reverse charge (TG p.82, 84). Where the tax itself was paid next year, it belongs to next year's return (CBIC press release 03.07.2019, para (g)). Imports go to 8H1 and 13; the rest to 8C and 13.
    A figure the user typed in 8C, 8H1 or 13 wins: then the ticks fill none of the three (shown on the card).
    The next-year files are kept for this GSTIN and year on this PC (like the HSN database), so ticks never lose their card. */
 const NX_NOTE = 'From next-year GSTR-2B, ticked by you';
@@ -31338,7 +31338,7 @@ function nxHtml(C, R) {
   const months = [...new Set((C.NX2B || []).map(m => m.period).concat((C.NX3B || []).map(m => m.period)).filter(Boolean))].sort((a, b) => MONTHS.indexOf(a) - MONTHS.indexOf(b));
   const v = (o, h) => fmt(+((o || {})[h]) || 0), cnt = m => (m.n != null ? m.n : m.list.length), cnti = m => (m.ni != null ? m.ni : (m.impg || []).length);
   let h = '<div class="card" id="nxCard"><div class="card-title">Next year\'s GSTR-2B: this year\'s bills for 8C and 13 <span class="badge">' + months.length + ' month' + (months.length !== 1 ? 's' : '') + ' of FY ' + (y1) + '-' + String(y1 + 1).slice(2) + ' · ' + cands.length + ' dated on or before 31 March ' + y1 + '</span></div>' +
-    '<p class="drc-why">Credit on this year\'s bills can be taken only in a GSTR-3B filed by 30 November ' + y1 + ', that is GSTR-3B of April to October ' + y1 + ' (section 16(4)). Bills you claimed there go in 8C (8H1 for imports) and again in 13; reverse-charge bills go in 13 only (8C excludes reverse charge, ICAI guide p.84). Tick each one you claimed; nothing is ticked for you.</p>';
+    '<p class="drc-why">Credit on this year\'s bills can be taken only in a GSTR-3B filed by 30 November ' + y1 + ', that is GSTR-3B of April to October ' + y1 + ' (section 16(4)). Bills you claimed there go in 8C (8H1 for imports) and again in 13; a reverse-charge bill goes in 13 only, and only if its reverse-charge tax was paid in a GSTR-3B of FY ' + C.fy + ' and you took just the credit later (8C excludes reverse charge, ICAI guide p.84). If you paid the tax itself next year, leave it out: it belongs to next year\'s return (CBIC press release 03.07.2019, para (g)). Tick each one you claimed; nothing is ticked for you.</p>';
   h += '<div class="nx-h">Month by month</div><div class="scroll"><table class="nx-t"><thead><tr><th class="l">Month</th><th>GSTR-2B documents</th><th>Dated up to 31 Mar</th><th>3B 4(A)(5) integrated</th><th>central</th><th>state/UT</th><th>3B 4(A)(1) imports</th></tr></thead><tbody>' +
     months.map(p => { const m = (C.NX2B || []).find(x => x.period === p), g = (C.NX3B || []).find(x => x.period === p), a5 = g && g.v && g.v['4A5'], a1 = g && g.v && g.v['4A1'];
       return '<tr><td class="l">' + esc(p) + ' ' + (MONTHS.indexOf(p) >= 9 ? y1 + 1 : y1) + (MONTHS.indexOf(p) >= 7 ? '<small>Reference only: filed after 30 November</small>' : '') + '</td><td>' + (m ? cnt(m) + (cnti(m) ? ' + ' + cnti(m) + ' BoE' : '') : 'not loaded') + '</td><td>' + (m ? cands.filter(c => c.m === m).length : '–') + '</td>' +
@@ -31346,12 +31346,12 @@ function nxHtml(C, R) {
     '<p class="hint">GSTR-3B 4(A)(5) is all credit taken that month (this year\'s and next year\'s bills together). It is shown for reference only.</p>';
   const foot = '<button class="sm" data-nxforget="1">Forget next year\'s files</button></div>';
   if (!cands.length) return h + '<div class="alert ok">None of these GSTR-2B documents is dated on or before 31 March ' + y1 + ', so nothing from them goes to 8C or 13.</div>' + foot;
-  const where = c => c.late ? 'too late to claim (s.16(4))' : c.na ? 'GSTR-2B: ITC not available' : c.imp ? 'goes to 8H1 and 13' : c.rc ? 'reverse charge: 13 only' : '';
+  const where = c => c.late ? 'too late to claim (s.16(4))' : c.na ? 'GSTR-2B: ITC not available' : c.imp ? 'goes to 8H1 and 13' : c.rc ? 'reverse charge: tick only if the tax was paid in this year\'s GSTR-3B (13 only)' : '';
   h += '<div class="nx-h">Documents dated on or before 31 March ' + y1 + '</div><div class="scroll" style="max-height:420px"><table class="nx-t"><thead><tr><th class="l">Claimed in 3B</th><th class="l">Supplier / document</th><th class="l">Date</th><th>Taxable</th><th>Integrated</th><th>Central</th><th>State/UT</th><th>Cess</th></tr></thead><tbody>' +
     cands.map(c => '<tr' + (t[c.key] && c.ok ? ' class="on"' : '') + '><td class="l">' + (c.ok ? '<input type="checkbox" data-nx="' + esc(c.key) + '"' + (t[c.key] ? ' checked' : '') + ' aria-label="Claimed in GSTR-3B: ' + esc(c.type + ' ' + c.x.no) + '">' : '<span class="hint">' + (c.late ? 'Too late' : 'Not available') + '</span>') + '</td><td class="l">' + esc(c.x.name || '') + '<small>' + esc((c.x.gstin ? c.x.gstin + ' · ' : '') + c.type + ' ' + c.x.no + ' · 2B ' + c.m.period + (where(c) ? ' · ' + where(c) : '')) + '</small></td><td class="l">' + esc(c.x.date) + '</td>' +
       ['txval', 'igst', 'cgst', 'sgst', 'cess'].map(k => '<td>' + fmt(c.sg * (+c.x[k] || 0)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
   if (cands.length > ok.length) h += '<p class="hint">' + (cands.length - ok.length) + ' document' + (cands.length - ok.length > 1 ? 's' : '') + ' cannot be ticked: first shown in a GSTR-2B of November or later (too late to claim: section 16(4)), or marked "ITC Availability: No" in GSTR-2B.</p>';
-  h += '<div class="nx-sum"><span>Ticked: <b>' + T.n + '</b></span><span>8C: <b>₹' + fmt(T.b.igst + T.b.cgst + T.b.sgst + T.b.cess) + '</b></span><span>8H1: <b>₹' + fmt(T.i.igst + T.i.cess) + '</b></span><span>Reverse charge (13 only): <b>₹' + fmt(T.r.igst + T.r.cgst + T.r.sgst + T.r.cess) + '</b></span><span>13: <b>₹' + fmt(T.t13.igst + T.t13.cgst + T.t13.sgst + T.t13.cess) + '</b></span></div>' +
+  h += '<div class="nx-sum"><span>Ticked: <b>' + T.n + '</b></span><span>8C: <b>₹' + fmt(T.b.igst + T.b.cgst + T.b.sgst + T.b.cess) + '</b></span><span>8H1: <b>₹' + fmt(T.i.igst + T.i.cess) + '</b></span><span>Reverse charge, tax paid this year (13 only): <b>₹' + fmt(T.r.igst + T.r.cgst + T.r.sgst + T.r.cess) + '</b></span><span>13: <b>₹' + fmt(T.t13.igst + T.t13.cgst + T.t13.sgst + T.t13.cess) + '</b></span></div>' +
     (typed.length ? '<div class="alert warn">Used now: your own figure in ' + typed.join(', ') + '. The ticked totals are not put in 8C, 8H1 or 13. Clear ' + typed.join(', ') + ' on this tab to use the ticks.</div>'
       : '<p class="hint">Used now: the ticked totals, in 8C, 8H1 and 13 head by head, marked "' + NX_NOTE + '". If you type a figure in 8C, 8H1 or 13, your figure is used instead and the ticks fill none of the three.</p>') + foot;
   return h;
