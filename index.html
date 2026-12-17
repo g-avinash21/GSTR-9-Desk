@@ -1010,7 +1010,7 @@ body.gm-open .topbar .top-right { width: 100%; align-items: flex-end; }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 17 Dec 2026, 6:12 pm IST (reverse charge paid next year)</span>
+        <span class="cd-date">Last updated 17 Dec 2026, 6:33 pm IST (finish 9C before filing GSTR-9)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -31556,7 +31556,7 @@ const GM = [
     law: 'Section 44 (no revision); ICAI guide, points before filing', ref: { tg: '9', p: 32 }, chk: /^(dc-)/, fix: { tab: 5, at: 'dcBox' },
     fig: R => gmF('Double-check', R.dc ? (+R.dc.bad ? '<b>' + (+R.dc.bad) + ' of ' + R.dc.n + ' do not agree</b>' : 'all ' + R.dc.n + ' agree') : 'not run', 'Upload file vs screen') + gmF('Still to fix', String(R.checks.filter(x => x.sev === 'fix').length), 'Checks tab') + gmF('Senior review', R.senior ? esc(R.senior[0]) : '–', 'Output tab') }] },
   { id: 'file', t: 'File on the portal', steps: [{ id: 'file', t: 'Upload and file (the tool never files)', lesson: 'L20', tut: 'file',
-    why: 'Filing is yours, with DSC or EVC. The order matters: DRC-03, then GSTR-9, then GSTR-9C.',
+    why: 'Filing is yours, with DSC or EVC. The order matters: DRC-03, then GSTR-9, then GSTR-9C. Where 9C applies, finish it here first and clear 9C Table 9 (9R): once GSTR-9 is filed, 9C takes its Table 9 as filed, and neither return can be revised.',
     logic: 'GSTR-9: GSTR-9 Offline Tool > open this JSON > generate > portal GSTR-9 tile > PREPARE OFFLINE > Upload. Then PREPARE ONLINE > read the draft PDF > FILE GSTR-9. GSTR-9C: GSTR-9C tile > PREPARE OFFLINE > Upload the 9C JSON with the audited accounts > file.',
     law: 'Rule 80; section 44(2) (no filing after three years from the due date)', ref: { tg: '9', p: 10 }, chk: /^$/, fix: { tab: 5, at: 'portalList' },
     fig: R => gmF('Cells to change on the portal', String(document.querySelectorAll('#portalList tbody tr').length), 'Output > Portal entry list') + gmF('GSTR-9C needed', R.need9c ? 'yes, after GSTR-9' : 'no', 'Rule 80(3)') }] }
