@@ -22,7 +22,8 @@ Taken from the tool's own CSS (`:root` variables in `index.html`), so new screen
 Rules: one accent per screen region. Status colours mean status only (Fix = red, Check = amber, Done = green), never decoration. No gradients, no glows.
 
 ## Typography
-Font: `--font` (Inter, then Segoe UI, system-ui). Monospace only for codes and file paths (`ui-monospace, Consolas`).
+Font: `--font` (Geist, embedded, then Inter, Segoe UI, system-ui) for body; `--font-head` (Space Grotesk, embedded) for headings; `--font-mono` (Geist Mono, embedded) only for codes such as GSTIN, HSN, ARN and file paths. All three are SIL OFL 1.1, Latin subsets with the ₹ sign.
+Primary accent: `--acc` #3525CD (light), #818CF8 (dark). The Stitch theme block (`<style id="stitchTheme">`, last in `<head>`) holds these overrides.
 Scale for new elements: 11.5 (labels, sources) · 12.5 (secondary text) · 13 (body) · 14 (emphasis, buttons) · 16 (card titles) · 20 (page titles). Weights 400 / 600 / 700.
 Amounts: `font-variant-numeric: tabular-nums`, ₹ with Indian grouping (12,34,567.00), right-aligned in tables.
 
