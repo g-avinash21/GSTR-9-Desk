@@ -287,7 +287,6 @@ table.plist td:nth-child(2) { text-align: left; }
 #printReport .rp-box { border: 1.5px solid #000; padding: 7px 10px; margin: 8px 0; font-size: 9pt; }
 #printReport .rp-sign { margin-top: 26px; }
 #printReport .rp-sign td { border: 0; text-align: left; font-size: 9pt; padding-right: 20px; }
-#printReport .rp-disc { margin-top: 12px; font-size: 7.4pt; color: #333; border-top: .5px solid #999; padding-top: 5px; }
 table.year th:nth-child(2), table.year th:nth-child(7), table.year td:nth-child(7), table.files th:nth-child(2), table.files th:nth-child(3), table.plist th:nth-child(2) { text-align: left; }
 
 .concept { font-size: 11px; color: var(--rail-ink); padding: 0 2px; letter-spacing: .02em; }
@@ -1410,7 +1409,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 22 Dec 2026, 9:35 am IST (Save as PDF, Handbook too)</span>
+        <span class="cd-date">Last updated 22 Dec 2026, 10:06 am IST (Save as PDF, Handbook too)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -28460,7 +28459,7 @@ function printReport() {
     h += '<h3>GSTR-9C summary</h3><table><tbody>' + [['5A Turnover as per audited accounts', c.t5.A], ['5P After adjustments', c.t5.P], ['5Q As per GSTR-9', c.t5.Q], ['5R Un-reconciled', c.t5.R], ['7E Taxable turnover as per adjustments', c.t7.E], ['7F Taxable turnover as per GSTR-9', c.t7.F], ['7G Un-reconciled', c.t7.G], ['12D ITC as per books', c.t12.D], ['12E ITC as per GSTR-9', c.t12.E], ['12F Un-reconciled', c.t12.F]].map(([l, v]) => '<tr><td class="l">' + l + '</td><td style="width:22%">' + fmt(v) + '</td></tr>').join('') + '</tbody></table>';
   }
   h += '<h3>Checks</h3><table><thead><tr><th class="l" style="width:8%">Type</th><th class="l">Finding and what to do</th><th style="width:15%">Amount (₹)</th></tr></thead><tbody>' + R.checks.map(x => '<tr><td class="l"><b>' + ({ fix: 'Fix', check: 'Check', info: 'Info' })[x.sev] + '</b></td><td class="l"><b>' + e(x.title) + '</b>' + (x.action ? '<br>' + e(x.action) : '') + '</td><td>' + (x.amt != null ? fmt(Math.abs(x.amt)) : '') + '</td></tr>').join('') + '</tbody></table>';
-  h += '<table class="rp-sign"><tr><td>Prepared by: ______________________</td><td>Reviewed by: ______________________</td><td>Date: ____________</td></tr></table><div class="rp-disc">' + e(DISCLAIMER) + '</div><div class="rp-concept">Concept by Avinash G</div>';
+  h += '<table class="rp-sign"><tr><td>Prepared by: ______________________</td><td>Reviewed by: ______________________</td><td>Date: ____________</td></tr></table><div class="rp-concept">Concept by Avinash G</div>';
   $('printReport').innerHTML = h;
   window.print();
 }
@@ -32659,7 +32658,7 @@ function paperDoc(R, C) {
   c.push(sec('Table 9 · Tax paid', ['*', 54, 50, 54, 54, 46, 46, 54, 46], [[H('Description', 1)].concat(['Payable', 'Cash', 'CGST credit', 'SGST credit', 'IGST credit', 'Cess credit', 'Paid', 'Difference'].map(x => H(x)))].concat([['9A', 'Integrated tax'], ['9B', 'Central tax'], ['9C', 'State/UT tax'], ['9D', 'Cess'], ['9E', 'Interest'], ['9F', 'Late fee'], ['9G', 'Penalty'], ['9H', 'Other']].filter(([k]) => R.t9[k] && (k < '9G' || R.t9[k].payable || R.t9[k].paid)).map(([k, l]) => { const o = R.t9[k]; return [l].concat(['payable', 'cash', 'cgst', 'sgst', 'igst', 'cess', 'paid', 'diff'].map(x => ({ text: n(o[x]), alignment: 'right', fontSize: 7.6 }))); })), 1));
   if (R.need9c) { const x = R.c9;
     c.push(sec('GSTR-9C summary', ['*', 110], [['5A Turnover as per audited accounts', x.t5.A], ['5P After adjustments', x.t5.P], ['5Q As per GSTR-9', x.t5.Q], ['5R Unreconciled', x.t5.R], ['7E Taxable turnover as per adjustments', x.t7.E], ['7F Taxable turnover as per GSTR-9', x.t7.F], ['7G Unreconciled', x.t7.G], ['12D ITC as per books', x.t12.D], ['12E ITC as per GSTR-9', x.t12.E], ['12F Unreconciled', x.t12.F]].map(([l, v]) => [l, { text: l.startsWith('5A') && x.t5.Asource === 'missing' ? 'not given' : n(v), alignment: 'right' }]))); }
-  c.push({ unbreakable: true, margin: [0, 26, 0, 0], stack: [{ columns: ['Prepared by: ______________________', 'Reviewed by: ______________________', { text: 'Date: ______________', width: 'auto' }] }, { text: DISCLAIMER, fontSize: 7, color: '#333', margin: [0, 14, 0, 0] }] });
+  c.push({ unbreakable: true, margin: [0, 26, 0, 0], stack: [{ columns: ['Prepared by: ______________________', 'Reviewed by: ______________________', { text: 'Date: ______________', width: 'auto' }] }] });
   const neg = t => String(t || '').replace(/₹-(?=\d)/g, '−₹');
   if (R.checks.length) c.push(Object.assign({ pageBreak: 'before' }, sec('Checks', [34, '*', 74], [[H('Type', 1), H('Finding and what to do', 1), H('Amount (₹)')]].concat(R.checks.map(x => [{ text: { fix: 'Fix', check: 'Check', info: 'Info' }[x.sev] || '', bold: true }, { stack: [{ text: neg(x.title), bold: true }].concat(x.action ? [neg(x.action)] : []) }, { text: x.amt != null ? n(Math.abs(x.amt)) : '', alignment: 'right' }])), 1)));
   return { info: { title: 'GSTR-9 working, ' + (C.name || C.gstin) + ', FY ' + C.fy, creator: 'GSTR-9 Desk' }, pageSize: 'A4', pageMargins: [34, 34, 34, 40], content: c,
