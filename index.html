@@ -1039,6 +1039,99 @@ button.p { background: var(--acc); border-bottom-color: var(--acc-edge); box-sha
 .main a, details.kbref summary.ref { color: var(--acc); }
 h4 { font-family: var(--font-head); letter-spacing: -.01em; }
 @media (max-height: 820px) { .side { overflow-y: auto; } }
+
+/* Stitch layout (22 Dec 2026): page head, sidebar counts, table chips, 9C metrics, check cards, output order. */
+#clientTitle, #clientSub, #pageKick { display: none !important; }
+.topbar { position: sticky; padding: 18px 32px 14px !important; }
+.topbar .brand { min-width: 0 !important; flex: none !important; }
+.topbar { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 12px; }
+.topbar .brand { grid-column: 1; grid-row: 1; }
+.topbar .top-right { display: contents !important; }
+.topbar .top-ref { grid-column: 2; grid-row: 1; align-self: start; flex-wrap: nowrap; gap: 8px; }
+.topbar .top-actions { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.ph-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#pageTitle { font-size: 26px; font-weight: 700; margin: 0; line-height: 1.15; }
+.ph-law { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; color: var(--acc); background: var(--acc-bg); border: 1px solid var(--acc-border); white-space: nowrap; }
+.ph-law.ok { color: var(--ok); background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.ph-law.warn { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.ph-law.bad { color: var(--bad); background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.ph-sub { margin: 4px 0 0; font-size: 13px; color: var(--mut); line-height: 1.5; }
+.ph-sub b { color: var(--ink2); font-weight: 600; }
+.ph-sub .mono { font-size: 12.5px; color: var(--ink2); }
+.ph-sub .dot { margin: 0 6px; color: var(--mut2); }
+.chk .amt small { font-family: var(--font); }
+.tab small:empty { display: none; }
+.tab small.req { background: transparent; color: inherit; opacity: .8; font-weight: 600; }
+.tchip { font-family: var(--font); font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--ink2); background: var(--line2); border: 1px solid var(--line); margin-left: auto; }
+.tchip.ok { color: var(--ok); background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.tchip.warn { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.c9m { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.c9m > div { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: start; }
+.c9m .l { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--mut); }
+.c9m .v { grid-column: 1; font-family: var(--font-head); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.c9m .i { grid-column: 2; grid-row: 1 / span 2; width: 26px; height: 26px; }
+.c9m .ok .i { color: var(--ok); } .c9m .warn .i { color: var(--warn); } .c9m .warn .v { color: var(--warn); }
+.chk { grid-template-columns: 1fr 190px !important; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px 20px !important; margin-top: 12px; background: var(--card); }
+.chk > div:first-child:empty { display: none; }
+.chk h4 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px !important; }
+.chk h4 .sev { flex: none; }
+.chk .amt { font-family: var(--font-mono); font-size: 13.5px !important; font-weight: 600 !important; }
+.chk .go { border-top: 1px solid var(--line2); padding-top: 10px; margin-top: 10px !important; }
+#chkFilter button .n { opacity: .7; font-weight: 500; margin-left: 3px; }
+#p5:not(.hide) { display: flex; flex-direction: column; }
+#p5 > #drcBox { order: 1; } #p5 > .out-take { order: 2; } #p5 > .out-portal { order: 3; } #p5 > #packBox { order: 4; } #p5 > #srBox { order: 5; } #p5 > #dcBox { order: 6; } #p5 > #trailBox { order: 7; } #p5 > #outAdv { order: 8; }
+.out-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px !important; }
+.out-i { border-radius: var(--radius-lg) !important; background: var(--line2); padding: 16px 18px !important; }
+.out-i b { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-head); font-size: 15px; font-weight: 600; }
+.out-i > span { font-size: 12.5px; color: var(--mut); flex: 1; }
+.out-i > button { align-self: flex-end; }
+[data-theme="dark"] .out-i { background: var(--rail2); }
+@media (max-width: 1500px) { .c9m .v { font-size: 19px; } #pageTitle { font-size: 24px; } }
+@media print { .page-head, .c9m, .tchip { display: none !important; } }
+
+/* Dashboard in the Stitch card style */
+.dsh-hero { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(210px, .9fr); gap: 14px !important; background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; color: var(--ink) !important; overflow: visible !important; }
+.dsh-hero::before, .dsh-hero::after { display: none !important; }
+.dsm { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dsm .l { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--mut); }
+.dsm .v { font-family: var(--font-head); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsm .s { font-size: 12px; color: var(--mut); }
+.dsh-hero .dsh-ready { background: var(--card) !important; border: 1px solid var(--line) !important; border-radius: var(--radius-lg) !important; color: var(--ink) !important; box-shadow: none !important; padding: 14px !important; margin: 0 !important; }
+.dsh-hero .dsh-ready .dsh-pct, .dsh-hero .dsh-ready .dsh-rs { color: var(--ink) !important; }
+.dsh-hero .dsh-ready .dsh-rl { color: var(--mut) !important; }
+@media (max-width: 1500px) { .dsm .v { font-size: 20px; } }
+.dsh-hero .dsh-ready > svg { width: 118px !important; height: auto !important; }
+.dsh-hero .dsh-ready .dsh-pct { font-size: 30px !important; }
+.dsh-hero .dsh-due { color: var(--warn) !important; background: var(--warn-bg) !important; border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent) !important; }
+.dsh-hero .dsh-due.bad { color: var(--bad) !important; background: var(--bad-bg) !important; }
+.dsh-hero .dsh-due.ok { color: var(--ok) !important; background: var(--ok-bg) !important; }
+
+/* Design review fixes, round 2 */
+body.gm-open .topbar { grid-template-columns: minmax(0, 1fr) !important; }
+body.gm-open .topbar .top-ref { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+body.gm-open .topbar .top-actions { grid-row: 3; }
+body.gm-open .ph-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sticky-sub { top: var(--tbh, 76px) !important; }
+@media (max-height: 860px) { .topbar { position: relative !important; } .sticky-sub { top: 0 !important; } }
+body.gm-open table.g9 { min-width: 780px; }
+body.gm-open #g9Body .card { overflow-x: auto; }
+@media (max-width: 1600px) { body.gm-open .sumbar > div:nth-child(5), body.gm-open .sumbar > div:nth-child(6) { display: none; } }
+.c9m .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.out-i b .ob { flex: none; }
+body:not(.tab-5) #btnPrint { background: var(--card) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
+body:not(.tab-5) #btnPrint kbd { background: var(--line2); color: var(--mut); }
+.jk-dl { text-transform: none !important; }
+.chk .go { grid-column: 1 / -1; }
+.gm-law .kbref { margin-left: 6px; }
+/* Guide me as the simple mode */
+#ezBtn, .gm-ez { display: none !important; }
+.gm-open .ph-sub .desc { display: none; }
+.gm-plain { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--acc-bg); border: 1px solid var(--acc-border); line-height: 1.55; color: var(--ink2); }
+.gm-plain b { color: var(--acc); }
+.gm-miss { margin: 0 0 10px; padding-left: 18px; line-height: 1.5; font-size: 13px; color: var(--ink2); }
+.gm-miss li { margin: 3px 0; }
+.gm-miss li::marker { color: var(--warn); }
+
 </style>
 </head><body>
 <div class="app">
@@ -1066,7 +1159,7 @@ h4 { font-family: var(--font-head); letter-spacing: -.01em; }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 22 Dec 2026, 5:13 am IST (New look: Geist and Space Grotesk fonts, page labels)</span>
+        <span class="cd-date">Last updated 22 Dec 2026, 5:39 am IST (Stitch layout; Guide me is the simple mode)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -1077,6 +1170,7 @@ h4 { font-family: var(--font-head); letter-spacing: -.01em; }
 
   <div class="topbar">
       <div class="brand">
+        <div class="page-head"><div class="ph-row"><h1 id="pageTitle">GSTR-9 Desk</h1><span class="ph-law hide" id="pageLaw"></span></div><p class="ph-sub" id="pageSub"></p></div>
         <div class="page-kick" id="pageKick"></div>
         <h1 id="clientTitle">No client loaded</h1>
         <p class="sub" id="clientSub">Drop the client's folder on the Files tab. Every figure is worked out from the portal summaries; you only type what the portal and books cannot tell.</p>
@@ -32235,4 +32329,205 @@ renderChecks = function () { _renderChecksGL.apply(this, arguments); try { const
 const _renderTutCRS = renderTut;
 renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRender(); } catch (e) { console.error(e); } };
 
-</script></body></html>
+</script>
+<script id="stitchLayer">
+/* Stitch layout layer (22 Dec 2026). Runs after the tool draws a screen and only labels or orders what is already
+   there, from APP.R. No figure is worked out here except sums of heads already shown. */
+(function () {
+  const sum = o => o ? (+o.igst || 0) + (+o.cgst || 0) + (+o.sgst || 0) + (+o.cess || 0) : 0;
+  const zero = x => Math.abs(+x || 0) < 0.005;
+  const rs = x => { x = +x || 0; return zero(x) ? '₹0.00' : (x < 0 ? '−' : '') + '₹' + fmt(Math.abs(x)); };
+  const HEAD = {
+    1: ['Files and intake', 'Files are recognised by what is inside them, never by their names.'],
+    2: ['Form GSTR-9', 'Annual return, Parts II to VI, from GSTR-1, GSTR-3B and the books.'],
+    3: ['Checks before filing', 'Each finding gives the rupee amount, what to do and the law.'],
+    4: ['Form GSTR-9C', 'Matches the audited accounts with GSTR-9.'],
+    5: ['Output', 'Excel working, portal files, the portal entry list and the filing pack.'],
+    6: ['Learn', 'Short lessons on GSTR-9 and GSTR-9C.'],
+    7: ['Handbook', 'GST and the annual return, from the ground up.'],
+    8: ['HSN Finder', 'Find an HSN code for Table 17 (Table 18 is optional for FY 2025-26, Notification 05/2026-CT), then check it against the supplier invoice.'],
+    9: ['Year at a glance', 'Where the year stands, part by part.']
+  };
+  function law(n, C, R) {
+    if (n === 1) return C ? [((C.files || []).length) + ' files read', 'ok'] : ['Rule 80 CGST Rules', ''];
+    if (n === 2) return ['s.44(1) CGST Act, Rule 80(1)', ''];
+    if (n === 3) { if (!R) return ['Before filing', '']; const f = R.checks.filter(x => x.sev === 'fix').length, c = R.checks.filter(x => x.sev === 'check').length; return f ? [f + ' to fix · ' + c + ' to check', 'bad'] : [c ? c + ' to check' : 'Nothing open', c ? 'warn' : 'ok']; }
+    if (n === 4) return R ? [(R.need9c ? 'Required' : 'Not required') + ' · Rule 80(3)', R.need9c ? '' : 'ok'] : ['s.44(1) CGST Act, Rule 80(3)', ''];
+    if (n === 5) return R && R.dc ? (R.dc.bad ? [R.dc.bad + ' of ' + R.dc.n + ' do not agree', 'bad'] : ['Double-check ' + R.dc.n + ' of ' + R.dc.n, 'ok']) : ['Working papers', ''];
+    if (n === 8) return ['Tables 17 and 18', ''];
+    if (n === 9) return ['', ''];
+    return ['', ''];
+  }
+  function head() {
+    const t = $('pageTitle'); if (!t) return;
+    const n = +(APP.tab || 1), C = APP.cur && APP.clients[APP.cur], R = APP.R, d = HEAD[n] || HEAD[1];
+    t.textContent = d[0];
+    const [lt, lc] = law(n, C, R), L = $('pageLaw');
+    L.textContent = lt; L.className = 'ph-law' + (lc ? ' ' + lc : '') + (lt ? '' : ' hide');
+    const dot = '<span class="dot">·</span>';
+    let who;
+    if (C && R) who = '<b title="' + esc(C.legal || '') + '">' + esc(C.name || C.gstin || 'Client') + '</b>' + (C.legal && C.legal !== C.name ? dot + esc(C.legal) : '') + (C.gstin ? dot + 'GSTIN <span class="mono">' + esc(C.gstin) + '</span>' : '') + (C.fy ? dot + 'FY ' + esc(C.fy) : '');
+    else { const ct = ($('clientTitle') || {}).textContent || '', cs = ($('clientSub') || {}).textContent || ''; who = '<b>' + esc(ct) + '</b>' + (cs && n === 1 ? dot + esc(cs) : ''); }
+    $('pageSub').innerHTML = who + (C && R || n !== 1 ? '<span class="desc">' + dot + esc(d[1]) + '</span>' : '');
+  }
+  function side() {
+    const C = APP.cur && APP.clients[APP.cur], R = APP.R;
+    const t1 = $('tb1'), t2 = $('tb2'), t4 = $('tb4'); if (!t1) return;
+    t1.textContent = C && R ? String((C.files || []).length) : '';
+    t1.closest('.tab').title = C && R ? (C.files || []).length + ' files read for this client' : '';
+    const pl = document.querySelectorAll('#portalList table.plist tbody tr').length;
+    t2.textContent = R && pl ? String(pl) : '';
+    t2.closest('.tab').title = R && pl ? pl + ' cells to change on the portal (Output > Portal entry list)' : '';
+    if (R) { t4.textContent = R.need9c ? 'Req' : 'n/a'; t4.className = 'req'; t4.closest('.tab').title = R.need9c ? 'GSTR-9C required: turnover above ₹5 crore (Rule 80(3), Notification 30/2021-CT)' : 'GSTR-9C not required for this turnover'; }
+  }
+  function chips() {
+    const R = APP.R; if (!R) return;
+    const row = k => R.rows[k] || {};
+    const G = { '4': ['4N', row('4N').val, 'n'], '5': ['5N', row('5N').val, 'n'], '6': ['6O tax', sum(row('6O')), 'n'], '7': ['7I tax', sum(row('7I')), 'n'], '8': ['8D tax', sum(row('8D')), 'n'] };
+    const c = R.c9, N = c ? { '5': ['5R', c.t5 && c.t5.R, 'r'], '7': ['7G', c.t7 && c.t7.G, 'r'], '9': ['9R tax', sum(c.t9 && c.t9.R), 'r'], '12': ['12F', c.t12 && c.t12.F, 'r'] } : {};
+    const put = (box, M) => box && box.querySelectorAll('.card > .card-title').forEach(ti => {
+      const m = ti.textContent.match(/^(?:Pt [IVX]+ · )?Table (\d+) ·/); if (!m || !M[m[1]]) return;
+      const [lab, v, kind] = M[m[1]]; if (v === undefined || v === null || isNaN(+v)) return;
+      ti.querySelectorAll('.tchip').forEach(x => x.remove());
+      const sp = document.createElement('span'); sp.className = 'tchip' + (kind === 'r' ? (zero(v) ? ' ok' : ' warn') : '');
+      sp.textContent = lab + ' = ' + rs(v) + (kind === 'r' && zero(v) ? ' reconciled' : '');
+      const ref = ti.querySelector('details, .row, .badge'); ref ? ti.insertBefore(sp, ref) : ti.appendChild(sp);
+    });
+    put($('g9Body'), G); put($('c9Body'), N);
+  }
+  const ICO_OK = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>';
+  const ICO_W = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg>';
+  function c9metrics() {
+    const R = APP.R, box = $('c9Body'); if (!R || !box || !R.c9) return;
+    box.querySelectorAll('.c9m').forEach(x => x.remove());
+    const c = R.c9, M = [['5R · Turnover gap', c.t5 && c.t5.R], ['7G · Taxable turnover gap', c.t7 && c.t7.G], ['9R · Tax gap', sum(c.t9 && c.t9.R)], ['12F · ITC gap', c.t12 && c.t12.F]];
+    const d = document.createElement('div'); d.className = 'c9m';
+    d.innerHTML = M.map(([l, v]) => '<div class="' + (zero(v) ? 'ok' : 'warn') + '" title="' + (zero(v) ? 'Reconciled' : 'Give the reason in the next table of GSTR-9C') + '"><span class="l">' + esc(l) + '</span>' + (zero(v) ? ICO_OK : ICO_W) + '<span class="v">' + rs(v) + '</span></div>').join('');
+    const first = box.querySelector('.card'); first ? box.insertBefore(d, first) : box.appendChild(d);
+  }
+  function checks() {
+    const R = APP.R; if (!R) return;
+    document.querySelectorAll('#chkList .chk').forEach(k => {
+      const sev = k.querySelector(':scope > div:first-child .sev'), h = k.querySelector('h4'); if (!sev || !h || h.querySelector('.sev')) return;
+      const t = h.textContent; let where = '';
+      let m = t.match(/^(GSTR-9C?)\s+(\d{1,2}[A-Z]?\d?)\b/); if (m) where = (m[1] === 'GSTR-9C' ? '9C ' : 'Table ') + m[2];
+      else if ((m = t.match(/\bTables? (\d{1,2}[A-Z]?)/))) where = 'Table ' + m[1];
+      if (where) sev.textContent = sev.textContent + ' · ' + where;
+      h.insertBefore(sev, h.firstChild);
+      if (/^GSTR-9C?\s/.test(t)) { const tn = [...h.childNodes].find(n => n.nodeType === 3); if (tn) tn.textContent = tn.textContent.replace(/^\s*GSTR-9C?\s+\S+:\s*/, '').replace(/^./, c => c.toUpperCase()); }
+    });
+    const L = R.checks, cnt = { all: L.length, fix: L.filter(x => x.sev === 'fix').length, check: L.filter(x => x.sev === 'check').length, info: L.filter(x => x.sev === 'info').length };
+    document.querySelectorAll('#chkFilter button').forEach(b => { const f = b.dataset.f; if (cnt[f] === undefined) return; b.querySelectorAll('.n').forEach(x => x.remove()); const s2 = document.createElement('span'); s2.className = 'n'; s2.textContent = '(' + cnt[f] + ')'; b.appendChild(s2); });
+  }
+  function output() {
+    document.querySelectorAll('#p5 > .card').forEach(cd => {
+      const t = (cd.querySelector('.card-title') || {}).textContent || '';
+      if (/^Take it out/.test(t)) cd.classList.add('out-take');
+      if (/^Portal entry list/.test(t)) cd.classList.add('out-portal');
+    });
+  }
+
+  function dash() {
+    const h = document.querySelector('#dashBody .dsh-hero'); if (!h || h.dataset.st) return;
+    const q = sel => h.querySelector(sel), card = (l, v, sub, cls) => { const d = document.createElement('div'); d.className = 'dsm' + (cls ? ' ' + cls : ''); d.innerHTML = '<span class="l"></span><b class="v"></b><small class="s"></small>'; d.querySelector('.l').textContent = l; d.querySelector('.v').textContent = v; d.querySelector('.s').textContent = sub; return d; };
+    const R = APP.R, C = APP.cur && APP.clients[APP.cur]; if (!R) return;
+    const cards = [card('Turnover (Table 5N)', '₹' + fmt((R.rows['5N'] || {}).val || 0, false), (q('.dsh-kick') || {}).textContent || '')];
+    h.querySelectorAll('.dsh-stats > div').forEach(x => cards.push(card((x.querySelector('span') || {}).textContent || '', (x.querySelector('b') || {}).textContent || '', (x.querySelector('small') || {}).textContent || '')));
+    const ready = q('.dsh-ready'); const hl = q('.dsh-hl'); if (hl) hl.remove();
+    cards.reverse().forEach(c => h.insertBefore(c, h.firstChild));
+    if (ready) h.appendChild(ready);
+    h.dataset.st = '1';
+  }
+  function all() { [head, side, chips, c9metrics, checks, output, dash].forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
+  const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); all(); return r; };
+  const _rc = renderChecks; renderChecks = function () { const r = _rc.apply(this, arguments); try { checks(); head(); } catch (e) { console.error(e); } return r; };
+  const _st = showTab; showTab = function () { const r = _st.apply(this, arguments); try { head(); dash(); } catch (e) { console.error(e); } return r; };
+  if (typeof renderDash === 'function') { const _rd = renderDash; renderDash = function () { const r = _rd.apply(this, arguments); try { dash(); } catch (e) { console.error(e); } return r; }; }
+  try { const mo = new MutationObserver(() => { try { head(); } catch (e) {} }); ['clientTitle', 'clientSub'].forEach(id => { const el = $(id); if (el) mo.observe(el, { childList: true, characterData: true, subtree: true }); }); } catch (e) {}
+  try { const tb = document.querySelector('.topbar'); if (tb && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tbh', tb.offsetHeight + 'px')).observe(tb); } catch (e) {}
+  all();
+})();
+</script>
+
+<script id="gmTeach">
+/* Guide me = the simple mode (22 Dec 2026). One switch: opening Guide me also shows the simple screens (only the
+   tables that need you, plain-words checks); closing it brings the full view back. Each step also says what it means
+   in plain words and what is often missed, with the law. Text only: no figure is worked out here. */
+const GM_TEACH = {
+  need: ['GSTR-9 is the year\'s report card, made from your twelve monthly returns. GSTR-9C is your own check that the report card agrees with the audited books.',
+    ['Count the turnover of every GSTIN on the same PAN, in every State, not only this one (s.2(6) CGST Act).',
+     'Up to ₹2 crore, GSTR-9 is optional (Notification 15/2025-CT).',
+     'Where GSTR-9C applies, the late fee runs until GSTR-9C is filed too (s.47(2) CGST Act, Circular 246/03/2025-GST).']],
+  files: ['You cannot check a sum without the numbers. The portal files show what was told to the government; Tally shows what really happened.',
+    ['Download the portal summaries after the last return of the year is filed, or they show old figures.',
+     'Next year\'s April to October returns, filed by 30 November, carry some of this year\'s bills and credit (Tables 8C, 10 to 13; instructions to GSTR-9 as amended by Notification 22/2022-CT).',
+     'GSTR-9C Table 5A needs the audited profit and loss account. Without it, 5R shows the whole turnover as a gap.']],
+  client: ['Like checking the name on an answer paper before marking it.',
+    ['A file of last year, or of another GSTIN, mixed into the folder is the commonest silent error. Read the list of files left out.']],
+  p2: ['Table 4 is every sale on which tax is due. Table 5 is every sale on which it is not. Together they are the year\'s sales.',
+    ['Purchases under reverse charge go in 4G: the tax is payable by you (s.9(3) and s.9(4) CGST Act).',
+     'Advances for services received by 31 March with no invoice yet go in 4F.',
+     'Exempt, nil-rated and non-GST sales go in Table 5. They still count in aggregate turnover (s.2(6) CGST Act).']],
+  p3: ['Credit is the tax you already paid on purchases, which you subtract from the tax on your sales. You get it only if the supplier reported the bill (it shows in GSTR-2B) and the law allows it.',
+    ['Credit on items blocked by s.17(5) CGST Act (for example motor vehicles, food and beverages) is reversed in Table 7E.',
+     'Bills not paid to the supplier within 180 days: credit reversed in Table 7A (rule 37 CGST Rules).',
+     '8D negative means credit above GSTR-2B: the usual reason for a notice. Keep the bill-wise list ready.',
+     'Credit left unclaimed in 8D cannot be taken after 30 November of next year, or the GSTR-9 filing date if earlier (s.16(4) CGST Act).']],
+  p4: ['Table 9 asks one question: tax owed on the year\'s sales, minus tax actually paid. The answer should be zero.',
+    ['Tax under reverse charge is paid in cash, never from credit (s.49(4) read with s.2(82) CGST Act).',
+     'A shortfall is paid by DRC-03 before filing, with interest (s.50(1) CGST Act, rule 142(2) CGST Rules).']],
+  p5: ['Some of this year\'s sales and credit were reported in next year\'s returns. They still belong to this year, so they are shown here and not in Tables 4 to 9.',
+    ['Only next year\'s April to October returns filed by 30 November count (instructions to GSTR-9, Notification 22/2022-CT).',
+     'A credit note for this year\'s sale can be declared only up to 30 November of next year, or the GSTR-9 filing date if earlier (s.34(2) CGST Act).',
+     'Reverse-charge credit on tax paid in next year\'s GSTR-3B belongs to next year (CBIC press release of 3 July 2019).']],
+  p6: ['Table 17 lists your sales by product code (HSN), so the department can see what you sell and at what rate.',
+    ['HSN digits: 6 if last year\'s aggregate turnover was above ₹5 crore, else 4 (instructions to GSTR-9, Table 17).',
+     'An HSN code filled by the tool must be checked against the sales invoice before filing.']],
+  c5: ['Start from the sales your auditor signed. Add and subtract the known differences until you reach GST\'s figure. What is left is the gap to explain.',
+    ['Use the turnover of this GSTIN only. If the PAN has branches in other States, the accounts need a State-wise split.',
+     'Unbilled revenue and advances at the start and end of the year are the usual adjustments.']],
+  c7: ['The same idea as Table 5, but only for sales on which tax is charged.',
+    ['Exempt, nil-rated, non-GST and no-supply turnover (7B), zero-rated supplies without tax (7C) and reverse-charge supplies (7D) are taken out before comparing.']],
+  c9t: ['Taxable value at each rate, times that rate, should give the tax you declared.',
+    ['Rates changed from 22 September 2025 (Notification 9/2025-CT(Rate)). A product sold before and after that date can sit at two rates.']],
+  c12: ['Credit in your books against credit in your return: the two should agree.',
+    ['Credit in the books that lapsed or was never claimed explains a negative 12F. No tax is due on it, but it still needs a reason.']],
+  creason: ['A gap is fine if you can explain it. Write each reason with its rupee amount, as you would to an officer.',
+    ['The reasons should add up to the gap. "Timing difference" alone is not a reason.']],
+  c14: ['Optional: credit split by expense head, from the books.', []],
+  c16: ['Credit that cannot be explained is paid back here.',
+    ['Pay it by DRC-03 with interest before filing GSTR-9C (s.50(3) CGST Act, rule 142(2) CGST Rules).']],
+  pay: ['Pay what you owe first, then file the report.',
+    ['On unpaid tax, interest runs from the due date until payment (s.50(1) CGST Act). On credit wrongly taken and used, it runs from the date of use (s.50(3) CGST Act).',
+     'Keep the DRC-03 ARN: it goes into the notes and the working paper.']],
+  review: ['Read your answer paper once more before you hand it in. Once filed, it cannot be changed.',
+    ['There is no way to revise a filed GSTR-9 or GSTR-9C. Errors are corrected only by paying through DRC-03.']],
+  file: ['You press File yourself, with DSC or EVC. The tool only prepares.',
+    ['GSTR-9 is filed first. The portal opens GSTR-9C only after that.',
+     'Download the filed PDF and the acknowledgement for the records.']]
+};
+(function () {
+  const _h = gmStepHtml;
+  gmStepHtml = function (s) {
+    let h = _h.apply(this, arguments); const t = GM_TEACH[s.id]; if (!t || s.na) return h;
+    const plain = '<p class="gm-plain"><b>In plain words.</b> ' + esc(t[0]) + '</p>';
+    const miss = t[1] && t[1].length ? '<div class="gm-h">Often missed</div><ul class="gm-miss">' + t[1].map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
+    h = h.replace('</h3>', '</h3>' + plain);
+    const at = h.indexOf('<div class="gm-h">Check</div>');
+    if (at >= 0) h = h.slice(0, at) + miss + h.slice(at);
+    else { const k = h.indexOf('<div class="gm-law">'); h = k >= 0 ? h.slice(0, k) + miss + h.slice(k) : h + miss; }
+    return h;
+  };
+  // one switch: Guide me open = simple screens on
+  const _o = gmOpen, _c = gmClose;
+  gmOpen = function () { const r = _o.apply(this, arguments); if (!APP.ez) { APP.ez = true; try { ezApply(); renderAll(); } catch (e) {} } LS.set('g9:ez', true); return r; };
+  gmClose = function () { const r = _c.apply(this, arguments); if (APP.ez) { APP.ez = false; try { ezApply(); renderAll(); } catch (e) {} } LS.set('g9:ez', false); const t = $('gmTop'); if (t) t.focus(); return r; };
+  // the simple screens never stay on without the guide beside them
+  const wasOn = !!APP.ez; APP.ez = false;
+  window.addEventListener('load', () => {
+    const t = $('gmTop'); if (t) t.title = 'Guide me: the job step by step, in plain words, with only what needs you on screen';
+    if (wasOn) try { gmOpen(); } catch (e) {} else try { ezApply(); } catch (e) {}
+  });
+})();
+</script>
+</body></html>
