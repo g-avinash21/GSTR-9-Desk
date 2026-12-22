@@ -7,7 +7,7 @@ Drop a client's folder. The tool reads the PDFs and Excel files by what is insid
 - an **Excel working** where every figure is a formula over the source figures,
 - the **GSTR-9C upload JSON** in the GSTN offline-utility format (FY 2024-25 onwards, self-certified),
 - a **portal entry list**: only the cells to change on the portal,
-- an A4 **working paper** to print or save as PDF.
+- an A4 **working paper**: *Save as PDF* makes the file on this PC with [pdfmake](https://github.com/bpampuch/pdfmake) (MIT, embedded); Ctrl+P prints it.
 
 ## Open the tool
 
