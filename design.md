@@ -48,3 +48,6 @@ Every legal point names its section, rule or notification. Never show a figure t
 
 ## Not allowed (anti-slop)
 Emoji as icons; decorative gradients or glows; stock filler text; cards inside cards inside cards; centred paragraphs; more than one accent colour; animation that delays the user; vague buttons ("Submit", "Click here") — say what happens ("Download GSTR-9 JSON").
+
+## Shared parts (the block marked "One component set" in `index.html` has the last word)
+One primary button (flat indigo), one secondary (white, 1px line), quiet links in indigo. Pills are flat: no dot, no border, no capitals. Tables sit in a 1px rounded box with a shaded head. Cards have a line and no shadow. Never add a second style for any of these.

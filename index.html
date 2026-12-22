@@ -1134,7 +1134,6 @@ body.gm-open #g9Body .card { overflow-x: auto; }
 @media (max-width: 1600px) { body.gm-open .sumbar > div:nth-child(5), body.gm-open .sumbar > div:nth-child(6) { display: none; } }
 .c9m .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .out-i b .ob { flex: none; }
-body:not(.tab-5) #btnPrint { background: var(--card) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
 body:not(.tab-5) #btnPrint kbd { background: var(--line2); color: var(--mut); }
 .jk-dl { text-transform: none !important; }
 .chk .go { grid-column: 1 / -1; }
@@ -1208,6 +1207,137 @@ body.gm-open:not(.gm-min) .dsh-hero { grid-template-columns: repeat(3, minmax(0,
 body.gm-open:not(.gm-min) #c9Body .card, body.gm-open:not(.gm-min) #g9Body .card { overflow-x: auto; }
 body.gm-open:not(.gm-min) #c9Body table:not(.c9), body.gm-open:not(.gm-min) #c9Body table.c9:has(td:nth-child(6)) { min-width: 860px !important; }
 body.gm-open:not(.gm-min) #g9Body table:not(:has(col.c-n)) { min-width: 960px !important; }
+
+/* ===== One component set, from the Stitch design system. Last word on every shared part. ===== */
+:root:not([data-theme="dark"]) { --bg: #F4F6FA; --line: #D3DBE6; --line2: #EEF2F7; --low: #F8FAFC; --mut: #475569; --radius: 10px; --radius-lg: 14px; }
+[data-theme="dark"] { --low: #131C31; }
+.metabar, body.due-ok #deadline { display: none !important; }
+/* cards */
+.card, .dm, .c9m > div { box-shadow: none !important; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.card { padding: 22px 24px; margin-bottom: 20px; }
+.card-title { font-size: 19px !important; font-weight: 600 !important; letter-spacing: -.012em; margin-bottom: 14px; }
+.card-title small { display: block; font-family: var(--font); font-size: 13px; font-weight: 400; color: var(--mut); letter-spacing: 0; margin-top: 2px; }
+.card-title .badge, .card-title .dsh-src { font-family: var(--font); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.main .alert { border-radius: 10px; box-shadow: none; }
+/* buttons: one primary, one secondary, one quiet link */
+.main button.p, .main .jk-dl .jk-in, #btnPrint { background: var(--acc) !important; color: var(--on-acc) !important; border: 1px solid var(--acc) !important; box-shadow: none !important; translate: none !important; }
+.main button.p:hover:not(:disabled), #btnPrint:hover:not(:disabled) { background: var(--acc-hover) !important; }
+.main .jk-dl.done .jk-in { background: var(--ok) !important; }
+.main button.p, .main button.sec, .main button.sm, .card button:not(.pill):not(.lnk):not(.tab):not([data-dgo]):not([data-di]) { box-shadow: none; border-radius: 9px; }
+.main button.sec { border: 1px solid var(--line); }
+.lnk { border: 0 !important; background: none !important; padding: 0 !important; color: var(--acc) !important; font-size: 13px; font-weight: 600; }
+.topbar .top-right button { border-radius: 9px; box-shadow: none !important; }
+#btnBack, #btnExcel, #btnUndo:disabled { display: none !important; }
+.modesw { border-radius: 10px !important; padding: 3px !important; }
+.modesw button { border-radius: 8px !important; padding: 5px 16px; color: var(--mut); }
+.modesw button.on { background: var(--card) !important; color: var(--acc) !important; box-shadow: 0 1px 2px rgba(15, 23, 42, .1) !important; }
+#partNav button.sm, #chkFilter button { border: 0 !important; border-radius: 7px !important; background: var(--line2); color: var(--ink2); }
+/* pills: flat, no dots, no capitals */
+.pill, .sev, .ob, .need li .tag, .tchip, .ph-law, .card-title .badge.ok, .card-title .badge.bad { border: 0 !important; border-radius: 999px; padding: 3px 9px !important; font-family: var(--font); font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; white-space: nowrap; }
+.pill::before, .sev::before { display: none !important; }
+.card-title .badge.ok { background: var(--ok-bg); color: var(--ok); } .card-title .badge.bad { background: var(--bad-bg); color: var(--bad); }
+.ob { background: var(--acc-bg) !important; color: var(--acc) !important; } .ob-p { background: var(--ok-bg) !important; color: var(--ok) !important; }
+button.pill { cursor: pointer; } .pill.mid { background: var(--acc-bg); color: var(--acc); }
+/* tables: boxed, shaded head, one size */
+.main .card table.sx, .main .card table.plist, .main .card table.files, .main .card table.tbl, .main .card table.year, .main .card table.match-t, #drcBox table { width: 100%; border: 1px solid var(--line); border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden; }
+.main .card table:not(.gm-fig) thead th { background: var(--low) !important; color: var(--mut); font-size: 12px !important; font-weight: 600; letter-spacing: .03em; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.main .card table.sx td, .main .card table.plist td, .main .card table.files td, .main .card table.tbl td, #drcBox td { padding: 10px 14px; font-size: 13px; border-bottom: 1px solid var(--line2); vertical-align: middle; }
+.main .card table:not(.gm-fig) tbody tr:last-child td { border-bottom: 0; }
+table.sx .num { text-align: right; } table.sx td small { display: block; color: var(--mut); font-size: 11.5px; }
+table.sx td.ok { color: var(--ok); } table.sx td.warn { color: var(--warn); } table.sx td.bad { color: var(--bad); }
+table.files th, table.files td { text-align: left !important; } table.files td:nth-child(2) { font-family: var(--font-mono); font-size: 12px !important; word-break: break-all; }
+table.files td:nth-child(4) { font-family: var(--font-mono); font-size: 12px !important; } table.files td:nth-child(5), table.files th:nth-child(5) { white-space: nowrap; }
+/* rail */
+.side .tab small { background: none !important; color: inherit; font-family: var(--font-mono); font-weight: 500; font-size: 12px; padding: 0; min-width: 0; }
+.side .tab small#tb3:not(:empty) { background: var(--warn-bg) !important; color: var(--warn); font-family: var(--font); font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+[data-theme="dark"] .side .tab small#tb3:not(:empty) { background: #FFF7E8 !important; color: #A14A07; }
+.tab.on { box-shadow: none !important; }
+.rail-card { border-radius: 9px !important; padding: 10px 12px !important; }
+/* header */
+.topbar { background: var(--card) !important; backdrop-filter: none !important; border-bottom: 1px solid var(--line); }
+#pageTitle { font-size: 24px; }
+/* files */
+#p1 > .card:nth-of-type(2) { background: none; border: 0; padding: 0; }
+#p1 > .card:nth-of-type(2) > .card-title { display: none; }
+#p1 .files-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) !important; gap: 20px; align-items: stretch; }
+#p1 .dropwrap, #p1 .side-note { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 22px 24px; }
+#p1 .dropzone { flex: none; min-height: 210px; border: 2px dashed var(--rule); border-radius: 12px; background: var(--low); }
+#p1 .dz-ic { border-radius: 50%; }
+#p1 .drop-title { font-size: 16px; font-weight: 600; }
+#p1 .dropwrap > .row { justify-content: center; }
+#p1 .side-note .lead { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+#importMsg:not(:empty) { margin-top: 16px; }
+.need li { padding: 7px 0; border: 0; cursor: pointer; align-items: center; } .need li small { display: none; } .need li.open small { display: block; }
+.need li.open { align-items: start; }
+.need li.ok .tag { background: none !important; } .need li:not(.must):not(.ok) .tag { background: none !important; }
+.need .st { margin-top: 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 16px; }
+.tile { border: 1px solid var(--line); background: var(--low); border-radius: 10px; padding: 12px 14px; display: grid; gap: 3px; align-content: start; }
+.tile .l { font-size: 12px; font-weight: 600; color: var(--mut); } .tile b { font-size: 14px; } .tile small { color: var(--mut); font-size: 12px; line-height: 1.45; }
+.sub-l { margin: -10px 0 0; font-size: 13px; color: var(--mut); }
+/* dashboard */
+.dms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.dm { background: var(--card); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.dm-t { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; min-height: 24px; }
+.dm .l, .c9m .l { font-size: 12px !important; font-weight: 600; color: var(--mut); text-transform: none !important; letter-spacing: 0 !important; }
+.dm .v, .c9m .v { font-family: var(--font-head); font-weight: 700; font-size: clamp(18px, 1.55vw, 25px) !important; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dm small { color: var(--mut); font-size: 12.5px; line-height: 1.45; }
+.dm-d { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mut); margin: 0; } .dm-d input { padding: 3px 7px; font-size: 12px; min-width: 0; width: auto; }
+.dsh-src2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+.dsh-run { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dsh-run li::before, .dsh-run li::after, .dsh-run .dot, .dsh-run .pt { display: none !important; }
+.dsh-run li { margin: 0; padding: 0; } .dsh-run button { display: flex !important; justify-content: space-between; align-items: center; border: 1px solid var(--line) !important; border-radius: 9px !important; background: var(--low) !important; padding: 9px 12px !important; }
+.dsh-run .pn { font-size: 13px; font-weight: 600; } .dsh-run .pc { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+.dsh-run li.warn .pc { background: var(--warn-bg); color: var(--warn); } .dsh-run li.bad .pc { background: var(--bad-bg); color: var(--bad); }
+.dsh-svg .b-pay { fill: var(--acc) !important; } .dsh-svg .b-itc { fill: color-mix(in srgb, var(--acc) 55%, var(--card)) !important; } .dsh-svg .b-cash { fill: color-mix(in srgb, var(--acc) 30%, var(--card)) !important; }
+.dsh-fun .track i { background: var(--acc) !important; } .dsh-fun .track i.f5, .dsh-fun .track i.f3 { background: color-mix(in srgb, var(--acc) 45%, var(--card)) !important; }
+/* checks: hero, then each finding on the canvas */
+#p3 > .card { background: none; border: 0; padding: 0; }
+#p3 .hero { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 16px; }
+#p3 .hero .hero-label { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.chk h4 { display: block !important; line-height: 1.5; font-family: var(--font); font-size: 15.5px !important; font-weight: 600; } .chk h4 .sev { margin-right: 9px; vertical-align: 1px; }
+.chk > div:nth-last-child(1):nth-child(2) { grid-column: 1 / -1; }
+.chk p { font-size: 13.5px; } .chk .go { display: flex; justify-content: space-between; flex-direction: row-reverse; align-items: center; }
+.chk .go > button { border: 0; background: none; padding: 0; color: var(--acc); font-size: 13px; }
+.chk .go > details[open] { flex: 1; }
+.chk .amt small { text-transform: none !important; letter-spacing: 0 !important; font-size: 11.5px !important; }
+.ez-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 6px 24px 6px 44px; }
+/* output */
+#p5:not(.hide) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-items: stretch; }
+#p5 > * { grid-column: 1 / -1; } #p5 > #srBox { order: 2; grid-column: 1; } #p5 > #dcBox { order: 2; grid-column: 2; }
+#p5 > #srBox > .card, #p5 > #dcBox > .card { height: calc(100% - 20px); }
+body.sr-wide #p5 > #srBox, body.sr-wide #p5 > #dcBox { grid-column: 1 / -1; }
+#p5 > .out-take { order: 3; } #p5 > .out-portal { order: 4; } #p5 > #packBox { order: 5; }
+#srCard .sr-key { display: none; } #srCard:not(.sr-all) .sr-h, #srCard:not(.sr-all) .sr-list { display: none; }
+.sr-sum { display: flex; gap: 26px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; flex-wrap: wrap; }
+.sr-sum small { display: block; font-size: 12px; font-weight: 600; color: var(--mut); } .sr-sum b { font-family: var(--font-head); font-size: 20px; } .sr-sum b.ok { color: var(--ok); } .sr-sum b.warn { color: var(--warn); } .sr-sum b.bad { color: var(--bad); } .sr-sum button { margin-left: auto; }
+.out-i { background: var(--low) !important; border: 1px solid var(--line); box-shadow: none !important; translate: none !important; transform: none !important; }
+#btnJson9 { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
+/* hsn */
+.hres { font-size: 18px; font-weight: 600; margin: 22px 0 12px; display: flex; justify-content: space-between; align-items: baseline; } .hres .badge { font-family: var(--font); }
+.hsn-t .hcode { font-family: var(--font-mono); font-size: 13px; color: var(--acc); } .hsn-t .hrate { white-space: nowrap; font-size: 12.5px; }
+.hsn-t .mini { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+/* learn */
+.tut-ch, .sr-h { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-head); font-size: 16px !important; color: var(--ink) !important; }
+.card:has(> .tut-step) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+.card:has(> .tut-step) > :not(.tut-step), .card > .tut-step[open] { grid-column: 1 / -1; }
+.tut-step { border-radius: 10px; } .tut-step.here { border-color: var(--acc); background: var(--acc-bg); }
+@media (max-width: 1400px) { .card-title { font-size: 18px !important; } .dms { gap: 12px; } .dm { padding: 14px; } }
+body.gm-open:not(.gm-min) .dms { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.gm-open:not(.gm-min) .dsh-src2, body.gm-open:not(.gm-min) .dsh-two { grid-template-columns: minmax(0, 1fr); }
+
+.dsh-run::before, .dsh-run::after, .dsh-run button::before, .dsh-run button::after { display: none !important; }
+.dsh-run li, .dsh-run button { border-left: 1px solid var(--line); } .dsh-run li { border: 0 !important; }
+.dsh-run .pc { margin-left: auto; white-space: nowrap; } .dsh-run .pn { min-width: 0; }
+.chk > div:not(.amt) > .go { margin-right: -206px; }
+#drcBox td { vertical-align: top !important; }
+#p6 .alert { justify-content: flex-start !important; gap: 8px; } #p6 .alert > button { margin-left: auto; white-space: nowrap; }
+
+label.chk { display: flex !important; align-items: center; gap: 9px; border: 0 !important; background: none !important; padding: 4px 0 !important; margin: 4px 0 0 !important; font-size: 13px; }
+label.chk input { flex: none; }
+#p1 .side-note .lead { display: block !important; }
+#dcBox .card { overflow-x: auto; }
+[data-theme="dark"] { color-scheme: dark; }
+@media (max-width: 1500px) { .dm-t { flex-direction: column; gap: 6px; } }
 </style>
 </head><body>
 <div class="app">
@@ -1235,7 +1365,7 @@ body.gm-open:not(.gm-min) #g9Body table:not(:has(col.c-n)) { min-width: 960px !i
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 22 Dec 2026, 5:50 am IST (Stitch layout; Guide me is the simple mode)</span>
+        <span class="cd-date">Last updated 22 Dec 2026, 5:58 am IST (Every screen rebuilt to the Stitch design)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -1246,7 +1376,7 @@ body.gm-open:not(.gm-min) #g9Body table:not(:has(col.c-n)) { min-width: 960px !i
 
   <div class="topbar">
       <div class="brand">
-        <div class="page-head"><div class="ph-row"><h1 id="pageTitle">GSTR-9 Desk</h1><span class="ph-law hide" id="pageLaw"></span></div><p class="ph-sub" id="pageSub"></p></div>
+        <div class="page-head"><div class="ph-row"><h1 id="pageTitle">GSTR-9 Desk</h1><span class="ph-law hide" id="pageLaw"></span><span class="ph-law hide" id="pageDue"></span></div><p class="ph-sub" id="pageSub"></p></div>
         <div class="page-kick" id="pageKick"></div>
         <h1 id="clientTitle">No client loaded</h1>
         <p class="sub" id="clientSub">Drop the client's folder on the Files tab. Every figure is worked out from the portal summaries; you only type what the portal and books cannot tell.</p>
@@ -1259,10 +1389,10 @@ body.gm-open:not(.gm-min) #g9Body table:not(:has(col.c-n)) { min-width: 960px !i
         </div>
         <div class="top-actions">
           <button id="btnUndo" class="ghost" disabled title="Undo the last change (Ctrl+Z)"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo<kbd>Ctrl Z</kbd></button>
-          <button id="btnOpen" class="sec"><span class="bi-file" aria-hidden="true"><svg viewBox="0 0 71 67" fill="none"><path stroke-width="6" stroke="currentColor" d="M41.7322 11.7678L42.4645 12.5H43.5H68.5V64.5H2.5V2.5H32.4645L41.7322 11.7678Z"/></svg><span class="bi-file-front"></span></span>Open backup</button>
+          <button id="btnOpen" class="sec"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open backup</button>
           <button id="btnSave" class="sec" disabled><svg class="bi bi-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19,21H5c-1.1,0-2-.9-2-2V5c0-1.1.9-2,2-2h11l5,5v11c0,1.1-.9,2-2,2Z"/><path d="M7 3L7 8L15 8"/><path d="M17 20L17 13L7 13L7 20"/></svg>Save Backup</button>
           <button id="btnExcel" class="sec" disabled aria-haspopup="menu"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Export Excel<span class="caret" aria-hidden="true">▾</span></button>
-          <button id="btnPrint" class="p" disabled><span class="bi-printer" aria-hidden="true"><span class="bi-page"></span><svg viewBox="0 0 92 75" fill="none"><path stroke-width="7" stroke="currentColor" d="M12 37.5H80C85.2467 37.5 89.5 41.7533 89.5 47V69C89.5 70.933 87.933 72.5 86 72.5H6C4.067 72.5 2.5 70.933 2.5 69V47C2.5 41.7533 6.75329 37.5 12 37.5Z"/><path fill="currentColor" d="M7 12C7 2.61116 14.6112 -5 24 -5H57C73.0163 -5 86 7.98374 86 24H76C76 13.5066 67.4934 5 57 5H24C20.134 5 17 8.13401 17 12H7Z"/><circle fill="currentColor" r="4" cy="50" cx="76"/></svg></span>Print Working Paper<kbd>Ctrl P</kbd></button>
+          <button id="btnPrint" class="p" disabled><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3"/><path d="M7 14h10v7H7z"/></svg>Print Working Paper<kbd>Ctrl P</kbd></button>
           <input type="file" id="backupFile" accept=".json" class="hide">
         </div>
       </div>
@@ -1300,13 +1430,14 @@ body.gm-open:not(.gm-min) #g9Body table:not(:has(col.c-n)) { min-width: 960px !i
           <div class="side-note">
             <div class="lead">What the folder needs</div>
             <ol class="need" id="needList"></ol>
+            <details class="adv-in"><summary>Where to download these on the portal</summary>
             <ol class="hint portal-steps">
               <li>GST portal: <b>Services &gt; Returns &gt; Annual Return</b>, choose the Financial Year, click <b>SEARCH</b>.</li>
               <li>On the GSTR-9 tile click <b>PREPARE ONLINE</b>. Answer the questions (Nil return: <b>No</b>) and click <b>NEXT</b>.</li>
               <li>At the top of that page: <b>DOWNLOAD GSTR-9 SYSTEM COMPUTED SUMMARY (PDF)</b>, <b>DOWNLOAD GSTR-1/IFF SUMMARY (PDF)</b>, <b>DOWNLOAD GSTR-3B SUMMARY (PDF)</b>. Do this before saving anything on that page.</li>
               <li>Instead of the GSTR-9 PDF you can use the JSON: GSTR-9 tile &gt; <b>PREPARE OFFLINE</b> &gt; Download &gt; <b>GENERATE JSON FILE TO DOWNLOAD</b>. After about 20 minutes a link "Click here to download - File 1" appears. Drop the zip in as it is.</li>
             </ol>
-            <div class="hint">Button wording on the portal changes from time to time. It does not matter here: each file is recognised by what is inside it, and files of another GSTIN or year are kept out.</div>
+            <div class="hint">Button wording on the portal changes from time to time. It does not matter here: each file is recognised by what is inside it, and files of another GSTIN or year are kept out.</div></details>
           </div>
         </div>
         <div id="importMsg"></div>
@@ -27786,7 +27917,7 @@ function renderHsn() {
     '<label>One item per line. Add a code after a | to check it, e.g. <code>Edible oil | 15119020</code></label><textarea id="hsnList" rows="5" placeholder="Toor dal&#10;Sunflower oil | 1512&#10;Gunny bags">' + esc(APP.hsnList || '') + '</textarea><div id="hsnBatchRes"></div></div>';
   h += '<div class="card"><div class="card-title">About codes and rates</div><ul class="hint" style="margin:0;padding-left:18px"><li>Codes and descriptions are the GSTN HSN master (HSN_SAC.xlsx). The tool finds the closest descriptions; you choose. Read the heading and sub-heading shown under each code.</li><li><b>Rates shown are a guide.</b> Each code shows the notified rate up to 21 September 2025 and from 22 September 2025 (Notifications 9/2025 and 19/2025-CT(Rate), by heading; data: khata-standard, CC-BY-4.0). Where the rate depends on the product (for example pre-packaged and labelled, or a price limit), both rates are shown. Nil-rated goods under Notification 10/2025 are not listed. Confirm the entry in the notification before relying on it.</li><li>Digits: 4 up to ₹5 crore turnover (mandatory for B2B), 6 above ₹5 crore.</li></ul></div>';
   box.innerHTML = h;
-  const run = () => { APP.hsnQ = $('hsnQ').value; const r = hsnSearch(APP.hsnQ, APP.hsnBiz); $('hsnRes').innerHTML = APP.hsnQ.trim() ? (r.length ? '<table class="hsn-t"><tbody>' + r.map(hsnRow).join('') + '</tbody></table>' : '<p class="hint">No match. Try another word for it, or the material it is made of.</p>') : ''; wireCopy($('hsnRes')); };
+  const run = () => { APP.hsnQ = $('hsnQ').value; const r = hsnSearch(APP.hsnQ, APP.hsnBiz); $('hsnRes').innerHTML = APP.hsnQ.trim() ? (r.length ? '<h3 class="hres">Matching codes for "' + esc(APP.hsnQ.trim()) + '"<span class="badge">' + r.length + ' official matches</span></h3><table class="hsn-t sx"><thead><tr><th>HSN code</th><th>Official GSTN description</th><th>GST rate</th><th></th></tr></thead><tbody>' + r.map(hsnRow).join('') + '</tbody></table>' : '<p class="hint">No match. Try another word for it, or the material it is made of.</p>') : ''; wireCopy($('hsnRes')); };
   $('hsnQ').oninput = () => { clearTimeout(APP._hq); APP._hq = setTimeout(run, 160); };
   $('hsnBiz').onchange = () => { APP.hsnBiz = $('hsnBiz').value; run(); };
   $('hsnBatch').onclick = () => { APP.hsnList = $('hsnList').value; hsnBatch(); };
@@ -28826,7 +28957,7 @@ function renderAuto() {
       $('autoStartHelper').addEventListener('click', () => { location.href = 'gstr9desk:start'; let n = 0; const t = setInterval(() => { autoProbe(); if (AUTO.up || ++n > 12) clearInterval(t); }, 2000); });
       return;
     }
-    box.innerHTML = '<div class="alert warn"><b>Auto mode needs the helper on this PC (once)</b><small>1. Download the helper, right-click the zip &gt; Extract All.<br>2. Double-click <b>GSTR-9 Desk Auto.bat</b> once. It installs itself in your profile, runs in the background with no window, and can start with Windows. The zip and the unzipped folder are not needed after that: the helper puts them in the Recycle Bin by itself, so copies do not pile up in Downloads.<br>3. This page connects within a few seconds.<br>Without the helper, the page still works fully offline: <b>Manual</b> mode reads the files you drop.</small></div><div class="row">' + jkDl() + '<button id="autoRetry">Check again</button></div>';
+    box.innerHTML = '<p class="sub-l">Auto mode needs a small helper on this PC, once. Without it, <b>Manual</b> reads the files you drop, fully offline.</p><div class="tiles"><div class="tile"><span class="l">Step 1</span><b>Download the helper</b><small>Right-click the zip &gt; Extract All.</small></div><div class="tile"><span class="l">Step 2</span><b>Double-click GSTR-9 Desk Auto.bat</b><small>It installs in your profile, runs in the background and can start with Windows. The zip and folder then go to the Recycle Bin by themselves.</small></div><div class="tile"><span class="l">Step 3</span><b>Come back here</b><small>This page connects within a few seconds.</small></div></div><div class="row">' + jkDl() + '<button id="autoRetry">Check again</button></div>';
     $('autoRetry').onclick = autoProbe; jkWire($('autoKitDl')); return;
   }
   const r = AUTO.run, cos = AUTO.companies;
@@ -29077,7 +29208,7 @@ recompute = function () { const R = _recomputeRT.apply(this, arguments); try { c
 // HSN finder: the notified rate next to each code
 if (typeof hsnRow === 'function') {
   const _hsnRowRT = hsnRow;
-  hsnRow = function (r, i) { const h = _hsnRowRT.apply(this, arguments), l = rateLabel(r.o.c); return l ? h.replace('</td><td><button', '<div class="mini rate-l">' + esc(l) + '</div></td><td><button') : h; };
+  hsnRow = function (r, i) { const h = _hsnRowRT.apply(this, arguments), l = rateLabel(r.o.c); return h.replace('</td><td><button', '</td><td class="hrate">' + (l ? esc(l.replace(/^Rate /, '')).replace(' · ', '<br>') : '–') + '</td><td><button'); };
 }
 
 /* GSTR-9 Desk — HSN summary for books kept without stock items (accounting-only invoices).
@@ -30608,10 +30739,16 @@ function renderDash() {
 
   // ---- 1. the year
   const arc = (p, col) => { const a = Math.PI * Math.min(1, Math.max(0, p)), x = 60 - 48 * Math.cos(a), y = 58 - 48 * Math.sin(a); return '<svg viewBox="0 0 120 66" class="dsh-gauge" aria-hidden="true"><path d="M12 58 A48 48 0 0 1 108 58" class="g0"/><path d="M12 58 A48 48 0 ' + (a > Math.PI / 2 ? 0 : 0) + ' 1 ' + x.toFixed(1) + ' ' + y.toFixed(1) + '" class="g1" style="stroke:' + col + '"/></svg>'; };
-  let h = '<section class="dsh-hero"><div class="dsh-hl"><div class="dsh-kick">Annual return · FY ' + esc(C.fy) + (R.need9c ? ' · GSTR-9 and 9C' : ' · GSTR-9') + '</div><div class="dsh-big">' + dshAmt(R.turnover) + '</div><div class="dsh-cap">aggregate turnover (5N)</div>' +
-    '<div class="dsh-stats">' + [['Tax payable', payable, 'Table 9'], ['Credit available', itc, 'Net ITC 7J'], ['Paid in cash', cash, payable ? Math.round(cash / payable * 100) + '% of tax' : 'Table 9']].map(([l, v, s]) => '<div><span>' + l + '</span><b>' + dshAmt(v) + '</b><small>' + s + '</small></div>').join('') + '</div></div>' +
-    '<button class="dsh-ready" data-dgo="3" aria-label="Ready to file ' + pct + ' percent. Open Checks">' + arc(pct / 100, nf ? '#F87171' : '#34D399') + '<div class="dsh-pct">' + pct + '<small>%</small></div><div class="dsh-rl">ready to file</div><div class="dsh-rs">' + (nf ? nf + ' to fix · ' + nc + ' to check' : nc ? nc + ' to check' : 'nothing open') + '</div>' +
-    '<span class="dsh-due ' + (late ? 'bad' : left != null && left < 15 ? 'warn' : '') + '">' + (late ? R.lf.days + ' days late · fee ' + dshAmt(R.lf.total) : left != null && left >= 0 ? left + ' days to the due date' : 'Due ' + (due ? new Date(due).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')) + '</span></button></section>';
+  const inr = v => (v < 0 ? '−' : '') + '₹' + fmt(Math.abs(+v || 0), false), pill = (c, t) => '<span class="pill ' + c + '">' + esc(t) + '</span>';
+  const dcard = (l, b, v, sub, extra) => '<div class="dm"><div class="dm-t"><span class="l">' + esc(l) + '</span>' + b + '</div><b class="v">' + v + '</b><small>' + sub + '</small>' + (extra || '') + '</div>';
+  const TB = R.tb || {}, c5 = R.need9c && R.c9 ? R.c9.t5 : null, no5A = !!c5 && !(+c5.A), short9 = sumT9('diff'), claimed8 = dshTax(r, '8B') + dshTax(r, '8C'), gap8 = dshTax(r, '8D');
+  const dueT = due ? new Date(due).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  let h = '<div class="dms">' +
+    dcard('Turnover (Table 5N)', !c5 ? '' : no5A ? pill('warn', 'Audited P&L missing') : Math.abs(c5.R) < 1 ? pill('ok', 'Books agree') : pill('bad', 'Books differ'), inr(R.turnover), TB.val4 != null ? 'Taxable ' + inr(TB.val4) + ' · Other ' + inr(R.turnover - TB.val4) : 'From GSTR-1') +
+    dcard('Tax payable (Table 9)', Math.abs(short9) < 1 ? pill('ok', 'Paid in 3B') : pill('bad', inr(short9) + ' short'), inr(payable), 'Credit ' + inr(viaItc) + ' · Cash ' + inr(cash)) +
+    dcard('Credit in GSTR-2B (8A)', Math.abs(gap8) < 1 ? pill('ok', 'All claimed') : pill('warn', inr(gap8) + (gap8 > 0 ? ' not claimed' : ' above 2B')), inr(dshTax(r, '8A')), 'Claimed ' + inr(claimed8) + ' (8B + 8C)') +
+    dcard('Filing readiness', nf ? pill('bad', nf + ' to fix') : nc ? pill('warn', nc + ' to check') : pill('ok', 'Nothing open'), pct + '% ready', late ? R.lf.days + ' days late · fee ' + inr(R.lf.total) + ' (s.47(2))' : 'Due ' + dueT + ' · rule 80(1)', '<label class="dm-d">Filing date <input type="date" id="dshFiling" value="' + esc(C.filingDate || localISO()) + '"></label>') + '</div>';
+
 
   // ---- 2. tax bridge (Table 9)
   const lf = late ? +R.lf.total || 0 : 0, bmax = Math.max(1, payable + lf);
@@ -30621,14 +30758,14 @@ function renderDash() {
   let br = '<svg class="dsh-svg" viewBox="0 0 ' + BW + ' ' + BH + '" role="img" aria-label="Tax for the year: payable, through ITC, in cash">';
   bars.forEach(([l, a, b, cls], i) => { const x = i * colW + colW * 0.22, w = colW * 0.56; br += '<rect class="' + cls + '" x="' + x + '" y="' + yy(b) + '" width="' + w + '" height="' + Math.max(2, yy(a) - yy(b)) + '" rx="5"/><text class="dsh-bv" x="' + (x + w / 2) + '" y="' + (yy(b) - 6) + '" text-anchor="middle">' + esc(dshAmt(b - a)) + '</text><text class="dsh-ax" x="' + (x + w / 2) + '" y="' + (BH - 10) + '" text-anchor="middle">' + esc(l) + '</text>' + (i < bars.length - 1 ? '<line class="dsh-link" x1="' + (x + w) + '" x2="' + ((i + 1) * colW + colW * 0.22) + '" y1="' + yy(i === 0 ? payable : cash) + '" y2="' + yy(i === 0 ? payable : cash) + '"/>' : ''); });
   br += '</svg>';
-  h += '<div class="dsh-two"><div class="card"><div class="card-title">Tax for the year <span class="dsh-src">from payable to the bank</span></div>' + (payable ? br + '<p class="dsh-foot">' + (payable ? Math.round(viaItc / payable * 100) + '% of the tax was set off from credit; ' + dshAmt(cash) + ' went out in cash' + (lf ? ', and the late fee adds ' + dshAmt(lf) : '') + '.' : '') + '</p>' : '<p class="hint">No tax payable in Table 9.</p>') + '</div>';
+  let hA = '<div class="dsh-two"><div class="card"><div class="card-title">Tax for the year <span class="dsh-src">from payable to the bank</span></div>' + (payable ? br + '<p class="dsh-foot">' + (payable ? Math.round(viaItc / payable * 100) + '% of the tax was set off from credit; ' + dshAmt(cash) + ' went out in cash' + (lf ? ', and the late fee adds ' + dshAmt(lf) : '') + '.' : '') + '</p>' : '<p class="hint">No tax payable in Table 9.</p>') + '</div>';
 
   // ---- 3. credit funnel
   const d8neg = ['igst', 'cgst', 'sgst', 'cess'].reduce((t, hd) => t + Math.min(0, +((r['8D'] || {})[hd]) || 0), 0);
   const a8 = dshTax(r, '8A'), o6 = dshTax(r, '6O'), rev = dshTax(r, '7I'), d8 = dshTax(r, '8D');
   const fun = [['In GSTR-2B', a8, '8A', 'f1'], ['Claimed in the year', o6, '6O', 'f2'], ['Reversed', rev, '7I', 'f3'], ['Net credit', itc, '7J', 'f4'], ['Used for tax', viaItc, 'Table 9', 'f5']].filter(x => x[0] !== 'Reversed' || x[1] >= 1);
   const fmx = Math.max(1, ...fun.map(x => Math.abs(x[1])));
-  h += '<div class="card"><div class="card-title">Credit for the year <span class="dsh-src">from GSTR-2B to the return</span></div><div class="dsh-fun">' +
+  hA += '<div class="card"><div class="card-title">Credit for the year <span class="dsh-src">from GSTR-2B to the return</span></div><div class="dsh-fun">' +
     fun.map(([l, v, k, c]) => '<div class="dsh-fr"><span class="l">' + l + ' <em>' + k + '</em></span><span class="track"><i class="' + c + '" style="width:' + Math.max(1, Math.abs(v) / fmx * 100).toFixed(1) + '%"></i></span><b>' + dshAmt(v) + '</b></div>').join('') + '</div>' +
     '<p class="dsh-foot">' + (d8neg < -1 ? '<span class="bad">' + dshAmt(-d8neg) + ' was taken above GSTR-2B in ' + ['igst', 'cgst', 'sgst', 'cess'].filter(hd => (+((r['8D'] || {})[hd]) || 0) < -1).map(x => x.toUpperCase()).join(', ') + ' (8D).</span> Find the bills or reverse it.' + (d8 - d8neg > 1 ? ' ' + dshAmt(d8 - d8neg) + ' in other heads was not taken.' : '') : Math.abs(d8) < 1 ? 'The credit taken agrees with GSTR-2B.' : d8 < 0 ? '<span class="bad">' + dshAmt(-d8) + ' more was taken than GSTR-2B shows (8D).</span> Find the bills or reverse it.' : dshAmt(d8) + ' in GSTR-2B was not taken (8D). Unless it is taken in the next year\'s returns (8C, 13), it lapses.') + (itc - viaItc > 1 ? ' ' + dshAmt(itc - viaItc) + ' of credit is left after paying the tax.' : '') + '</p></div></div>';
 
@@ -30642,19 +30779,23 @@ function renderDash() {
     ['g3', 'g2b', d8neg < -1 ? d8neg : d8, d8neg < -1 ? 'Credit taken above GSTR-2B in at least one head (8D)' : 'Credit, GSTR-3B against GSTR-2B (8D)', 2],
     ['books', 'g2b', B2 ? (B2.onlyBooks || []).length + (B2.diff || []).length : null, B2 ? 'Purchase bills, books against GSTR-2B' : 'Purchase bills: need the Tally vouchers', 3]
   ];
-  const P = { books: [90, 60, 'Books', 'accounts'], g1: [410, 60, 'GSTR-1', 'sales'], g3: [410, 200, 'GSTR-3B', 'tax paid'], g2b: [90, 200, 'GSTR-2B', 'bills'] };
-  let mp = '<svg class="dsh-svg dsh-map" viewBox="0 0 500 262" role="group" aria-label="Do the four records agree">';
-  links.forEach(([a, b, v, l], i) => { const [x1, y1] = P[a], [x2, y2] = P[b], st = v == null ? 'na' : (i === 3 ? (v ? 'warn' : 'ok') : Math.abs(v) < 1 ? 'ok' : (i === 2 && v > 0) ? 'warn' : 'bad');
-    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, txt = v == null ? 'not known' : i === 3 ? (v ? v + ' bill' + (v > 1 ? 's' : '') + ' apart' : 'agree') : Math.abs(v) < 1 ? 'agree' : dshAmt(Math.abs(v));
-    mp += '<g class="dsh-ln ' + st + '" data-dgo="' + links[i][4] + '" role="button" tabindex="0"><title>' + esc(l) + '</title><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/><rect x="' + (mx - 50) + '" y="' + (my - 13) + '" width="100" height="26" rx="13"/><text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle">' + esc(txt) + '</text></g>'; });
-  Object.values(P).forEach(([x, y, n, s]) => { mp += '<g class="dsh-nd"><circle cx="' + x + '" cy="' + y + '" r="38"/><text x="' + x + '" y="' + (y - 2) + '" text-anchor="middle" class="n">' + n + '</text><text x="' + x + '" y="' + (y + 14) + '" text-anchor="middle" class="s">' + s + '</text></g>'; });
-  mp += '</svg>';
-  h += '<div class="dsh-two"><div class="card"><div class="card-title">Do the records agree? <span class="dsh-src">click a link to settle it</span></div>' + mp + '<div class="dsh-leg"><span><i class="ok"></i>agree</span><span><i class="warn"></i>to look at</span><span><i class="bad"></i>to fix</span><span><i class="na"></i>not known</span></div></div>';
+  const src = [];
+  if (c5) src.push(['Turnover', 'Audited accounts (5P)', 'GSTR-9 (5Q)', no5A ? null : c5.P, c5.Q, no5A ? null : c5.R, no5A ? '5A missing' : '', 4, 'bad']);
+  if (TB.val4 != null) { src.push(['Taxable sales', 'GSTR-1', 'GSTR-3B', TB.val4, TB.val3, TB.val4 - TB.val3, '', 2, 'bad']); src.push(['Tax on sales', 'GSTR-1', 'GSTR-3B', TB.tax4, TB.tax3, TB.tax4 - TB.tax3, '', 2, 'bad']); }
+  src.push(['Credit against GSTR-2B', 'GSTR-2B (8A)', 'Claimed (8B + 8C)', dshTax(r, '8A'), claimed8, gap8, '', 2, d8neg < -1 ? 'bad' : 'warn']);
+  if (R.need9c && R.c9 && R.c9.t12 && +R.c9.t12.D) src.push(['Credit against the books', 'Books (12D)', 'GSTR-9 (7J)', R.c9.t12.D, R.c9.t12.E, R.c9.t12.D - R.c9.t12.E, '', 4, 'bad']);
+  if (links[3][2] != null) src.push(['Purchase bills', 'Books', 'GSTR-2B', null, null, links[3][2], links[3][2] ? links[3][2] + ' apart' : '', 3, 'warn', 1]);
+  const nOpen = nf + nc;
+  h += '<div class="dsh-src2"><div class="card"><div class="card-title"><span>Books vs GSTR-1 vs GSTR-3B vs GSTR-2B<small>Each source against the return, before you file.</small></span>' + (nOpen ? '<button class="lnk" data-dgo="3">Open ' + nOpen + ' findings</button>' : '') + '</div>' +
+    '<table class="sx"><thead><tr><th>What</th><th class="num">Source</th><th class="num">Return</th><th class="num">Difference</th><th>Status</th></tr></thead><tbody>' +
+    src.map(([n, a, b, x, y, d, t, go, sev, cnt]) => { const ok = d != null && Math.abs(d) < 1, st = d == null ? 'warn' : ok ? 'ok' : sev;
+      return '<tr><td><b>' + esc(n) + '</b></td><td class="num">' + (x == null ? '–' : fmt(x, false)) + '<small>' + esc(a) + '</small></td><td class="num">' + (y == null ? '–' : fmt(y, false)) + '<small>' + esc(b) + '</small></td><td class="num ' + st + '">' + (d == null ? '–' : cnt ? d : fmt(d, false)) + '</td><td><button class="pill ' + st + '" data-dgo="' + go + '">' + (t || (ok ? 'Agreed' : sev === 'warn' ? 'Check' : 'Explain')) + '</button></td></tr>'; }).join('') + '</tbody></table></div>';
+
 
   // ---- 5. runway: open items by part of the return, in filing order
   const parts = DSH_PARTS.map(() => ({ fix: 0, check: 0, amt: 0, top: null }));
   R.checks.filter(c => c.sev !== 'info').forEach(c => { const p = parts[dshPart(c)]; p[c.sev]++; if (c.amt != null) p.amt += Math.abs(+c.amt || 0); if (!p.top || (c.sev === 'fix' && p.top.sev !== 'fix')) p.top = c; });
-  h += '<div class="card"><div class="card-title">Before filing <span class="dsh-src">part by part, in the order you file</span></div><ol class="dsh-run">' +
+  h += '<div class="card"><div class="card-title"><span>Open by part<small>In the order you file.</small></span></div><ol class="dsh-run">' +
     parts.map((p, i) => { const st = p.fix ? 'bad' : p.check ? 'warn' : 'ok'; if (i === 5 && !R.need9c && !p.fix && !p.check) return '';
       return '<li class="' + st + '"><button data-dgo="' + (i === 5 ? 4 : i === 0 ? 1 : 3) + '"><span class="dot"></span><span class="pn">' + DSH_PARTS[i][0] + '</span><span class="pc">' + (p.fix ? p.fix + ' to fix' : '') + (p.fix && p.check ? ' · ' : '') + (p.check ? p.check + ' to check' : '') + (!p.fix && !p.check ? 'clear' : '') + '</span>' + (p.top && (p.fix || p.check) ? '<span class="pt">' + esc(p.top.title) + '</span>' : '') + '</button></li>'; }).join('') + '</ol></div></div>';
 
@@ -30666,7 +30807,8 @@ function renderDash() {
     h += '<div class="card dsh-months"><div class="card-title">The year month by month <span class="dsh-src">from ' + esc(MD.from) + '</span><span class="modesw"><button data-dm="sp" class="' + (k === 'sales' ? 'on' : '') + '">Sales</button><button data-dm="tx" class="' + (k === 'net' ? 'on' : '') + '">Tax over credit</button></span></div>' +
       '<div class="dsh-heat" role="listbox" aria-label="Months">' + M.map((x, i) => { const v = vs[i], s = Math.abs(v) / mx; return '<button role="option" aria-selected="' + (i === sel) + '" data-di="' + i + '" class="' + (i === sel ? 'on' : '') + (v < 0 ? ' neg' : '') + '" style="--h:' + (0.08 + s * 0.92).toFixed(2) + '"><span>' + DSH_M[i] + '</span><b>' + (x.n ? dshAmt(v).replace('₹', '') : '–') + '</b></button>'; }).join('') + '</div><div id="dshMonth">' + dshMonth(M, sel, MD.hasPur) + '</div></div>';
   }
-  box.innerHTML = h;
+  box.innerHTML = h + hA;
+  { const fd = $('dshFiling'); if (fd) fd.onchange = e => { C.filingDate = e.target.value; changed(); }; }
   box.querySelectorAll('[data-dgo]').forEach(b => { b.onclick = () => showTab(+b.dataset.dgo); if (b.tagName === 'g') b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showTab(+b.dataset.dgo); } }; });
   box.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { APP.dashMode = b.dataset.dm; renderDash(); });
   box.querySelectorAll('[data-di]').forEach(b => b.onclick = () => { APP.dashSel = +b.dataset.di; box.querySelectorAll('[data-di]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); $('dshMonth').innerHTML = dshMonth(MD.M, APP.dashSel, MD.hasPur); });
@@ -31718,10 +31860,10 @@ const GM = [
     why: 'Filing what the law does not ask for wastes a day. Missing a return that is due costs a late fee for every day.',
     logic: 'Aggregate turnover of the whole PAN decides it, not one GSTIN. GSTR-9: above ₹2 crore. GSTR-9C: above ₹5 crore, signed by the taxpayer. Due date: 31 December after the year.',
     law: 'Section 44; rule 80(1) and 80(3); Notification 15/2025-CT (₹2 crore); Notification 30/2021-CT (self-certified 9C); late fee section 47(2), Notification 07/2023-CT',
-    ref: { tg: '9', p: 28 }, chk: /^(a-9c?$|tb-44|lf$)/, fix: { tab: 1, at: 'metabar' },
+    ref: { tg: '9', p: 28 }, chk: /^(a-9c?$|tb-44|lf$)/, fix: { tab: 9, at: 'dshFiling' },
     fig: (R, C) => { const due = GE2.dueDate(gmFY(C)), lf = R.lf || {};
       return gmF('Turnover of this GSTIN (5N)', gmMoney(R.turnover), 'GSTR-9 Table 5N, from GSTR-1') + gmF('GSTR-9', R.need9 ? '<b>Required</b>' : 'Not required (aggregate turnover up to ₹2 crore, Notification 15/2025-CT)', 'If other GSTINs share the PAN, add their turnover') + gmF('GSTR-9C', R.need9c ? '<b>Required</b>' : 'Not required (up to ₹5 crore)', 'Rule 80(3)') +
-        gmF('Due date', due ? due.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'year not known', 'Rule 80(1)') + gmF('Late fee so far', lf.total ? gmMoney(lf.total) + ' (' + lf.days + ' days)' : 'nil', 'Section 47(2); counted to the filing date on the metabar'); } }] },
+        gmF('Due date', due ? due.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'year not known', 'Rule 80(1)') + gmF('Late fee so far', lf.total ? gmMoney(lf.total) + ' (' + lf.days + ' days)' : 'nil', 'Section 47(2); counted to the filing date on the Dashboard'); } }] },
   { id: 'files', t: 'Collect the files', steps: [{ id: 'files', t: 'The files, and where each one is on the portal', lesson: 'L02', tut: 'portal',
     why: 'The tool can check only what it can read. Each missing file leaves a table compared with zero.',
     logic: 'Portal summaries give what was filed. Tally gives what the books say. Next year\'s GSTR-2B and GSTR-3B give this year\'s bills claimed late (8C and 13).',
@@ -32421,7 +32563,7 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
     5: ['Output', 'Excel working, portal files, the portal entry list and the filing pack.'],
     6: ['Learn', 'Short lessons on GSTR-9 and GSTR-9C.'],
     7: ['Handbook', 'GST and the annual return, from the ground up.'],
-    8: ['HSN Finder', 'Find an HSN code for Table 17 (Table 18 is optional for FY 2025-26, Notification 05/2026-CT), then check it against the supplier invoice.'],
+    8: ['HSN Finder', 'Find a code, then check it against the invoice. Table 18 is optional for FY 2025-26.'],
     9: ['Year at a glance', 'Where the year stands, part by part.']
   };
   function law(n, C, R) {
@@ -32431,7 +32573,7 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
     if (n === 4) return R ? [(R.need9c ? 'Required' : 'Not required') + ' · Rule 80(3)', R.need9c ? '' : 'ok'] : ['s.44(1) CGST Act, Rule 80(3)', ''];
     if (n === 5) return R && R.dc ? (R.dc.bad ? [R.dc.bad + ' of ' + R.dc.n + ' do not agree', 'bad'] : ['Double-check ' + R.dc.n + ' of ' + R.dc.n, 'ok']) : ['Working papers', ''];
     if (n === 8) return ['Tables 17 and 18', ''];
-    if (n === 9) return ['', ''];
+    if (n === 9) return C && C.fy ? ['FY ' + C.fy, 'ok'] : ['', ''];
     return ['', ''];
   }
   function head() {
@@ -32440,10 +32582,14 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
     t.textContent = d[0];
     const [lt, lc] = law(n, C, R), L = $('pageLaw');
     L.textContent = lt; L.className = 'ph-law' + (lc ? ' ' + lc : '') + (lt ? '' : ' hide');
+    const du = $('pageDue'), dd = C && R ? GE2.dueDate(C.fy) : null, left = dd ? Math.ceil((new Date(dd) - new Date()) / 864e5) : null;
+    document.body.classList.toggle('due-ok', left != null && left >= 0);
+    if (left != null && left >= 0 && [1, 3, 9].includes(n)) { du.textContent = 'Due ' + new Date(dd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + left + ' days left'; du.className = 'ph-law' + (left < 15 ? ' warn' : ''); du.title = R.need9c ? 'The return is complete only with GSTR-9C; the late fee runs until both are filed (s.47(2), Circular 246/03/2025-GST).' : 'Rule 80(1)'; }
+    else { du.className = 'ph-law hide'; du.textContent = ''; }
     const dot = '<span class="dot">·</span>';
     let who;
     if (C && R) who = '<b title="' + esc(C.legal || '') + '">' + esc(C.name || C.gstin || 'Client') + '</b>' + (C.legal && C.legal !== C.name ? dot + esc(C.legal) : '') + (C.gstin ? dot + 'GSTIN <span class="mono">' + esc(C.gstin) + '</span>' : '') + (C.fy ? dot + 'FY ' + esc(C.fy) : '');
-    else { const ct = ($('clientTitle') || {}).textContent || '', cs = ($('clientSub') || {}).textContent || ''; who = '<b>' + esc(ct) + '</b>' + (cs && n === 1 ? dot + esc(cs) : ''); }
+    else { const ct = ($('clientTitle') || {}).textContent || '', sb = $('clientSub'), cs = sb ? (sb.children.length ? [...sb.children].map(x => x.textContent.trim()).filter(Boolean).join(' · ') : sb.textContent) : ''; who = '<b>' + esc(ct) + '</b>' + (cs && n === 1 ? dot + esc(cs) : ''); }
     $('pageSub').innerHTML = who + (C && R || n !== 1 ? '<span class="desc">' + dot + esc(d[1]) + '</span>' : '');
   }
   function side() {
@@ -32492,6 +32638,7 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
       h.insertBefore(sev, h.firstChild);
       if (/^GSTR-9C?\s/.test(t)) { const tn = [...h.childNodes].find(n => n.nodeType === 3); if (tn) tn.textContent = tn.textContent.replace(/^\s*GSTR-9C?\s+\S+:\s*/, '').replace(/^./, c => c.toUpperCase()); }
     });
+    { const w = document.createTreeWalker($('chkList'), NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) if (x.nodeValue.includes('₹-')) x.nodeValue = x.nodeValue.replace(/₹-(?=\d)/g, '−₹'); }
     const L = R.checks, cnt = { all: L.length, fix: L.filter(x => x.sev === 'fix').length, check: L.filter(x => x.sev === 'check').length, info: L.filter(x => x.sev === 'info').length };
     document.querySelectorAll('#chkFilter button').forEach(b => { const f = b.dataset.f; if (cnt[f] === undefined) return; b.querySelectorAll('.n').forEach(x => x.remove()); const s2 = document.createElement('span'); s2.className = 'n'; s2.textContent = '(' + cnt[f] + ')'; b.appendChild(s2); });
   }
@@ -32501,25 +32648,21 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
       if (/^Take it out/.test(t)) cd.classList.add('out-take');
       if (/^Portal entry list/.test(t)) cd.classList.add('out-portal');
     });
+    const sr = $('srCard');
+    if (sr && !sr.querySelector('.sr-sum')) {
+      const n = k => sr.querySelectorAll('li.sr-' + k).length, key = sr.querySelector('.sr-key');
+      if (key) { const d = document.createElement('div'); d.className = 'sr-sum'; d.innerHTML = [['proven', 'Proven', 'ok'], ['books', 'From books', ''], ['estimate', 'Estimate', 'warn'], ['open', 'Open', 'bad']].map(([k, l, c]) => '<div><small>' + l + '</small><b class="' + c + '">' + n(k) + '</b></div>').join('') + '<button class="sm" type="button"></button>';
+        const b = d.querySelector('button'), sync = () => { sr.classList.toggle('sr-all', !!APP.srAll); document.body.classList.toggle('sr-wide', !!APP.srAll); b.textContent = APP.srAll ? 'Hide the points' : 'Show every point'; };
+        b.onclick = () => { APP.srAll = !APP.srAll; sync(); }; key.after(d); sync(); }
+    }
   }
 
-  function dash() {
-    const h = document.querySelector('#dashBody .dsh-hero'); if (!h || h.dataset.st) return;
-    const q = sel => h.querySelector(sel), card = (l, v, sub, cls) => { const d = document.createElement('div'); d.className = 'dsm' + (cls ? ' ' + cls : ''); d.innerHTML = '<span class="l"></span><b class="v"></b><small class="s"></small>'; d.querySelector('.l').textContent = l; d.querySelector('.v').textContent = v; d.querySelector('.s').textContent = sub; return d; };
-    const R = APP.R, C = APP.cur && APP.clients[APP.cur]; if (!R) return;
-    const cards = [card('Turnover (Table 5N)', '₹' + fmt((R.rows['5N'] || {}).val || 0, false), (q('.dsh-kick') || {}).textContent || '')];
-    h.querySelectorAll('.dsh-stats > div').forEach(x => cards.push(card((x.querySelector('span') || {}).textContent || '', (x.querySelector('b') || {}).textContent || '', (x.querySelector('small') || {}).textContent || '')));
-    const ready = q('.dsh-ready'); const hl = q('.dsh-hl'); if (hl) hl.remove();
-    cards.reverse().forEach(c => h.insertBefore(c, h.firstChild));
-    if (ready) h.appendChild(ready);
-    h.dataset.st = '1';
-  }
-  function all() { [head, side, chips, c9metrics, checks, output, dash].forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
+  function all() { [head, side, chips, c9metrics, checks, output].forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
   const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); all(); return r; };
   const _rc = renderChecks; renderChecks = function () { const r = _rc.apply(this, arguments); try { checks(); head(); } catch (e) { console.error(e); } return r; };
-  const _st = showTab; showTab = function () { const r = _st.apply(this, arguments); try { head(); dash(); } catch (e) { console.error(e); } return r; };
-  if (typeof renderDash === 'function') { const _rd = renderDash; renderDash = function () { const r = _rd.apply(this, arguments); try { dash(); } catch (e) { console.error(e); } return r; }; }
+  const _st = showTab; showTab = function () { const r = _st.apply(this, arguments); try { head(); } catch (e) { console.error(e); } return r; };
   try { const mo = new MutationObserver(() => { try { head(); } catch (e) {} }); ['clientTitle', 'clientSub'].forEach(id => { const el = $(id); if (el) mo.observe(el, { childList: true, characterData: true, subtree: true }); }); } catch (e) {}
+  { const nl = $('needList'); if (nl) nl.addEventListener('click', e => { const li = e.target.closest('li'); if (li) li.classList.toggle('open'); }); }
   document.querySelectorAll('.side .tab').forEach(t => t.setAttribute('aria-label', (t.querySelector('span') || t).textContent.trim()));
   try { const tb = document.querySelector('.topbar'); if (tb && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tbh', tb.offsetHeight + 'px')).observe(tb); } catch (e) {}
   all();
