@@ -734,13 +734,13 @@ body.mode-auto .side-note > .lead { display: none; }
 .jk-dl:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .jk-dl .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .jk-dl .jk-in { position: absolute; inset: 0; line-height: 40px; text-align: center; color: #fff; font-weight: 650; font-size: 13px; letter-spacing: .04em; background: #1D4ED8; border-radius: 8px; }
-.jk-dl .jk-in::after { content: 'DOWNLOAD THE HELPER'; position: absolute; width: 90%; height: 100%; left: 5%; }
+.jk-dl .jk-in::after { content: 'Download the helper'; position: absolute; width: 90%; height: 100%; left: 5%; }
 .jk-dl .jk-in::before { content: ''; position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; background: rgba(255, 255, 255, .2); }
 .jk-dl.go .jk-in { animation: jkSuccess 3.1s ease forwards; }
-.jk-dl.go .jk-in::after { content: 'DOWNLOADING...'; }
+.jk-dl.go .jk-in::after { content: 'Downloading...'; }
 .jk-dl.go .jk-in::before { animation: jkProgress 3s cubic-bezier(.67, .13, .1, .81); }
 .jk-dl.done .jk-in { background: #16A34A; }
-.jk-dl.done .jk-in::after { content: 'SAVED · CONCEPT BY AVINASH G'; }
+.jk-dl.done .jk-in::after { content: 'Saved'; }
 @keyframes jkSuccess { 0%, 90% { background: #1D4ED8; } 100% { background: #16A34A; } }
 @keyframes jkProgress { 0% { width: 5%; opacity: 1; } 35% { width: 17%; } 64% { width: 51%; } 81% { width: 70%; } 90% { width: 86%; opacity: 1; } 100% { width: 100%; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .jk-dl.go .jk-in, .jk-dl.go .jk-in::before { animation-duration: .01s; } }
@@ -1107,13 +1107,29 @@ h4 { font-family: var(--font-head); letter-spacing: -.01em; }
 .dsh-hero .dsh-due.ok { color: var(--ok) !important; background: var(--ok-bg) !important; }
 
 /* Design review fixes, round 2 */
-body.gm-open .topbar { grid-template-columns: minmax(0, 1fr) !important; }
-body.gm-open .topbar .top-ref { grid-column: 1; grid-row: 2; justify-content: flex-start; }
-body.gm-open .topbar .top-actions { grid-row: 3; }
-body.gm-open .ph-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.gm-open:not(.gm-min) .topbar { grid-template-columns: minmax(0, 1fr) !important; }
+body.gm-open:not(.gm-min) .topbar .top-right { display: flex !important; flex-wrap: wrap; gap: 8px; grid-column: 1; grid-row: 2; }
+body.gm-open:not(.gm-min) .topbar .top-ref, body.gm-open:not(.gm-min) .topbar .top-actions { display: contents !important; }
+body.gm-open:not(.gm-min) .topbar .top-right kbd { display: none; }
+body.gm-open:not(.gm-min) #btnUndo { font-size: 0; gap: 0; padding-left: 10px; padding-right: 10px; }
+body.gm-open:not(.gm-min) #btnUndo svg { margin: 0; }
+/* Guide me open: a calm screen. The guide says what to do next, so the toolbar, the figure strip and the
+   metric row step aside (the exports stay on Output; Hide or Close brings the toolbar back; Ctrl+Z still undoes). */
+body.gm-open:not(.gm-min) .topbar .top-right, body.gm-open:not(.gm-min) .sumbar, body.gm-open:not(.gm-min) #metabar { display: none !important; }
+body.gm-open:not(.gm-min) .topbar { padding-top: 14px !important; padding-bottom: 12px !important; }
+/* Guide me open on screens up to 1700px: the sidebar folds to icons so the work area keeps its width */
+@media (max-width: 1700px) {
+  body.gm-open:not(.gm-min) .app { grid-template-columns: 76px minmax(0, 1fr) !important; }
+  body.gm-open:not(.gm-min) .side { padding: 18px 10px !important; }
+  body.gm-open:not(.gm-min) .brand-mark .name, body.gm-open:not(.gm-min) .brand-mark .ref, body.gm-open:not(.gm-min) .nav-lab, body.gm-open:not(.gm-min) .tab span, body.gm-open:not(.gm-min) .rail-card, body.gm-open:not(.gm-min) .side .cd-date, body.gm-open:not(.gm-min) .side > *:not(.brand-mark):not(nav):not(.nav-lab):not(.tabs) { display: none !important; }
+  body.gm-open:not(.gm-min) .tab { justify-content: center; position: relative; }
+  body.gm-open:not(.gm-min) .tab small { position: absolute; top: 2px; right: 2px; font-size: 10px; padding: 0 5px; }
+  body.gm-open:not(.gm-min) .tab small.req { display: none; }
+}
+body.gm-open:not(.gm-min) .ph-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sticky-sub { top: var(--tbh, 76px) !important; }
 @media (max-height: 860px) { .topbar { position: relative !important; } .sticky-sub { top: 0 !important; } }
-body.gm-open table.g9 { min-width: 780px; }
+body.gm-open table.g9 { min-width: 900px; }
 body.gm-open #g9Body .card { overflow-x: auto; }
 @media (max-width: 1600px) { body.gm-open .sumbar > div:nth-child(5), body.gm-open .sumbar > div:nth-child(6) { display: none; } }
 .c9m .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1123,7 +1139,42 @@ body:not(.tab-5) #btnPrint kbd { background: var(--line2); color: var(--mut); }
 .jk-dl { text-transform: none !important; }
 .chk .go { grid-column: 1 / -1; }
 .gm-law .kbref { margin-left: 6px; }
+
+/* Stitch proportions (22 Dec 2026): one toolbar row, compact rail, boxed tables */
+body:not(.gm-open) .topbar, body.gm-min .topbar { grid-template-columns: minmax(0, 1fr) !important; }
+body:not(.gm-open) .topbar .top-right, body.gm-min .topbar .top-right { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-start !important; gap: 8px; width: auto !important; margin-left: 0 !important; grid-column: 1; grid-row: 2; }
+body:not(.gm-open) .topbar .top-ref, body:not(.gm-open) .topbar .top-actions, body.gm-min .topbar .top-ref, body.gm-min .topbar .top-actions { display: contents !important; }
+.topbar .top-right kbd { display: none !important; }
+#btnUndo { font-size: 0 !important; gap: 0 !important; padding-left: 10px !important; padding-right: 10px !important; }
+.topbar .top-right button { padding-top: 7px; padding-bottom: 7px; font-size: 13px; border-radius: 9px; }
+.ref-btn { background: var(--line2) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; }
+.ref-btn.on, #gmTop.on { background: var(--acc) !important; color: #fff !important; border-color: var(--acc) !important; }
+.side { padding: 20px 14px 16px !important; gap: 16px !important; }
+.logo { width: 34px !important; height: 34px !important; border-radius: 10px !important; font-size: 15px !important; box-shadow: none !important; }
+.brand-mark .name { font-size: 15px; }
+.tab { padding: 8px 10px !important; font-size: 13px !important; border-radius: 9px !important; gap: 10px !important; }
+.tab .ic { width: 17px; height: 17px; }
+.nav-lab { font-size: 10.5px; margin-bottom: -6px; }
+.card { padding: 20px 22px; }
+table.g9, table.c9 { border: 1px solid var(--line); border-radius: 10px; border-collapse: separate !important; border-spacing: 0; overflow: hidden; }
+table.g9 thead th, table.c9 thead th { background: var(--line2); font-size: 10.5px; letter-spacing: .05em; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+table.g9 td, table.c9 td { font-size: 13px; }
+table.g9 tbody tr:last-child td, table.c9 tbody tr:last-child td { border-bottom: 0; }
+[data-theme="dark"] .ref-btn { background: var(--rail2) !important; color: var(--ink) !important; }
+#partNav button.sm { border-radius: 8px; background: var(--line2); border-color: transparent; color: var(--ink2); }
+#partNav button.sm.on, #chkFilter button.on { background: var(--acc) !important; color: var(--on-acc) !important; border-color: var(--acc) !important; }
+.sticky-sub { padding: 14px 18px !important; }
+#btnBack { padding-left: 10px !important; padding-right: 10px !important; }
+#btnBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#btnBack svg { margin: 0; }
 /* Guide me as the simple mode */
+body.gm-open.gm-min .gm { width: 40px !important; padding: 0 !important; overflow: hidden; }
+body.gm-open.gm-min .gm > :not(#gmStrip) { display: none !important; }
+body.gm-open.gm-min .main { margin-right: 40px !important; }
+#gmStrip { display: none; }
+body.gm-open.gm-min #gmStrip { display: flex; position: absolute; inset: 0; width: 40px; border: 0; border-radius: 0; background: var(--acc-bg); color: var(--acc); align-items: flex-start; justify-content: center; padding-top: 20px; cursor: pointer; }
+#gmStrip span { writing-mode: vertical-rl; font-weight: 600; font-size: 13px; letter-spacing: .04em; }
+
 #ezBtn, .gm-ez { display: none !important; }
 .gm-open .ph-sub .desc { display: none; }
 .gm-plain { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--acc-bg); border: 1px solid var(--acc-border); line-height: 1.55; color: var(--ink2); }
@@ -1132,6 +1183,31 @@ body:not(.tab-5) #btnPrint kbd { background: var(--line2); color: var(--mut); }
 .gm-miss li { margin: 3px 0; }
 .gm-miss li::marker { color: var(--warn); }
 
+
+/* Final pass: nothing cut, nothing under the panel, one accent */
+:root:not([data-theme="dark"]) { --bg: #F4F5FA; }
+.logo { background: var(--acc) !important; color: #fff; }
+[data-theme="dark"] .logo { background: var(--acc-edge) !important; }
+body.gm-open table.g9, body.gm-open table.c9 { min-width: 0 !important; }
+body.gm-open:not(.gm-min) #g9Body table.g9 col.c-sr { width: 38px !important; }
+body.gm-open:not(.gm-min) #g9Body table.g9 col.c-v { width: 112px !important; }
+body.gm-open:not(.gm-min) #g9Body table.g9 col.c-t { width: 98px !important; }
+body.gm-open:not(.gm-min) #g9Body table.g9 col.c-x { width: 64px !important; }
+body.gm-open:not(.gm-min) #g9Body table.g9 th, body.gm-open:not(.gm-min) #g9Body table.g9 td { padding-left: 7px !important; padding-right: 7px !important; }
+body.gm-open:not(.gm-min) #g9Body table.g9 th { white-space: normal; }
+.c9m > div { grid-template-columns: minmax(0, 1fr) 24px !important; min-width: 0; }
+.c9m .i { width: 22px; height: 22px; grid-row: 1; }
+.c9m .l { white-space: normal; overflow: visible; }
+.c9m .v { grid-column: 1 / -1; font-size: clamp(15px, 1.35vw, 22px); white-space: nowrap; }
+.dsm .v { font-size: clamp(16px, 1.32vw, 24px) !important; overflow: visible; }
+.dsh-hero .dsh-pct small { color: var(--mut) !important; }
+.ez-steps { display: none !important; }
+.jk-dl { width: 210px; height: 38px; border-radius: 9px; }
+.jk-dl .jk-in { background: var(--acc); color: var(--on-acc); line-height: 38px; letter-spacing: 0; }
+body.gm-open:not(.gm-min) .dsh-hero { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+body.gm-open:not(.gm-min) #c9Body .card, body.gm-open:not(.gm-min) #g9Body .card { overflow-x: auto; }
+body.gm-open:not(.gm-min) #c9Body table:not(.c9), body.gm-open:not(.gm-min) #c9Body table.c9:has(td:nth-child(6)) { min-width: 860px !important; }
+body.gm-open:not(.gm-min) #g9Body table:not(:has(col.c-n)) { min-width: 960px !important; }
 </style>
 </head><body>
 <div class="app">
@@ -1159,7 +1235,7 @@ body:not(.tab-5) #btnPrint kbd { background: var(--line2); color: var(--mut); }
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 22 Dec 2026, 5:39 am IST (Stitch layout; Guide me is the simple mode)</span>
+        <span class="cd-date">Last updated 22 Dec 2026, 5:50 am IST (Stitch layout; Guide me is the simple mode)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -32374,10 +32450,10 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
     const C = APP.cur && APP.clients[APP.cur], R = APP.R;
     const t1 = $('tb1'), t2 = $('tb2'), t4 = $('tb4'); if (!t1) return;
     t1.textContent = C && R ? String((C.files || []).length) : '';
-    t1.closest('.tab').title = C && R ? (C.files || []).length + ' files read for this client' : '';
+    t1.closest('.tab').title = C && R ? 'Files: ' + (C.files || []).length + ' read for this client' : '';
     const pl = document.querySelectorAll('#portalList table.plist tbody tr').length;
     t2.textContent = R && pl ? String(pl) : '';
-    t2.closest('.tab').title = R && pl ? pl + ' cells to change on the portal (Output > Portal entry list)' : '';
+    t2.closest('.tab').title = R && pl ? 'GSTR-9: ' + pl + ' cells to change on the portal (Output > Portal entry list)' : 'GSTR-9';
     if (R) { t4.textContent = R.need9c ? 'Req' : 'n/a'; t4.className = 'req'; t4.closest('.tab').title = R.need9c ? 'GSTR-9C required: turnover above ₹5 crore (Rule 80(3), Notification 30/2021-CT)' : 'GSTR-9C not required for this turnover'; }
   }
   function chips() {
@@ -32444,6 +32520,7 @@ renderTut = function () { _renderTutCRS.apply(this, arguments); try { courseRend
   const _st = showTab; showTab = function () { const r = _st.apply(this, arguments); try { head(); dash(); } catch (e) { console.error(e); } return r; };
   if (typeof renderDash === 'function') { const _rd = renderDash; renderDash = function () { const r = _rd.apply(this, arguments); try { dash(); } catch (e) { console.error(e); } return r; }; }
   try { const mo = new MutationObserver(() => { try { head(); } catch (e) {} }); ['clientTitle', 'clientSub'].forEach(id => { const el = $(id); if (el) mo.observe(el, { childList: true, characterData: true, subtree: true }); }); } catch (e) {}
+  document.querySelectorAll('.side .tab').forEach(t => t.setAttribute('aria-label', (t.querySelector('span') || t).textContent.trim()));
   try { const tb = document.querySelector('.topbar'); if (tb && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tbh', tb.offsetHeight + 'px')).observe(tb); } catch (e) {}
   all();
 })();
@@ -32501,7 +32578,7 @@ const GM_TEACH = {
     ['On unpaid tax, interest runs from the due date until payment (s.50(1) CGST Act). On credit wrongly taken and used, it runs from the date of use (s.50(3) CGST Act).',
      'Keep the DRC-03 ARN: it goes into the notes and the working paper.']],
   review: ['Read your answer paper once more before you hand it in. Once filed, it cannot be changed.',
-    ['There is no way to revise a filed GSTR-9 or GSTR-9C. Errors are corrected only by paying through DRC-03.']],
+    ['There is no way to revise a filed GSTR-9 or GSTR-9C. Tax found short later is paid through DRC-03 (rule 142(2) CGST Rules).']],
   file: ['You press File yourself, with DSC or EVC. The tool only prepares.',
     ['GSTR-9 is filed first. The portal opens GSTR-9C only after that.',
      'Download the filed PDF and the acknowledgement for the records.']]
@@ -32522,6 +32599,18 @@ const GM_TEACH = {
   const _o = gmOpen, _c = gmClose;
   gmOpen = function () { const r = _o.apply(this, arguments); if (!APP.ez) { APP.ez = true; try { ezApply(); renderAll(); } catch (e) {} } LS.set('g9:ez', true); return r; };
   gmClose = function () { const r = _c.apply(this, arguments); if (APP.ez) { APP.ez = false; try { ezApply(); renderAll(); } catch (e) {} } LS.set('g9:ez', false); const t = $('gmTop'); if (t) t.focus(); return r; };
+
+  // Hide: fold the panel to a slim strip; simple screens stay on. Click the strip to bring it back.
+  const gmMin = on => { document.body.classList.toggle('gm-min', !!on); LS.set('g9:gm-min', !!on); };
+  const _r = gmRender;
+  gmRender = function () {
+    const r = _r.apply(this, arguments); const p = $('gmPanel'); if (!p || p.classList.contains('hide')) return r;
+    const x = $('gmX'); if (x && !$('gmHide')) { const b = document.createElement('button'); b.className = 'sm ghost'; b.id = 'gmHide'; b.textContent = 'Hide'; b.title = 'Fold Guide me to the side. The simple screens stay on.'; b.onclick = () => gmMin(true); x.parentNode.insertBefore(b, x); }
+    if (!$('gmStrip')) { const t = document.createElement('button'); t.id = 'gmStrip'; t.type = 'button'; t.title = 'Show Guide me'; t.setAttribute('aria-label', 'Show Guide me'); t.innerHTML = '<span>Guide me</span>'; t.onclick = () => gmMin(false); p.appendChild(t); }
+    return r;
+  };
+  const _c2 = gmClose; gmClose = function () { gmMin(false); return _c2.apply(this, arguments); };
+  if (LS.get('g9:gm-min', false)) document.body.classList.add('gm-min');
   // the simple screens never stay on without the guide beside them
   const wasOn = !!APP.ez; APP.ez = false;
   window.addEventListener('load', () => {
