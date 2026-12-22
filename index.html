@@ -1409,7 +1409,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 22 Dec 2026, 10:06 am IST (Save as PDF, Handbook too)</span>
+        <span class="cd-date">Last updated 22 Dec 2026, 11:50 am IST (HSN checks)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -29262,17 +29262,36 @@ function rateLabel(code) {
 }
 
 // Check: HSN lines (Table 17) whose rate is not a notified rate for the code in this year
+// Beverages containing milk have their own entry: 12% up to 21 Sep 2025, 5% from 22 Sep 2025 (heading 2202 alone would say 28 / 40%)
+['22029030', '22029930'].forEach(c => { if (!RATE_IDX.has(c)) RATE_IDX.set(c, [c, [[12, '2017-07-01', '2025-09-21'], [5, '2025-09-22', '']], null, 'Notification 9/2025-CT(Rate)']); });
+// rates that can be right for one line, by its month ('May-25'). null = the rate data does not hold the rate of that time, so nothing is said
+function ratesForLine(x, fy) {
+  const m = /^([A-Z][a-z]{2})-(\d\d)$/.exec(String(x.per || '')), k = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 + 1 : 0;
+  if (!k) { const e = rateEntry(x.hsn); // no month on the line: silent when only the new rate is known
+    if (fy === '2025-26' && e && !e.cand && !rateOn(x.hsn, '2025-09-21')) return null; return ratesInFY(x.hsn, fy); }
+  const y = '20' + m[2] + '-' + String(k).padStart(2, '0'), set = new Set();
+  for (const d of y === '2025-09' ? ['2025-09-21', '2025-09-22'] : [y + '-15']) { const q = rateOn(x.hsn, d); if (!q) return null; if (q.rate !== null && q.rate !== undefined) set.add(+q.rate); (q.cand || []).forEach(c => set.add(+c)); }
+  return { rates: [...set].sort((a, b) => a - b) };
+}
+// Check: HSN lines whose tax does not follow from their own value and rate (a digit missed in GSTR-1 Table 12)
+function hsnTaxChecks(R, list) {
+  const bad = list.filter(x => +x.rate > 0 && +x.val).map(x => { const tax = (+x.igst || 0) + (+x.cgst || 0) + (+x.sgst || 0); return { x, tax, due: x.val * x.rate / 100, val: tax * 100 / x.rate }; })
+    .filter(q => Math.abs(q.tax - q.due) > Math.max(10, Math.abs(q.due) * .02));
+  if (!bad.length) return;
+  R.checks.push({ tab: 2, sev: 'check', id: 'h-tax', title: bad.length + ' HSN line' + (bad.length > 1 ? 's have' : ' has') + ' a taxable value that does not match its own tax', detail: bad.slice(0, 6).map(q => q.x.hsn + ' at ' + q.x.rate + '%' + (q.x.per ? ' (' + q.x.per + ')' : '') + ': value ₹' + fmt(q.x.val) + ', tax ₹' + fmt(q.tax) + '. That tax belongs to a value of about ₹' + fmt(q.val)).join('; ') + '.', action: 'Compare the line with your books for that month. A digit missed in GSTR-1 Table 12 is the usual reason. Enter the right value in GSTR-9 Table 17.', amt: bad.reduce((a, q) => a + Math.abs(q.val - q.x.val), 0), ref: { tg: '9', p: 101 } });
+}
 function rateChecks(C, R) {
   const list = (R.S.HSN && R.S.HSN.list) || []; if (!list.length) return;
+  hsnTaxChecks(R, list);
   const off = [];
   list.forEach(x => {
     const r = +x.rate || 0; if (!x.hsn || r === 0) return; // nil and exempt goods are not listed in the rate data after 22 Sept
-    const ok = ratesInFY(x.hsn, C.fy); if (!ok || !ok.rates.length) return;
-    if (!ok.rates.includes(r)) off.push({ hsn: x.hsn, rate: r, val: +x.val || 0, want: ok.rates });
+    const ok = ratesForLine(x, C.fy); if (!ok || !ok.rates.length) return;
+    if (!ok.rates.includes(r)) off.push({ hsn: x.hsn, rate: r, per: x.per || '', val: +x.val || 0, want: ok.rates });
   });
   if (!off.length) return;
   const val = off.reduce((a, x) => a + Math.abs(x.val), 0);
-  R.checks.push({ tab: 2, sev: 'check', id: 'rt-hsn', title: off.length + ' HSN line' + (off.length > 1 ? 's are' : ' is') + ' at a rate the notification does not give for that code (₹' + fmt(val) + ')', detail: off.slice(0, 8).map(x => x.hsn + ' at ' + x.rate + '% (notified: ' + x.want.join(' / ') + '%)').join('; ') + (off.length > 8 ? ' …' : '') + '. Rates from Notifications 9/2025 and 19/2025-CT(Rate) by heading (khata-standard data); an item may sit under a narrower entry or an exemption.', action: 'Check the HSN code or the rate charged. A wrong code is corrected in Table 17; a wrong rate means tax short or excess collected.', amt: val, ref: { tg: '9', p: 101 } });
+  R.checks.push({ tab: 2, sev: 'check', id: 'rt-hsn', title: off.length + ' HSN line' + (off.length > 1 ? 's are' : ' is') + ' at a rate the notification does not give for that code (₹' + fmt(val) + ')', detail: off.slice(0, 8).map(x => x.hsn + ' at ' + x.rate + '%' + (x.per ? ' in ' + x.per : '') + ' (notified: ' + x.want.join(' / ') + '%)').join('; ') + (off.length > 8 ? ' …' : '') + '. Rates from Notifications 9/2025 and 19/2025-CT(Rate) by heading (khata-standard data); an item may sit under a narrower entry or an exemption.', action: 'Check the HSN code or the rate charged. A wrong code is corrected in Table 17; a wrong rate means tax short or excess collected.', amt: val, ref: { tg: '9', p: 101 } });
 }
 const _recomputeRT = recompute;
 recompute = function () { const R = _recomputeRT.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (R && C) rateChecks(C, R); } catch (e) { console.error(e); } return R; };
