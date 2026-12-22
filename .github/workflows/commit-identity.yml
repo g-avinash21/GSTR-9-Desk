@@ -1,0 +1,23 @@
+# Who gets the credit: every commit must carry the owner's or Claude's email.
+# GitHub finds a person by the email alone. "noreply@users.noreply.github.com" is not a blank address:
+# it belongs to a stranger whose user name is "noreply", and he then shows up as a contributor.
+name: Commit identity
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+      - name: Check author, committer and co-author emails
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash .github/commit-identity.sh "$BEFORE" "$AFTER"

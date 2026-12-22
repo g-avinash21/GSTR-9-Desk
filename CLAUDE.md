@@ -40,3 +40,11 @@ These apply to every change, whichever Claude model or plan is used.
 1. Test with a real client folder kept outside the repo.
 2. Update the "Last updated" stamp and `README.md` if behaviour changed.
 3. Tell the owner, wait for "yes", then commit and push.
+
+## Commit identity (who gets the credit)
+
+- Only two identities may appear on a commit, as author, committer or co-author:
+  - the owner: `g-avinash21 <357662514+g-avinash21@users.noreply.github.com>`
+  - Claude: `Claude <noreply@anthropic.com>`
+- Never make up an email. `noreply@users.noreply.github.com` belongs to a stranger on GitHub, who was then listed as a contributor (Dec 2026).
+- Before the first commit, run `git config user.email` and check it. The "Commit identity" workflow fails if any other email is pushed.
