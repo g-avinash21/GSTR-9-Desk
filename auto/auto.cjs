@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.9.6'
+const VERSION = '1.9.7'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 8;
@@ -911,6 +911,8 @@ function serve() {
         }
         case '/tally/import': {
           // write access is limited to one thing: cancelling vouchers the person confirmed in GSTR-9 Desk
+          // a framed page on any website can also send Origin: null, so Tally is never changed for one
+          if (req.headers.origin === 'null') return send(res, 403, { error: 'open the online copy (g-avinash21.github.io/GSTR-9-Desk) to send this, or download the Tally file and import it in Tally' });
           const xml = String((body && body.xml) || '');
           const actions = xml.match(/ACTION="[^"]*"/gi) || [];
           if (!actions.length || actions.some(a => !/ACTION="Cancel"/i.test(a)) || /<(LEDGER|GROUP|STOCKITEM|COMPANY)\b/i.test(xml) || !/<TALLYREQUEST>Import Data<\/TALLYREQUEST>/i.test(xml)) return send(res, 400, { error: 'Only voucher cancellations are accepted' });
