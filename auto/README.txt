@@ -85,3 +85,8 @@ Quickest read ("skipVouchers")
   Then restart the helper. Tally is asked only for the Annual Computation, the books totals and the sales ledgers
   (a few minutes at most). Voucher-level work (matching purchases invoice by invoice, rate-wise and HSN splits from
   vouchers) is not available in that mode. Remove the line to read vouchers again.
+
+Tally engine of Desk (helper 1.9.9)
+When Desk (Desk.msi) is open on this PC, the helper reads Tally through it, so all desks together ask one question at a time.
+Vouchers already read are used again only when Desk has proved that none was added, altered or deleted.
+Without Desk the helper reads Tally itself, as before. "useDesk": false in config.json turns it off.

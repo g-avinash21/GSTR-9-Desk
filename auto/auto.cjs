@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.9.8'
+const VERSION = '1.9.9'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 9;
@@ -186,13 +186,29 @@ function tallyPost(xml, timeoutMs) {
   TALLY_Q = run.catch(() => {});
   return run;
 }
-function tallyPost1(xml, timeoutMs) {
+/* When Desk (Desk.msi) is open on this PC, the question goes through its Tally engine: one question at a time for all desks
+   together, and a voucher answer already read is used again only when Desk has proved that no voucher in it was added, altered
+   or deleted. Without Desk the helper asks Tally itself, as before. */
+let DESK = { at: 0, on: false };
+function deskOn() {
+  const u = new URL(CFG.tally); if (CFG.useDesk === false || !/^(127\.0\.0\.1|localhost)$/.test(u.hostname) || !/^90\d\d$/.test(u.port || '9000')) return Promise.resolve(false);
+  if (Date.now() - DESK.at < 30000) return Promise.resolve(DESK.on);
+  return new Promise(res => { const done = on => { DESK = { at: Date.now(), on }; res(on); };
+    const q = http.get({ hostname: '127.0.0.1', port: CFG.deskPort || 9190, path: '/api/ping', timeout: 1500 }, r => { let t = ''; r.on('data', c => t += c); r.on('end', () => { let v = ''; try { v = JSON.parse(t).desk || ''; } catch (e) {} const n = v.split('.').map(Number); done(n[0] > 1 || (n[0] === 1 && n[1] >= 3)); }); });
+    q.on('timeout', () => q.destroy()); q.on('error', () => done(false)); });
+}
+async function tallyPost1(xml, timeoutMs) {
+  if (await deskOn()) { try { return await tallyPost2(xml, timeoutMs, true); } catch (e) { if (!e.deskGone) throw e; DESK = { at: Date.now(), on: false }; } }
+  return tallyPost2(xml, timeoutMs, false);
+}
+function tallyPost2(xml, timeoutMs, desk) {
   return new Promise((res, rej) => {
     const u = new URL(CFG.tally);
     const body = Buffer.from(xml, 'utf8');
-    const req = http.request({ hostname: u.hostname, port: u.port || 9000, method: 'POST', path: '/', headers: { 'Content-Type': 'text/xml;charset=utf-8', 'Content-Length': body.length }, timeout: timeoutMs || 60000 }, r => {
+    const req = http.request({ hostname: desk ? '127.0.0.1' : u.hostname, port: desk ? CFG.deskPort || 9190 : u.port || 9000, method: 'POST', path: desk ? '/api/tally' : '/', headers: Object.assign({ 'Content-Type': 'text/xml;charset=utf-8', 'Content-Length': body.length }, desk ? { 'X-Tally-Port': u.port || '9000' } : {}), timeout: (timeoutMs || 60000) + (desk ? 60000 : 0) }, r => {
       const chunks = []; r.on('data', c => chunks.push(c)); r.on('end', () => {
         const b = Buffer.concat(chunks);
+        if (desk && r.statusCode !== 200) { let m = ''; try { m = JSON.parse(b.toString('utf8')).error; } catch (e) {} rej(new Error('Tally did not answer through Desk (' + (m || r.statusCode) + ')')); return; }
         // Tally answers in UTF-8, or UTF-16 with a byte-order mark on some setups
         // Tally answers in UTF-8, or in UTF-16 (with or without a byte-order mark) depending on release and settings
         let zeros = 0; for (let i = 1; i < Math.min(b.length, 400); i += 2) if (b[i] === 0) zeros++;
@@ -201,7 +217,7 @@ function tallyPost1(xml, timeoutMs) {
       });
     });
     req.on('timeout', () => { req.destroy(new Error('Tally did not answer in time')); });
-    req.on('error', e => rej(new Error('Tally not reachable at ' + CFG.tally + ' (' + e.message + '). In TallyPrime: F1 Help > Settings > Connectivity > Client/Server configuration: TallyPrime acts as Both or Server, port 9000.')));
+    req.on('error', e => rej(desk && /ECONNREFUSED|ECONNRESET/.test(e.code || '') ? Object.assign(new Error('Desk was closed'), { deskGone: true }) : new Error('Tally not reachable at ' + CFG.tally + ' (' + e.message + '). In TallyPrime: F1 Help > Settings > Connectivity > Client/Server configuration: TallyPrime acts as Both or Server, port 9000.')));
     req.write(body); req.end();
   });
 }
