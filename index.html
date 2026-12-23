@@ -1409,7 +1409,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
            MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz) -->
       <div class="cd-wrap">
         <button class="cd-btn hide" id="btnSelfDl" title="Save this page to use it offline, without internet"><svg class="cd-ic" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z" stroke="none"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg><span>Download</span></button>
-        <span class="cd-date">Last updated 23 Dec 2026, 4:42 pm IST (Tally dates, tie-out)</span>
+        <span class="cd-date">Last updated 23 Dec 2026, 5:29 pm IST (big clients no longer freeze)</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -30374,7 +30374,8 @@ function bkHomeworkChecks(C, R) {
   const far = (a, b) => Math.abs(a - b) > Math.max(1000, Math.abs(a) * 0.05);
   if (cap > 1000 && cap9 < 1) R.checks.push({ tab: 2, sev: 'check', id: 'hw-cap', title: 'The books show ₹' + fmt(cap) + ' of credit on capital goods; 6B shows none', detail: 'Read from purchase vouchers posted to Fixed Assets ledgers.', action: 'Split 6B: capital goods are reported separately (ICAI, FY 2025-26).', amt: cap });
   if (blk > 1 && blk9 < 1) R.checks.push({ tab: 2, sev: 'check', id: 'hw-blk', title: 'Tax of ₹' + fmt(blk) + ' on ledgers marked "ineligible for ITC" in Tally; nothing in 7E', detail: 'Ledgers: ' + X.H.blockedList.slice(0, 6).join(', ') + '. If this credit was taken in GSTR-3B, it must be reversed and shown in 7E; if it was never taken, there is nothing to do.', action: 'Confirm from GSTR-3B 4(A) / 4(B) whether it was claimed.', amt: blk, ref: { tg: '9', p: 78 } });
-  if ((rcm > 1000 || rcm9 > 1000) && far(rcm, rcm9)) R.checks.push({ tab: 2, sev: 'check', id: 'hw-rcm', title: 'Reverse-charge purchases: books ₹' + fmt(rcm) + ', Table 4G ₹' + fmt(rcm9), detail: 'Books: purchases on ledgers set for reverse charge in Tally (registered suppliers ₹' + fmt(X.H.rcm.reg) + ', unregistered ₹' + fmt(X.H.rcm.unreg) + ').' + (Math.abs(X.H.rcm.inter) > 1 ? ' Of this, ₹' + fmt(X.H.rcm.inter) + ' is from suppliers of another State: that tax is IGST (section 5(3) IGST Act), not CGST and SGST.' : ''), action: 'Pay any tax not paid under reverse charge by DRC-03 with interest; take the credit in 6C / 6D if eligible.', amt: R2(rcm - rcm9) });
+  if (Math.abs(rcm) < 1 && rcm9 > 1000) R.checks.push({ tab: 2, sev: 'info', id: 'hw-rcm', title: 'Reverse charge of ₹' + fmt(rcm9) + ' in Table 4G is not in the purchase bills', detail: 'Rent and similar expenses are usually entered as Payment or Journal vouchers. Only sales and purchase bills and their notes are read here, so this is not a difference in tax.', action: 'Compare Table 4G with the reverse-charge ledgers in Tally (Ledger Vouchers, 1 April to 31 March).', amt: null });
+  else if ((rcm > 1000 || rcm9 > 1000) && far(rcm, rcm9)) R.checks.push({ tab: 2, sev: 'check', id: 'hw-rcm', title: 'Reverse-charge purchases: books ₹' + fmt(rcm) + ', Table 4G ₹' + fmt(rcm9), detail: 'Books: purchases on ledgers set for reverse charge in Tally (registered suppliers ₹' + fmt(X.H.rcm.reg) + ', unregistered ₹' + fmt(X.H.rcm.unreg) + ').' + (Math.abs(X.H.rcm.inter) > 1 ? ' Of this, ₹' + fmt(X.H.rcm.inter) + ' is from suppliers of another State: that tax is IGST (section 5(3) IGST Act), not CGST and SGST.' : ''), action: 'Pay any tax not paid under reverse charge by DRC-03 with interest; take the credit in 6C / 6D if eligible.', amt: R2(rcm - rcm9) });
   if ((ex > 1000 || ex9 > 1000) && far(ex, ex9)) R.checks.push({ tab: 2, sev: 'check', id: 'hw-ex', title: 'Exempt and nil-rated sales: books ₹' + fmt(ex) + ', Tables 5D + 5E ₹' + fmt(ex9), detail: 'Books: sales on ledgers set as Exempt or Nil Rated in Tally, or named so, and sales bills with no GST on them.', action: 'Find the difference (wrong ledger, or supplies shown as taxable in GSTR-1); it also changes the Rule 42/43 ratio.', amt: R2(ex - ex9) });
   if (X.H.noGst.n && Math.abs(X.H.noGst.val) > 1) R.checks.push({ tab: 2, sev: 'check', id: 'hw-nogst', title: X.H.noGst.n + ' sales bills have no GST, though the ledger does not say exempt: ₹' + fmt(X.H.noGst.val), detail: 'Counted as exempt in the books figures. Ledgers: ' + Object.entries(X.H.noGst.list).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6).map(([n, a]) => n + ' ₹' + fmt(a)).join(', ') + '. Such a bill can be exempt goods, an export or SEZ supply without payment of tax (section 16 IGST Act), or a taxable sale on which GST was missed.', action: 'Open a few of these bills. If GST was missed, pay it by DRC-03 with interest (section 50(1)); if exempt, set the ledger as Exempt in Tally.', amt: X.H.noGst.val });
   if (ng > 1000 && far(ng, ng9)) R.checks.push({ tab: 2, sev: 'check', id: 'hw-ng', title: 'Non-GST sales in the books ₹' + fmt(ng) + ', Table 5F ₹' + fmt(ng9), detail: 'Non-GST supplies must be shown in 5F.', action: 'Show them in 5F.', amt: R2(ng - ng9) });
@@ -30764,7 +30765,13 @@ if (typeof books2B === 'function') {
 }
 
 /* ---- 2. unusual bills ---- */
+// kept until the bills themselves change: the page is redrawn often, the bills are read once
 function mlUnusual(C) {
+  const all = C && typeof bkAll === 'function' ? bkAll(C) : null, key = C ? C.gstin + '|' + C.fy + '|' + (all || []).length : '';
+  if (all && all.length && mlUnusual.L === all && mlUnusual.K === key) return mlUnusual.U;
+  const U = mlUnusualWork(C); if (all && all.length) { mlUnusual.L = all; mlUnusual.K = key; mlUnusual.U = U; } return U;
+}
+function mlUnusualWork(C) {
   if (!window.MLIF || typeof bkVouchers !== 'function') return null;
   const V = bkVouchers(C).filter(v => (v.k === 'S' || v.k === 'P') && bkInFY(v.d, C.fy));
   if (V.length < 40) return null; // too few bills to learn what is usual
@@ -30774,9 +30781,11 @@ function mlUnusual(C) {
   // what is usual: the rate of each ledger, the size of bills of each party (and overall)
   const byLed = {}, byParty = {}; rows.forEach(r => { (byLed[r.v.k + '|' + r.led] = byLed[r.v.k + '|' + r.led] || []).push(r.eff); (byParty[r.v.k + '|' + r.party] = byParty[r.v.k + '|' + r.party] || []).push(Math.log10(r.w.txval + 1)); });
   const allLog = rows.map(r => Math.log10(r.w.txval + 1)), mAll = med(allLog), dAll = mad(allLog, mAll);
+  // the usual figures of a ledger or a party are worked out once, not again for each of its bills
+  const once = (o, f) => { const m = new Map(); return k => { if (!m.has(k)) m.set(k, f(o[k])); return m.get(k); }; }, ledMed = once(byLed, med), parMed = once(byParty, med), parMad = (() => { const m = new Map(); return k => { if (!m.has(k)) m.set(k, mad(byParty[k], parMed(k))); return m.get(k); }; })();
   const feats = rows.map(r => {
-    const L = byLed[r.v.k + '|' + r.led], mR = med(L), lg = Math.log10(r.w.txval + 1);
-    const P = byParty[r.v.k + '|' + r.party], mP = P.length >= 5 ? med(P) : mAll, dP = P.length >= 5 ? mad(P, mP) : dAll;
+    const kP = r.v.k + '|' + r.party, L = byLed[r.v.k + '|' + r.led], mR = ledMed(r.v.k + '|' + r.led), lg = Math.log10(r.w.txval + 1);
+    const P = byParty[kP], mP = P.length >= 5 ? parMed(kP) : mAll, dP = P.length >= 5 ? parMad(kP) : dAll;
     const nearest = BK_COMMON.concat([0.25, 3]).reduce((b, x) => Math.abs(x - r.eff) < Math.abs(b - r.eff) ? x : b, 0);
     r.f = { rateGap: L.length >= 5 ? Math.abs(r.eff - mR) : 0, usualRate: mR, size: Math.abs(lg - mP) / (dP * 1.4826 + 0.05), usualSize: Math.pow(10, mP), round: r.w.txval >= 10000 && r.w.txval % 1000 === 0 ? 1 : 0, taxGap: Math.abs(r.tax - r.w.txval * nearest / 100) };
     return [r.f.rateGap, Math.min(r.f.size, 20), r.f.round, Math.min(Math.log10(r.f.taxGap + 1), 6), lg];

@@ -45,3 +45,9 @@ test('D: the check names the month and the amount', () => {
   const bad = ask({ months: [m('2025-04', 0), m('2025-07', 300)] }); assert.equal(bad.sev, 'fix'); assert.match(bad.title, /Jul/); assert.match(bad.detail, /300\.00/); assert.ok(!/Apr/.test(bad.title));
   assert.equal(ask({ months: [m('2025-04', 0.5)] }).sev, 'info'); assert.equal(ask({ months: [], error: 'x' }).sev, 'check'); assert.match(ask().title, /older helper/);
 });
+test('speed: a client with 24,000 bills does not freeze the page, and the usual figures are worked out once', () => {
+  const Y = vm.createContext({ console }); Y.window = { MLIF: { IsolationForest: class { train(f) { this.n = f.length; } predict(f) { return f.map(x => x[1] > 15 ? 0.9 : 0.1); } } } };
+  vm.runInContext(['const R2 = n => Math.round(n * 100) / 100, fmt = n => (+n).toFixed(2), $ = () => null; let recompute = () => null, renderAll = () => {}; const APP = { clients: {} }, GP = { normDoc: x => String(x) };', between('const BK_HEAD = {', 'const _recomputeBK = recompute;'), between('function bkLedgers(C) {', 'function bkHomeworkCompare('), between('function mlSeeded(', '/* ---- 1. fuzzy'), between('// kept until the bills themselves change', 'function mlChecks('), 'this.U = mlUnusual;'].join('\n'), Y);
+  const list = []; for (let i = 0; i < 24000; i++) { const a = i === 77 ? 900000 : 1000 + i % 50; list.push(vch('S', '2025-05-01', [led('P', -a * 1.05, SD), led('GST Sales @ 5%', a, SA), led('CGST', a * 0.025, DT), led('SGST', a * 0.025, DT)], { party: 'P' + i % 3, no: String(i) })); }
+  const C = client(list), t0 = Date.now(), U = Y.U(C); assert.ok(Date.now() - t0 < 5000, (Date.now() - t0) + ' ms'); assert.equal(U.learned, 24000); assert.equal(U.top[0].r.v.no, '77'); assert.equal(Y.U(C), U);
+});
