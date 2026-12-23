@@ -71,6 +71,15 @@ Speed test (read-only, one week of one company; Tally may freeze for a minute or
   (optional: "GSTR-9 Desk Auto.bat" speedtest "Company name" 20250401). It times five ways of reading that week and
   checks that the one-request way gives the same counts. Result is saved in logs\speedtest.txt.
 
+Date check (read-only, one day, two very small requests)
+  In the unzipped folder: "GSTR-9 Desk Auto.bat" datecheck 20250410
+  Asks Tally for that day's vouchers with a typed date and with a plain date and says which one Tally follows.
+  Only dates are read, no party name or amount. Result is saved in logs\datecheck.txt.
+
+Tie-out (helper 1.9.8)
+  After the vouchers are read, every month's bills are compared with Tally's own Profit & Loss (Sales Accounts and
+  Purchase Accounts). A month that differs is named on the Checks tab, with the amount.
+
 Quickest read ("skipVouchers")
   In config.json (same folder as auto.cjs, e.g. %LOCALAPPDATA%\GSTR-9 Desk Auto\app) put:  { "skipVouchers": true }
   Then restart the helper. Tally is asked only for the Annual Computation, the books totals and the sales ledgers
