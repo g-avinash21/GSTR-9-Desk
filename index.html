@@ -1405,6 +1405,13 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
 .modesw.seg .gl, #themeBtn .gl, .seg.sel2 .gl { background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .14); }
 .seg.glide button.on, .seg.glide button.on:hover { background: none !important; box-shadow: none !important; }
 .seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: -1px; }
+/* on the dark sidebar the control wears the sidebar's colours, in both themes */
+.side #themeBtn.seg { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.12) !important; }
+.side #themeBtn button { color: #94A3B8 !important; } .side #themeBtn button:hover, .side #themeBtn button.on { color: #fff !important; }
+.side #themeBtn button.on, .side #themeBtn .gl { background: var(--acc) !important; box-shadow: none; } [data-theme="dark"] .side #themeBtn .gl, [data-theme="dark"] .side #themeBtn:not(.glide) button.on { background: var(--acc-edge) !important; } .side #themeBtn.glide button.on { background: none !important; }
+.side #themeBtn button:focus-visible { outline-color: #fff; }
+.side .concept { padding-left: 0; margin-left: 0; text-indent: 0; }
+.side .live { white-space: nowrap; font-size: 11.5px; letter-spacing: 0; }
 #themeBtn { display: flex !important; width: 100%; } #themeBtn button { flex: 1; padding: 5px 8px; font-size: 12.5px; }
 .sgl { display: flex; align-items: center; gap: 10px; }
 .sgw { position: relative; display: inline-flex; flex: none; }
@@ -1452,7 +1459,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 24 Dec 2026, 9:36 am IST</span>
+        <span class="cd-date">Last updated 24 Dec 2026, 9:43 am IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
