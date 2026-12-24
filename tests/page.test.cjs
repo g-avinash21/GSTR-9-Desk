@@ -19,3 +19,7 @@ test('the helper inside the page is the one in auto/', () => {
 test('the gliding highlight shares no name with the glossary words', () => {
   assert.ok(!/position: absolute[^}]*}/.test((S.match(/^\.gl \{[^}]*}/gm) || []).join(''))); assert.equal((S.match(/^\.gl \{/gm) || []).length, 1); assert.ok(!/class="[^"]*seg[^"]*"[^>]* data-gl=/.test(S));
 });
+test('Excel: a cell with empty text is written blank, so no formula turns into #VALUE!', () => {
+  const src = cut("const blank = x => ", "\n"), blank = new Function('none', src + ';return blank;')(new Set(['3']));
+  assert.equal(blank('<c r="E38" s="4" t="s"><v>3</v></c>'), '<c r="E38" s="4"/>'); assert.equal(blank('<c r="A1" s="4" t="s"><v>1</v></c>'), '<c r="A1" s="4" t="s"><v>1</v></c>'); assert.equal(blank('<c r="B2" t="str"><f>A1</f><v></v></c>'), '<c r="B2" t="str"><f>A1</f><v></v></c>');
+});
