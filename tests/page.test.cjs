@@ -23,3 +23,30 @@ test('Excel: a cell with empty text is written blank, so no formula turns into #
   const src = cut("const blank = x => ", "\n"), blank = new Function('none', src + ';return blank;')(new Set(['3']));
   assert.equal(blank('<c r="E38" s="4" t="s"><v>3</v></c>'), '<c r="E38" s="4"/>'); assert.equal(blank('<c r="A1" s="4" t="s"><v>1</v></c>'), '<c r="A1" s="4" t="s"><v>1</v></c>'); assert.equal(blank('<c r="B2" t="str"><f>A1</f><v></v></c>'), '<c r="B2" t="str"><f>A1</f><v></v></c>');
 });
+/* ---- year report of the GST software: made-up company, made-up figures ---- */
+const Y = new Function("const MONTHS=['April','May','June','July','August','September','October','November','December','January','February','March'],R2=v=>Math.round((Number(v)||0)*100)/100,NAME_STOP=/^(ENTERPRISES|TRADERS|SERVICES)$/,LS={get:()=>({})},nx3Date=d=>d;const nameLike=(a,b)=>String(b).toUpperCase().includes(String(a).toUpperCase().split(' ')[0]);" + cut("const YRGSW_H = ", "function gswApply(") + ';return { gswRead, gswG1, gswG3, gswDocs, gswMonths, gswSame, gstinOk };')();
+const sheet = (name, fy, H, rows) => ({ name, rows: [['', 'Company Name : ', 'MADE UP TRADERS'], ['', 'Return Period : ', fy], ['', 'Report Name : ', name], [], ['Sr. #', 'Month', ...H], ...rows.map((r, i) => [i + 1, ...r])] });
+const TX = ['Total Taxable Value', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'], IV = ['GSTIN/UIN', 'Party Name', 'Invoice No', 'Invoice Date', 'Invoice Value', 'Rate', 'Total Taxable Value', 'IGST', 'CGST', 'SGST', 'CESS', 'Place Of Supply', 'Reverse Charge', 'Invoice Type'];
+const inv = (m, g, no, d, v, ig, cg, type) => [m, g, 'P', no, d, 0, 18, v, ig, cg, cg, 0, 'X', 'No', type || 'Regular'];
+const cur = () => Y.gswRead([
+  sheet('GSTR3B_Supplies', '2025 - 2026', ['Nature of Supplies', ...TX], [['April', '(a) Outward', 1000, 0, 90, 90, 0], ['April', '(b) Zero', 500, 90, '', '', 0], ['April', '(d) Inward', 100, 0, 9, 9, 0]]),
+  sheet('GSTR3B_ITC', '2025 - 2026', ['Details', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'], [['April', '(A) ITC Available', '', '', '', ''], ['April', '   (3) Inward RCM', 0, 9, 9, 0], ['April', '   (5) All other ITC', 1, 20, 20, 0], ['April', '(B) ITC Reversed', '', '', '', ''], ['April', '   (2) Others', 0, 5, 5, 0], ['April', '(D) Ineligible ITC', '', '', '', ''], ['April', '   (2) Others', 0, 3, 3, 0]]),
+  sheet('GSTR-1-1A_B2B', '2025 - 2026', IV, [inv('April', 'A', '1', 45750, 1000, 0, 90), inv('April', 'S', '2', 45751, 500, 90, 0, 'SEZ Exports with payment')])]);
+test('GST software report: this year into GSTR-1 and GSTR-3B, payment never guessed', () => {
+  const D = cur(), g1 = Y.gswG1(D).s, g3 = Y.gswG3(D);
+  assert.equal(D.fy, '2025-26'); assert.equal(g1.b2b.val, 1000); assert.equal(g1.sezwp.igst, 90); assert.equal(g1.sezwop.val, 0);
+  assert.deepEqual([g3.v['4A'].cgst, g3.v['4B2'].cgst, g3.v['4C'].cgst, g3.v['4D2'].cgst], [29, 5, 24, 3]);
+  assert.deepEqual([g3.pay.Aigst, g3.pay.Bcgst], [{ payable: 90 }, { payable: 9 }]); assert.equal(Y.gswMonths(D)[0].d.val, 0);
+  assert.equal(Y.gswRead([{ name: 'Sheet1', rows: [['HSN', 'Rate']] }]), null);
+});
+test('GST software report: only next year\'s documents of this year are offered', () => {
+  const N = Y.gswRead([sheet('GSTR-1-1A_B2B', '2026 - 2027', IV, [inv('April', 'A', '9', 46110, 70, 0, 6.3), inv('May', 'A', '10', 46150, 80, 0, 7.2), inv('November', 'A', '11', 46111, 60, 0, 5.4)]),
+    sheet('GSTR-1-1A_CDN', '2026 - 2027', ['GSTIN/UIN of Recipient', 'Party Name', 'Type of note (Debit/ Credit)', 'Debit Note/ credit note/ Refund voucher No.', 'Debit Note/ credit note/ Refund voucher Date', 'Original Invoice No', 'Original Invoice Date', 'Taxable Value', 'IGST Amount', 'CGST Amount', 'SGST Amount', 'CESS Amount'], [['May', 'S', 'P', 'Credit Note', 'C1', 46150, 'SEZ Exports with payment', '', 500, 90, '', '', ''], ['May', 'A', 'P', 'Credit Note', 'C2', 46150, '10', '', 80, 0, 7.2, 7.2, '']]),
+    sheet('GSTR-1-1A_B2B Amendment', '2026 - 2027', ['GSTIN/UIN', 'Party Name', 'Original Supplier Invoice No', 'Original Supplier Invoice Date', 'Revised Invoice No', 'Revised Invoice Date', 'Taxable value', 'IGST Amount', 'CGST Amount', 'SGST Amount'], [['July', 'A', 'P', '1', 45750, '1', 45750, 900, 0, 81, 81]])]);
+  const d = Y.gswDocs(N, cur(), '2025-26').map(x => [x.t, x.no, x.sg, x.o.val, x.late]);
+  assert.deepEqual(d, [['Invoice', '9', 1, 70, false], ['Invoice', '11', 1, 60, true], ['Credit note', 'C1', -1, 500, false], ['Amended invoice', '1', -1, 100, false]]);
+});
+test('GST software report: another client is not taken for this one', () => {
+  assert.equal(Y.gswSame('S.D ENTERPRISES', { name: 'KAVERI ENTERPRISES' }), false); assert.equal(Y.gswSame('S.D ENTERPRISES', { name: 'S D Enterprises' }), true);
+  assert.equal(Y.gstinOk('27AAPFU0939F1ZV'), true); assert.equal(Y.gstinOk('27AAPFU0939F1ZX'), false);
+});

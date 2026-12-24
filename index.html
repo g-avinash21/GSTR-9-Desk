@@ -1462,7 +1462,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 24 Dec 2026, 11:22 am IST</span>
+        <span class="cd-date">Last updated 24 Dec 2026, 1:01 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -1540,6 +1540,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
         <div id="importMsg"></div>
       </div>
 
+      <div class="card hide" id="gswIn"></div>
       <div class="card hide" id="nx3Card"></div>
       <input type="file" id="pickNx" multiple class="hide" accept=".pdf,.xlsx,.xls,.zip">
 
@@ -26860,6 +26861,7 @@ async function readOne(file, path) {
       // HSN file in the GST software layout (its first sheet is outward HSN): the corrected Table 17
       const cx = parseHsnCorrected(GP.sheetRows(wb.Sheets[wb.SheetNames[0]], XLSX));
       if (cx) { cx.file = file.name; cx.time = file.lastModified || 0; rec.data = cx; rec.kind = 'HSNC'; rec.label = 'Corrected HSN for Table 17 (GST software layout), ' + cx.list.length + ' lines'; }
+      if (!rec.kind) { const gs = gswRead(wb.SheetNames.map(n => ({ name: n, rows: GP.sheetRows(wb.Sheets[n], XLSX) }))); if (gs) { gs.time = file.lastModified || 0; rec.data = gs; rec.kind = 'GSWB'; rec.fy = gs.fy; rec.label = 'Year report from the GST software, ' + gs.name + ', FY ' + gs.fy; } }
       if (!rec.kind) for (const sn of wb.SheetNames) {
         const rows = GP.sheetRows(wb.Sheets[sn], XLSX);
         const tu = GP.parseTallyUncertain(rows);
@@ -26937,7 +26939,7 @@ function tallyFY(h) {
 /* ---------- a set of files -> one client ---------- */
 function mode(list) { const c = {}; list.filter(Boolean).forEach(x => c[x] = (c[x] || 0) + 1); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; }
 const CORE = ['G1', 'G1M', 'G3Y', 'G3M', 'G9'];
-const KIND_NAME = { TVP: 'Tally add-on export', SLED: 'Tally sales ledgers', G1: 'GSTR-1 summary', G1M: 'GSTR-1 (monthly)', G3Y: 'GSTR-3B summary', G3M: 'GSTR-3B (monthly)', G9: 'GSTR-9 summary/JSON', HSN: 'Tally HSN summary', HSNIN: 'Tally HSN (inward)', BOOKS: 'Tally books', FS: 'Financial statements' };
+const KIND_NAME = { GSWB: 'GST software year report', TVP: 'Tally add-on export', SLED: 'Tally sales ledgers', G1: 'GSTR-1 summary', G1M: 'GSTR-1 (monthly)', G3Y: 'GSTR-3B summary', G3M: 'GSTR-3B (monthly)', G9: 'GSTR-9 summary/JSON', HSN: 'Tally HSN summary', HSNIN: 'Tally HSN (inward)', BOOKS: 'Tally books', FS: 'Financial statements' };
 const MONTHS = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
 /* One folder can hold returns of more than one GSTIN (a wrong file pasted in). Split them so that
    no figure of one client is ever mixed into another; files with no GSTIN stay with the main one. */
@@ -26972,16 +26974,17 @@ function buildClient(recs, folderName) {
   const issues = [];
   const issue = (sev, title, detail) => issues.push({ sev, title, detail });
   const gst = recs.filter(r => CORE.concat(['HSN', 'HSNDB', 'HSNIN', 'BOOKS', 'TANN', 'TG1', 'TG3', 'TAR', 'TUNC']).includes(r.kind));
-  const gstin = mode(gst.filter(r => CORE.includes(r.kind)).map(r => r.gstin)) || mode(gst.map(r => r.gstin)) || mode(recs.map(r => r.gstin));
+  const gstin = mode(gst.filter(r => CORE.includes(r.kind)).map(r => r.gstin)) || mode(gst.map(r => r.gstin)) || mode(recs.map(r => r.gstin)) || gswGstin(recs);
   // the year being prepared: the year most of the core returns (GSTR-1, GSTR-3B, GSTR-9 system summary) of this GSTIN are for.
   // A yearly summary counts as twelve monthly returns; a filed GSTR-9 (usually last year's) does not vote; a tie goes to the later year.
   const votes = {};
   recs.filter(r => CORE.includes(r.kind) && r.fy && (!gstin || r.gstin === gstin) && !(r.kind === 'G9' && r.data && r.data.filed)).forEach(r => { votes[r.fy] = (votes[r.fy] || 0) + (r.kind === 'G1M' || r.kind === 'G3M' ? 1 : 12); });
   const fys = Object.keys(votes).sort((a, b) => votes[b] - votes[a] || (a < b ? 1 : -1));
-  const fy = fys.length ? fys[0] : (mode(recs.filter(r => r.kind === 'G9' && !r.data.filed).map(r => r.fy)) || mode(recs.filter(r => r.kind === 'G9').map(r => r.fy)) || mode(recs.filter(r => ['TANN', 'TUNC', 'TAR'].includes(r.kind)).map(r => r.fy)));
+  const fy = fys.length ? fys[0] : (mode(recs.filter(r => r.kind === 'G9' && !r.data.filed).map(r => r.fy)) || mode(recs.filter(r => r.kind === 'G9').map(r => r.fy)) || mode(recs.filter(r => ['TANN', 'TUNC', 'TAR'].includes(r.kind)).map(r => r.fy)) || recs.filter(r => r.kind === 'GSWB').map(r => r.fy).sort()[0] || '');
+  if (!folderName) folderName = (recs.filter(r => r.kind === 'GSWB').map(r => r.data.name)[0]) || '';
   const C = { key: (gstin || folderName || 'client') + '|' + fy, gstin, fy, folder: folderName || '', files: [], G1: null, G3: null, G3list: [], G1list: [], G9: null, PREV9: null, PREV9C: null, J9C: null, HSN: null, HSNIN: null, FS: null, BOOKS: null, TANN: null, TAR: null, legal: '', name: '', issues };
   const prev = FY_PREV(fy);
-  const seen3 = {}, seen1 = {}, fsRecs = [];
+  const seen3 = {}, seen1 = {}, fsRecs = [], gswRecs = [];
   recs.forEach(r => {
     const f = { name: r.name, path: r.path, kind: r.kind, label: r.label, gstin: r.gstin, fy: r.fy, note: r.note, used: '' };
     if (r.kind === 'skip') { f.used = 'skipped'; C.files.push(f); return; }
@@ -27067,6 +27070,7 @@ function buildClient(recs, folderName) {
         break;
       }
       case 'FS': fsRecs.push([r, f]); break;
+      case 'GSWB': gswRecs.push([r, f]); break;
       case 'BACKUP': if (r.gstin && gstin && r.gstin !== gstin) { f.used = 'other'; f.note = 'Backup of another GSTIN'; } else { C.backup = r.data; f.used = 'used'; } break;
     }
     C.files.push(f);
@@ -27078,6 +27082,7 @@ function buildClient(recs, folderName) {
   if (!C.G1 && C.G1list.length) C.G1 = GP.sumG1(C.G1list);
   const lacking = (list, label) => { if (!list.length || list.length >= 12) return; const have = new Set(list.map(x => x.month)); const miss = MONTHS.filter(m => !have.has(m)); issue('fix', 'Only ' + list.length + ' of 12 monthly ' + label + ' returns are in the folder', 'Missing: ' + miss.join(', ') + '. Add them (quarterly filers: one per quarter is right, ignore this) or use the yearly summary instead.'); };
   if (C.G1list.length) lacking(C.G1list, 'GSTR-1');
+  if (gswRecs.length) gswApply(C, gswRecs, issue);
   if (!C.G1 && C.G9 && C.G9.json && C.G9.g1) { C.G1 = C.G9.g1; issue('info', 'Tables 4 and 5 taken from the portal GSTR-9 JSON', 'No GSTR-1 summary in the folder. The JSON gives the same portal figures; credit/debit notes and amendments are shown net.'); }
   const h = (C.G1 && C.G1.head && C.G1.head.legal ? C.G1.head : null) || (C.G3 && C.G3.head) || (C.G9 && C.G9.head) || {};
   C.legal = h.legal || ''; C.name = h.trade || h.legal || folderName || '';
@@ -27142,7 +27147,7 @@ function hsnDbRestore(C) { if (!C || C.demo || (C.HSN && C.HSN.via === 'database
 function loadUser(C) { const u = JSON.parse(JSON.stringify(LS.get(userKey(C), {}) || {})); USER_KEYS.forEach(k => { if (u[k] !== undefined) C[k] = u[k]; }); C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {}; }
 function saveUser(C) { const u = {}; USER_KEYS.forEach(k => u[k] = C[k]); LS.set(userKey(C), u); }
 function applyBackup(C, b) {
-  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP', 'HSNC', 'HSN0', 'NX2B', 'NX3B'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
+  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP', 'HSNC', 'HSN0', 'NX2B', 'NX3B', 'NXW', 'GSW'].forEach(k => { if (!C[k] && b.src && b.src[k]) C[k] = b.src[k]; });
   USER_KEYS.forEach(k => { if (b.user && b.user[k] !== undefined) C[k] = b.user[k]; });
   if (!C.gstin) C.gstin = b.gstin; if (!C.fy) C.fy = b.fy; if (!C.name) C.name = b.name; if (!C.legal) C.legal = b.legal;
 }
@@ -27196,7 +27201,8 @@ async function intake(list, opts) {
   for (const g of names) {
     const recs = [];
     for (const x of groups[g]) { if (total <= 3) busy('Reading ' + x.file.name + (/\.pdf$/i.test(x.file.name) ? ' (a scanned PDF takes a few seconds)' : '') + '…'); recs.push(await readOne(x.file, x.path)); done++; if (done % 3 === 0) busy(done + ' of ' + total + (many ? ' · ' + g : '')); }
-    const useful = recs.some(r => ['G1', 'G1M', 'G3Y', 'G3M', 'G9', 'BACKUP', 'TANN', 'TUNC'].includes(r.kind));
+    const gsNew = recs.some(r => r.kind === 'GSWB' && !(APP.cur && APP.clients[APP.cur] && !APP.clients[APP.cur].demo && APP.clients[APP.cur]._recs && gswSame(r.data.name, APP.clients[APP.cur])));
+    const useful = gsNew || recs.some(r => ['G1', 'G1M', 'G3Y', 'G3M', 'G9', 'BACKUP', 'TANN', 'TUNC'].includes(r.kind));
     // only side files (P&L, 8A, HSN, last year's return …) while a client is open: they belong to that client
     const open = APP.cur && APP.clients[APP.cur];
     const nxFY = open && open.fy ? (+open.fy.slice(0, 4) + 1) + '-' + String(+open.fy.slice(0, 4) + 2).slice(2) : '';
@@ -27205,7 +27211,8 @@ async function intake(list, opts) {
       const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
       if (!other.length) {
         const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
-        C2.key = open.key; loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2;
+        if (C2.fy === open.fy) C2.key = open.key; else { delete APP.clients[open.key]; APP.order = APP.order.map(k => k === open.key ? C2.key : k); }
+        loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2;
         { const db = recs.find(r => r.kind === 'HSNDB' && (!r.fy || r.fy === C2.fy)); if (db && !C2.demo) { try { LS.set(HSNDB_KEY(C2), db.data); } catch (e) {} } }
         openClient(C2.key);
         const got = C2.files.filter(f => recs.some(r => r.name === f.name));
@@ -27217,7 +27224,7 @@ async function intake(list, opts) {
     }
     if (!useful) { if (!many) { notify('Nothing imported: open the client first, then add this file.'); importMsg('bad', '<b>Nothing imported.</b> None of these is a GST portal summary or a Tally GST export: ' + recs.map(r => esc(r.name) + ' (' + esc(r.note) + ')').join(', ') + '. The earlier import is unchanged.'); return; } continue; }
     for (const part of splitByGstin(recs)) {
-      if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC']).includes(r.kind))) continue;
+      if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC', 'GSWB']).includes(r.kind))) continue;
       const C = buildClient(part, g); C._recs = part;
       loadUser(C); hsnDbRestore(C); nxRestore(C); nxSave(C);
       if (C.backup) { applyBackup(C, C.backup); }
@@ -27699,7 +27706,7 @@ function t17Html(R) {
   const C = APP.clients[APP.cur], hs = R.hs;
   if (!hs) return '<p class="hint">The portal fills Table 17 from GSTR-1 Table 12 (HSN summary of outward supplies). It is mandatory: 6-digit HSN when the preceding year\'s turnover is above ₹5 crore, 4-digit for B2B supplies up to ₹5 crore (only Table 18, inward HSN, is optional). From FY 2025-26 the portal fills it from GSTR-1 Table 12; an HSN whose rate changed on 22 September 2025 goes in two lines, one per rate. Books kept without stock items (accounting-only invoices)? Use the <a href="#" onclick="showTab(8);return false">HSN builder</a> on the HSN finder tab. To check it here, drop the Tally <b>GSTR-1 HSN/SAC Summary</b> Excel export. ' + refLink({ tg: '9', p: 101 }) + '</p>';
   const fromB = !C.HSN, list = R.S.HSN.list;
-  return hsnDbBar(R) + '<p class="hint">' + (fromB ? 'Drafted by the HSN builder (books without stock items): ' + hs.count + ' lines. Change it on the <a href="#" onclick="showTab(8);return false">HSN finder</a> tab. ' : (C.HSN.via === 'database' ? 'From the HSN database file (' + esc((C.HSN.db.months || []).join(', ')) + '): ' : C.HSN.via === 'corrected' ? 'From your corrected HSN file (' + esc(C.HSN.file) + '): ' : C.HSN.via === 'portal' ? 'From the portal (GSTR-1 Table 12): ' : 'From the Tally HSN/SAC summary: ') + hs.count + ' lines. ') + (R.turnover > 5e7 ? 'Six-digit HSN is mandatory for this turnover.' : 'Four-digit HSN is enough up to ₹5 crore.') + ' ' + refLink({ tg: '9', p: 101 }) + '</p><div class="scroll" style="max-height:420px"><table class="g9"><thead><tr><th>HSN</th><th>Description</th><th>UQC</th><th>Quantity</th><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th></tr></thead><tbody>' +
+  return hsnDbBar(R) + '<p class="hint">' + (fromB ? 'Drafted by the HSN builder (books without stock items): ' + hs.count + ' lines. Change it on the <a href="#" onclick="showTab(8);return false">HSN finder</a> tab. ' : (C.HSN.via === 'database' ? 'From the HSN database file (' + esc((C.HSN.db.months || []).join(', ')) + '): ' : C.HSN.via === 'corrected' ? 'From your corrected HSN file (' + esc(C.HSN.file) + '): ' : C.HSN.via === 'gsw' ? 'From the GST software\'s year report (GSTR-1 Table 12): ' : C.HSN.via === 'portal' ? 'From the portal (GSTR-1 Table 12): ' : 'From the Tally HSN/SAC summary: ') + hs.count + ' lines. ') + (R.turnover > 5e7 ? 'Six-digit HSN is mandatory for this turnover.' : 'Four-digit HSN is enough up to ₹5 crore.') + ' ' + refLink({ tg: '9', p: 101 }) + '</p><div class="scroll" style="max-height:420px"><table class="g9"><thead><tr><th>HSN</th><th>Description</th><th>UQC</th><th>Quantity</th><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th></tr></thead><tbody>' +
     list.map(r => '<tr><td style="color:var(--ink);text-align:left">' + esc(r.hsn) + (r.h6 ? '' : R.turnover > 5e7 && String(r.hsn).length < 6 ? ' <span class="tag-p">6 digits</span>' : '') + (r.h6 ? h6Cell(r) : '') + '</td><td class="nm">' + esc(r.desc) + '</td><td>' + esc(r.uqc) + '</td><td>' + fmt(r.qty) + '</td><td>' + (r.rate || 0) + '%</td><td>' + fmt(r.val) + '</td><td>' + fmt(r.cgst) + '</td><td>' + fmt(r.sgst) + '</td><td>' + fmt(r.igst) + '</td><td>' + fmt(r.cess) + '</td></tr>').join('') +
     '</tbody><tfoot><tr class="tot"><td></td><td class="nm">Total</td><td></td><td></td><td></td><td>' + fmt(hs.total.val) + '</td><td>' + fmt(hs.total.cgst) + '</td><td>' + fmt(hs.total.sgst) + '</td><td>' + fmt(hs.total.igst) + '</td><td>' + fmt(hs.total.cess) + '</td></tr></tfoot></table></div>';
 }
@@ -28327,7 +28334,7 @@ function exportExcel(mode) {
   let hs = null;
   const hsList = R.S.HSN && R.S.HSN.list;
   if (hsList && hsList.length) {
-    hs = new Sheet(); head(hs, 1, 'Table 17 · HSN summary of outward supplies' + (C.HSN ? (C.HSN.via === 'database' ? ' (HSN database file)' : C.HSN.via === 'corrected' ? ' (corrected HSN file)' : C.HSN.via === 'portal' ? ' (portal, GSTR-1 Table 12)' : ' (Tally)') : ' (drafted from rate-wise turnover)'));
+    hs = new Sheet(); head(hs, 1, 'Table 17 · HSN summary of outward supplies' + (C.HSN ? (C.HSN.via === 'database' ? ' (HSN database file)' : C.HSN.via === 'corrected' ? ' (corrected HSN file)' : C.HSN.via === 'gsw' ? ' (GST software, GSTR-1 Table 12)' : C.HSN.via === 'portal' ? ' (portal, GSTR-1 Table 12)' : ' (Tally)') : ' (drafted from rate-wise turnover)'));
     hdr(hs, 4, ['HSN', 'Description', 'UQC', 'Quantity', 'Rate %', 'Taxable value', 'Central tax', 'State/UT tax', 'Integrated tax', 'Cess']); r = 5;
     hsList.forEach(x => { hs.v('A' + r, x.hsn, st.txt); hs.v('B' + r, x.desc, st.txt); hs.v('C' + r, x.uqc, st.txt); hs.v('D' + r, x.qty || 0, st.inp); hs.v('E' + r, x.rate || 0, st.inp); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.v(cc + r, +x[['val', 'cgst', 'sgst', 'igst', 'cess'][i]] || 0, st.inp)); r++; });
     hs.v('A' + r, 'Total', st.txtB); ['B', 'C', 'D', 'E'].forEach(cc => hs.v(cc + r, '', st.txtB)); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.f(cc + r, 'SUM(' + cc + '5:' + cc + (r - 1) + ')', R.hs.total[['val', 'cgst', 'sgst', 'igst', 'cess'][i]], st.calcB));
@@ -28468,7 +28475,7 @@ function downloadJson9() {
 function saveBackup() {
   const C = APP.clients[APP.cur]; if (!C) return;
   const b = { guide: LS.get(GM_KEY(C), null), app: 'GSTR-9 Desk', v: 1, saved: new Date().toISOString(), gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, src: {}, user: {} };
-  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP', 'HSNC', 'HSN0', 'NX2B', 'NX3B'].forEach(k => { if (C[k]) b.src[k] = C[k]; });
+  ['G1', 'G3', 'G9', 'PREV9', 'PREV9C', 'J9C', 'HSN', 'HSNIN', 'FS', 'BOOKS', 'TANN', 'TAR', 'TUNC', 'B2B', 'HSNP', 'HSNC', 'HSN0', 'NX2B', 'NX3B', 'NXW', 'GSW'].forEach(k => { if (C[k]) b.src[k] = C[k]; });
   USER_KEYS.forEach(k => b.user[k] = C[k]);
   download('GSTR-9_Desk_' + safeName(C.name) + '_FY' + C.fy + '.json', new Blob([JSON.stringify(b)], { type: 'application/json' }));
 }
@@ -29517,7 +29524,7 @@ function hbHtml() {
   const C = APP.clients[APP.cur], R = APP.R;
   let h = '<div class="card" id="hbCard"><div class="card-title">HSN summary for books without stock items <span class="badge">Table 17 · accounting-only invoices</span></div>';
   if (!C || !R) return h + '<p class="hint">Load a client first. For a client whose Tally invoices are in accounting mode (no stock items), this drafts Table 17 from rate-wise turnover.</p></div>';
-  if (C.HSN) return h + '<p class="hint">This client already has an HSN summary (' + esc(C.HSN.via === 'database' ? 'HSN database file' : C.HSN.via === 'corrected' ? 'corrected HSN file' : C.HSN.via === 'portal' ? 'portal Table 12' : 'Tally HSN/SAC summary') + '), so Table 17 uses that. This builder is for books without stock items.</p></div>';
+  if (C.HSN) return h + '<p class="hint">This client already has an HSN summary (' + esc(C.HSN.via === 'database' ? 'HSN database file' : C.HSN.via === 'corrected' ? 'corrected HSN file' : C.HSN.via === 'gsw' ? 'Table 12 from the GST software' : C.HSN.via === 'portal' ? 'portal Table 12' : 'Tally HSN/SAC summary') + '), so Table 17 uses that. This builder is for books without stock items.</p></div>';
   const B = C.hsnb || { lines: [] }, need6 = hbNeed6(R), b = hbBase(R);
   const led = hbLedgers(C);
   h += '<p class="hint">' + (B.how ? esc(B.how) + ' ' : '') + 'Type the item each line covers; the HSN is suggested from the GSTN HSN master (' + (need6 ? '6 digits: turnover above ₹5 crore' : '4 digits: turnover up to ₹5 crore') + '). Split a line with <b>+ Line</b> when one rate covers several items. ' +
@@ -31938,19 +31945,20 @@ function nxApply(C) {
 }
 // keep next year's 2B / 3B for this GSTIN and year (only what the card needs), and put them back after Read again
 function nxSave(C) {
-  if (!C || C.demo || (!(C.NX2B || []).length && !(C.NX3B || []).length)) return;
+  if (!C || C.demo || (!(C.NX2B || []).length && !(C.NX3B || []).length && !C.NXW)) return;
   const end = nxEnd(C), keep = l => (l || []).filter(x => x.date && x.date <= end);
-  try { LS.set(NX_KEY(C), { v: 1, b: (C.NX2B || []).map(m => ({ name: m.name, fy: m.fy, period: m.period, n: m.n != null ? m.n : m.list.length, ni: m.ni != null ? m.ni : (m.impg || []).length, list: keep(m.list), impg: keep(m.impg) })), g: C.NX3B || [] }); } catch (e) { console.error(e); }
+  try { LS.set(NX_KEY(C), { v: 1, b: (C.NX2B || []).map(m => ({ name: m.name, fy: m.fy, period: m.period, n: m.n != null ? m.n : m.list.length, ni: m.ni != null ? m.ni : (m.impg || []).length, list: keep(m.list), impg: keep(m.impg), a: m.a })), g: C.NX3B || [], w: C.NXW || null }); } catch (e) { console.error(e); }
 }
 function nxRestore(C) {
   if (!C || C.demo) return; const j = LS.get(NX_KEY(C), null); if (!j || !j.b) return;
   const b = C.NX2B = C.NX2B || [], g = C.NX3B = C.NX3B || []; let n = 0;
-  j.b.forEach(m => { if (!b.some(x => x.period === m.period)) { b.push(m); n++; } });
-  (j.g || []).filter(m => !nx3Why(m, C.fy)).forEach(m => { if (!g.some(x => x.period === m.period)) { g.push(m); n++; } });
+  const pt = (l, m, soft) => { const i = l.findIndex(x => x.period === m.period); if (i < 0) { l.push(m); n++; } else if (l[i][soft] && !m[soft]) { l[i] = m; n++; } };
+  j.b.forEach(m => pt(b, m, 'a')); if (j.w && !C.NXW) { C.NXW = j.w; n++; }
+  (j.g || []).filter(m => !nx3Why(m, C.fy)).forEach(m => pt(g, m, 'gsw'));
   if (n && C.files && !C.files.some(f => f.kind === 'NXKEPT')) C.files.push({ name: 'Next year\'s GSTR-2B / GSTR-3B (loaded earlier)', kind: 'NXKEPT', label: 'Next year\'s returns', used: 'used', kept: 1, note: 'Kept for this GSTIN and year, and put back after Read again. Listed for 8C / 13 on the GSTR-9 tab.' });
   if (!b.length) delete C.NX2B; if (!g.length) delete C.NX3B;
 }
-function nxForget(C) { try { LS.set(NX_KEY(C), null); } catch (e) {} delete C.NX2B; delete C.NX3B; if (C.choices) delete C.choices.nx2b; NX_ROWS.forEach(k => { if (nxMine(C, k)) delete C.adj[k]; }); if (C.files) C.files = C.files.filter(f => f.kind !== 'NXKEPT'); }
+function nxForget(C) { try { LS.set(NX_KEY(C), null); } catch (e) {} delete C.NX2B; delete C.NX3B; delete C.NXW; if (C.choices) { delete C.choices.nx2b; delete C.choices.nxs; } ['10', '11'].forEach(k => { if (nxsMine(C, k)) delete C.adj[k]; }); NX_ROWS.forEach(k => { if (nxMine(C, k)) delete C.adj[k]; }); if (C.files) C.files = C.files.filter(f => f.kind !== 'NXKEPT'); }
 function nxHtml(C, R) {
   const t = (C && C.choices && C.choices.nx2b) || {};
   if (!C) return '';
@@ -31969,6 +31977,7 @@ function nxHtml(C, R) {
       return '<tr><td class="l">' + esc(p) + ' ' + (MONTHS.indexOf(p) >= 9 ? y1 + 1 : y1) + (MONTHS.indexOf(p) >= 7 ? '<small>Reference only: filed after 30 November</small>' : '') + '</td><td>' + (m ? cnt(m) + (cnti(m) ? ' + ' + cnti(m) + ' BoE' : '') : 'not loaded') + '</td><td>' + (m ? cands.filter(c => c.m === m).length : '–') + '</td>' +
         (g ? '<td>' + v(a5, 'igst') + '</td><td>' + v(a5, 'cgst') + '</td><td>' + v(a5, 'sgst') + '</td><td>' + v(a1, 'igst') + '</td>' : '<td colspan="4" class="l hint">GSTR-3B not loaded</td>') + '</tr>'; }).join('') + '</tbody></table></div>' +
     '<p class="hint">GSTR-3B 4(A)(5) is all credit taken that month (this year\'s and next year\'s bills together). It is shown for reference only: only next year\'s GSTR-2B or your books show which bills are of this year.</p>';
+  if ((C.NX2B || []).some(m => m.a)) h += '<div class="alert warn">' + esc((C.NX2B || []).filter(m => m.a).map(m => m.period).join(', ')) + ': read from GSTR-2A in the GST software\'s report, not from GSTR-2B. See that a bill is in GSTR-2B before you tick it (section 16(2)(aa)).</div>';
   const foot = '<button class="sm" data-nxforget="1">Forget next year\'s files</button></div>';
   if (!cands.length) return h + '<div class="alert ok">None of these GSTR-2B documents is dated on or before 31 March ' + y1 + ', so nothing from them goes to 8C or 13.</div>' + foot;
   const where = c => c.late ? 'too late to claim (s.16(4))' : c.na ? 'GSTR-2B: ITC not available' : c.imp ? 'goes to 8H1 and 13' : c.rc ? 'reverse charge: tick only if the tax was paid in this year\'s GSTR-3B (13 only)' : '';
@@ -33261,6 +33270,201 @@ function folderRow() {
   return r;
 }; }
 
+/* ---------- Year report of the GST software (Excel): GSTR-3B, GSTR-1 and GSTR-2A of one year, month by month ----------
+   Known by what is inside: every sheet has Company Name / Return Period / Report Name on top and "Sr. #, Month" headings.
+   The report of the year itself stands in for GSTR-1, GSTR-3B and Table 12 where the portal's own copy is not loaded; the
+   portal's copy always wins. Next year's report gives GSTR-3B, GSTR-2A and the sales documents for Tables 8C and 10 to 14.
+   It has no GSTIN, no filing dates, and does not say how the tax was paid (Table 9): those are asked for, never guessed. */
+const YRGSW_H = ['igst', 'cgst', 'sgst', 'cess'], GSW_V = ['val', 'igst', 'cgst', 'sgst', 'cess'];
+const gswZ = () => ({ val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 });
+const gswNum = x => typeof x === 'number' ? x : (+String(x == null ? '' : x).replace(/[,\s]/g, '') || 0);
+const gswDate = x => { if (typeof x === 'number' && x > 30000) return new Date(Math.round((x - 25569) * 864e5)).toISOString().slice(0, 10); const m = String(x || '').match(/^(\d\d)[-\/.](\d\d)[-\/.](\d{4})/); if (m) return m[3] + '-' + m[2] + '-' + m[1]; const k = String(x || '').match(/^\d{4}-\d\d-\d\d/); return k ? k[0] : ''; };
+const gswAdd = (a, b, sg) => { GSW_V.forEach(h => { a[h] = R2((a[h] || 0) + (sg || 1) * (+b[h] || 0)); }); return a; };
+const gswSum = l => l.reduce((a, x) => gswAdd(a, x), gswZ());
+const gswNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+const gswMon = m => MONTHS.findIndex(x => x.slice(0, 3).toLowerCase() === String(m || '').trim().slice(0, 3).toLowerCase());
+const gswDoc = s => String(s == null ? '' : s).trim().toUpperCase();
+// is this company the client that is open? Names in full, or a telling word of the name; "S.D ENTERPRISES" alone has none, so it must match in full
+function gswSame(name, C) {
+  const own = [C.name, C.legal, C.folder, C.GSW && C.GSW.name].filter(Boolean); if (!own.length) return true;
+  const n = gswNorm(name); if (own.some(x => gswNorm(x) === n)) return true;
+  const w = String(name || '').toUpperCase().replace(/\./g, '').split(/[^A-Z]+/).filter(t => t.length >= 3 && !NAME_STOP.test(t));
+  return w.length > 0 && own.some(x => nameLike(name, x));
+}
+const GSW_G = 'g9:gstof';
+function gswGstin(recs) { const m = LS.get(GSW_G, {}) || {}, r = recs.find(x => x.kind === 'GSWB' && m[gswNorm(x.data.name)]); return r ? m[gswNorm(r.data.name)] : ''; }
+function gstinOk(g) { // format and check digit
+  if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g)) return false;
+  const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let t = 0; for (let i = 0; i < 14; i++) { const p = A.indexOf(g[i]) * (i % 2 ? 2 : 1); t += Math.floor(p / 36) + p % 36; } return A[(36 - t % 36) % 36] === g[14];
+}
+function gswRead(sheets) {
+  const top = rows => { const o = {}; rows.slice(0, 5).forEach(r => r.forEach((c, i) => { const m = String(c == null ? '' : c).match(/^\s*(Company Name|Return Period|Report Name)\s*:?\s*(.*)$/i); if (m) o[m[1].toLowerCase().split(' ')[0]] = (m[2] || String(r.slice(i + 1).find(x => String(x == null ? '' : x).trim()) || '')).trim(); })); return o; };
+  const P = [];
+  sheets.forEach(s => { const t = top(s.rows), y = String(t.return || '').match(/(20\d\d)\s*-\s*(?:20)?(\d\d)/), hi = s.rows.findIndex(r => /^sr\.?\s*#?/i.test(String(r[0]).trim()) && /^month$/i.test(String(r[1]).trim()));
+    if (!t.company || !y || hi < 0) return;
+    const H = s.rows[hi].map(c => String(c == null ? '' : c).replace(/\s+/g, ' ').trim().toLowerCase());
+    P.push({ sheet: s.name, key: gswNorm(t.report || s.name), sk: gswNorm(s.name), name: t.company, fy: y[1] + '-' + y[2], H, rows: s.rows.slice(hi + 1).filter(r => gswMon(r[1]) >= 0) }); });
+  if (!P.length || !P.some(p => /^GSTR(3B|1)/.test(p.sk) || /^GSTR(3B|1)/.test(p.key))) return null;
+  const D = { kind: 'GSWB', name: P[0].name, fy: P[0].fy, m3: {}, b2b: [], exp: [], notes: [], amd: [], b2cl: [], b2cs: [], adv: [], advAdj: [], nil: [], hsn: [], b2a: [], unread: [], sheets: P.map(p => p.sheet) };
+  const val = (p, r, re) => { const i = p.H.findIndex(h => re.test(h)); return i < 0 ? '' : r[i]; };
+  const amt = (p, r, vre) => ({ val: gswNum(val(p, r, vre || /^(total )?taxable value$/)), igst: gswNum(val(p, r, /^(igst|integrated)/)), cgst: gswNum(val(p, r, /^(cgst|central)/)), sgst: gswNum(val(p, r, /^(sgst|state)/)), cess: gswNum(val(p, r, /^cess/)) });
+  const mon = r => MONTHS[gswMon(r[1])], T = x => String(x == null ? '' : x).trim();
+  const m3 = m => D.m3[m] = D.m3[m] || {};
+  P.forEach(p => {
+    const k = p.sk;
+    if (/^GSTR3BSUPPL/.test(k)) p.rows.forEach(r => { const m = T(r[2]).match(/^\(([a-e])\)/i); if (m) m3(mon(r))['31' + m[1].toLowerCase()] = amt(p, r); });
+    else if (/^GSTR3BITC/.test(k)) { let part = ''; p.rows.forEach(r => { const t = T(r[2]), a = t.match(/^\(([A-D])\)/), b = t.match(/^\((\d)\)/); if (a) { part = a[1]; return; } if (!b || !part || part === 'C') return; const o = amt(p, r); delete o.val; m3(mon(r))['4' + part + b[1]] = o; }); }
+    else if (/^GSTR3BNIL/.test(k)) p.rows.forEach(r => { const o = { inter: gswNum(val(p, r, /^inter/)), intra: gswNum(val(p, r, /^intra/)) }; m3(mon(r))[/^non/i.test(T(r[2])) ? '5n' : '5c'] = o; });
+    else if (/^GSTR(1|11A)B2B$/.test(k)) p.rows.forEach(r => D.b2b.push(Object.assign({ m: mon(r), gstin: T(val(p, r, /^gstin/)), name: T(val(p, r, /^party/)), no: T(val(p, r, /^invoice no/)), date: gswDate(val(p, r, /^invoice date/)), rate: gswNum(val(p, r, /^rate/)), rc: /^y/i.test(T(val(p, r, /^reverse/))), type: T(val(p, r, /^invoice type/)) }, amt(p, r))));
+    else if (/^GSTR(1|11A)EXP/.test(k) && !/AMEND/.test(k)) p.rows.forEach(r => D.exp.push(Object.assign({ m: mon(r), gstin: '', name: T(val(p, r, /^party/)) || 'Export', no: T(val(p, r, /^invoice no/)), date: gswDate(val(p, r, /^invoice date/)), type: T(val(p, r, /^type of exp/)) }, amt(p, r))));
+    else if (/^GSTR(1|11A)CDN/.test(k) && !/AMEND/.test(k)) p.rows.forEach(r => { const all = r.map(T).join(' | '), c = T(val(p, r, /^type of note/)); D.notes.push(Object.assign({ m: mon(r), gstin: T(val(p, r, /^gstin/)), name: T(val(p, r, /^party/)), no: T(val(p, r, /voucher no/)), date: gswDate(val(p, r, /voucher date/)), ref: T(val(p, r, /^original invoice no/)), refDate: gswDate(val(p, r, /^original invoice date/)), sg: /debit/i.test(c) ? 1 : -1, sez: /\bSEZ\b/i.test(all), wop: /without/i.test(all), exp: /export/i.test(all) && !/\bSEZ\b/i.test(all) }, amt(p, r))); });
+    else if (/^GSTR(1|11A)B2B.*AMEND/.test(k)) p.rows.forEach(r => D.amd.push(Object.assign({ m: mon(r), gstin: T(val(p, r, /^gstin/)), name: T(val(p, r, /^party/)), ref: T(val(p, r, /^original.*invoice no/)), refDate: gswDate(val(p, r, /^original.*invoice date/)), no: T(val(p, r, /^revised invoice no/)), date: gswDate(val(p, r, /^revised invoice date/)) }, amt(p, r))));
+    else if (/^GSTR(1|11A)(B2CL|B2CLARGE)$/.test(k)) p.rows.forEach(r => D.b2cl.push(Object.assign({ m: mon(r) }, amt(p, r))));
+    else if (/^GSTR(1|11A)(B2CS|B2CSMALL|B2COTHERS?)$/.test(k)) p.rows.forEach(r => D.b2cs.push(Object.assign({ m: mon(r) }, amt(p, r))));
+    else if (/^GSTR(1|11A)ADVANCETAX$/.test(k)) p.rows.forEach(r => D.adv.push(Object.assign({ m: mon(r) }, amt(p, r, /^gross advance/))));
+    else if (/^GSTR(1|11A)NETADVANCE$/.test(k)) p.rows.forEach(r => D.advAdj.push(Object.assign({ m: mon(r) }, amt(p, r, /^advance adjusted/))));
+    else if (/^GSTR(1|11A)HSN/.test(k)) p.rows.forEach(r => { const c = T(val(p, r, /^hsn/)).replace(/\s/g, ''), i = gswMon(r[1]); if (!/^\d{4,8}$/.test(c)) return; D.hsn.push(Object.assign({ hsn: c, desc: T(val(p, r, /^desc/)), uqc: T(val(p, r, /^uqc/)), qty: gswNum(val(p, r, /quantity/)), rate: gswNum(val(p, r, /^gst ?%|^rate/)), rec: T(val(p, r, /^record/)), m: MONTHS[i], per: MONTHS[i].slice(0, 3) + '-' + (i < 9 ? p.fy.slice(2, 4) : p.fy.slice(5, 7)) }, amt(p, r))); });
+    else if (/^GSTR2AB2B$/.test(k) || /^GSTR2ACDN$/.test(k)) { const nt = /CDN$/.test(k); p.rows.forEach(r => D.b2a.push(Object.assign({ m: mon(r), gstin: T(val(p, r, /^gstin/)), name: T(val(p, r, /^(name of party|party)/)), no: T(val(p, r, nt ? /voucher no/ : /^invoice no/)), date: gswDate(val(p, r, nt ? /voucher date/ : /^invoice date/)), note: nt, ntype: nt ? (/debit/i.test(T(val(p, r, /^type of note/))) ? 'D' : 'C') : '', itc: '', rc: /^y/i.test(T(val(p, r, /^reverse/))), sheet: p.sheet }, amt(p, r)))); }
+    else if (/DOCISSUE|^GSTR2A/.test(k)) { /* not needed for GSTR-9 */ }
+    else { const t = gswSum(p.rows.map(r => amt(p, r))); if (p.rows.some(r => r.slice(3).some(c => gswNum(c)))) D.unread.push({ sheet: p.sheet, n: p.rows.length, val: t.val }); }
+  });
+  return D;
+}
+/* GSTR-3B: one month, or the year; the totals are worked out because the report leaves them blank */
+function gswV3(D, months) {
+  const v = {}; months.forEach(m => Object.keys(D.m3[m] || {}).forEach(k => { const o = v[k] = v[k] || {}, x = D.m3[m][k]; Object.keys(x).forEach(h => { o[h] = R2((o[h] || 0) + x[h]); }); }));
+  const tot = ks => { const o = {}; YRGSW_H.forEach(h => { o[h] = R2(ks.reduce((a, k) => a + ((v[k] || {})[h] || 0), 0)); }); return o; };
+  if (months.some(m => (D.m3[m] || {})['4A5'])) { v['4A'] = tot(['4A1', '4A2', '4A3', '4A4', '4A5']); v['4B'] = tot(['4B1', '4B2']); v['4C'] = {}; YRGSW_H.forEach(h => { v['4C'][h] = R2(v['4A'][h] - v['4B'][h]); }); }
+  return v;
+}
+function gswG3(D) {
+  const months = MONTHS.filter(m => D.m3[m]); if (!months.length) return null;
+  const v = gswV3(D, months), pay = {}, g = (k, h) => +((v[k] || {})[h]) || 0;
+  // tax payable follows from table 3.1; how it was paid is not in the report
+  YRGSW_H.forEach(h => { pay['A' + h] = { payable: R2(g('31a', h) + g('31b', h) + g('31c', h)) }; pay['B' + h] = { payable: g('31d', h) }; });
+  return { kind: 'G3', gsw: 1, head: { gstin: '', fy: D.fy, legal: D.name, trade: '', arn: '', filedOn: '', period: '' }, v, pay, annual: false, months };
+}
+const gswBy = (D, no, gstin) => D.b2b.concat(D.exp).filter(x => gswDoc(x.no) === gswDoc(no) && (!gstin || !x.gstin || x.gstin === gstin));
+function gswG1(D) {
+  if (!D.b2b.length && !D.exp.length && !D.b2cs.length && !D.b2cl.length) return null;
+  const pk = (l, f) => gswSum(l.filter(f)), nt = f => D.notes.filter(f).reduce((a, x) => gswAdd(a, x, x.sg), gswZ()), z = gswZ;
+  const sez = x => /\bSEZ\b/i.test(x.type), wo = x => /without/i.test(x.type), de = x => /deemed/i.test(x.type), reg = x => !!x.gstin;
+  const s = { b2b: pk(D.b2b, x => !sez(x) && !de(x) && !x.rc), b2brc: pk(D.b2b, x => !sez(x) && !de(x) && x.rc), b2cl: gswSum(D.b2cl), exp: gswSum(D.exp), expwp: pk(D.exp, x => !wo(x)), expwop: pk(D.exp, wo),
+    sez: pk(D.b2b, sez), sezwp: pk(D.b2b, x => sez(x) && !wo(x)), sezwop: pk(D.b2b, x => sez(x) && wo(x)), de: pk(D.b2b, de), b2cs: gswSum(D.b2cs), nil: z(), exempt: z(), nongst: z(), t8: z(),
+    cdnr: nt(reg), cdnrBy: { b2b: nt(x => reg(x) && !x.sez), b2brc: z(), sez: nt(x => reg(x) && x.sez), de: z() },
+    cdnur: nt(x => !reg(x)), cdnurBy: { b2cl: nt(x => !reg(x) && !x.exp), expwp: nt(x => !reg(x) && x.exp && !x.wop), expwop: nt(x => !reg(x) && x.exp && x.wop) },
+    cdnra: z(), cdnura: z(), am: { b2b: z(), b2brc: z(), b2cl: z(), exp: z(), sez: z(), de: z(), b2cs: z(), adv: z(), advAdj: z() }, adv: gswSum(D.adv), advAdj: gswSum(D.advAdj), hsn: gswSum(D.hsn), eco: z(), eco95: z(), s95: z(), totalLiab: null };
+  // an amendment counts at its net difference from the invoice it changes (GSTR-1 table 9A)
+  D.amdLost = []; const done = {};
+  D.amd.forEach(a => { const k = gswDoc(a.ref); if (done[k]) return; done[k] = 1; const old = gswBy(D, a.ref), nw = D.amd.filter(x => gswDoc(x.ref) === k); if (!old.length) { D.amdLost.push(a.ref); return; } gswAdd(gswAdd(s.am[/\bSEZ\b/i.test(old[0].type) ? 'sez' : 'b2b'], gswSum(nw)), gswSum(old), -1); });
+  return { kind: 'G1', gsw: 1, head: { gstin: '', fy: D.fy, legal: D.name, trade: '', arn: '', filedOn: '', period: '' }, lines: [], s, months: MONTHS.filter(m => D.m3[m] || D.b2b.some(x => x.m === m)), fromMonths: true };
+}
+// sales of a month as GSTR-1 has them, against GSTR-3B 3.1(a) + (b), and against the HSN lines
+function gswMonths(D) {
+  return MONTHS.filter(m => D.m3[m]).map(m => { const f = l => l.filter(x => x.m === m), inv = gswSum(f(D.b2b).concat(f(D.exp), f(D.b2cl), f(D.b2cs))); f(D.notes).forEach(x => gswAdd(inv, x, x.sg));
+    const g1 = gswAdd(gswAdd(Object.assign({}, inv), gswSum(f(D.adv))), gswSum(f(D.advAdj)), -1), g3 = gswAdd(gswAdd(gswZ(), D.m3[m]['31a'] || {}), D.m3[m]['31b'] || {}), h = gswSum(f(D.hsn)); return { m, g1, g3, d: gswAdd(Object.assign({}, g3), g1, -1), inv, hsn: h, dh: R2(inv.val - h.val) }; });
+}
+/* Sales documents in next year's returns that belong to the year being prepared (Tables 10 and 11) */
+function gswDocs(N, D, fy) {
+  const y = +fy.slice(0, 4), a = y + '-04-01', z = (y + 1) + '-03-31', inFY = d => d >= a && d <= z, out = [];
+  const push = (t, x, o, sg, why, can) => out.push({ key: [t, x.m, x.gstin, x.no, x.ref || ''].join('|'), t, m: x.m, late: gswMon(x.m) >= 7, gstin: x.gstin, name: x.name, no: x.no, date: x.date, o, sg, why, can });
+  const group = (l, f) => { const by = {}; l.forEach(x => { const k = f(x); (by[k] = by[k] || []).push(x); }); return Object.values(by); };
+  group(N.b2b.concat(N.exp).filter(x => inFY(x.date)), x => x.m + '|' + x.gstin + '|' + gswDoc(x.no)).forEach(l => push('Invoice', l[0], gswSum(l), 1, 'Invoice dated ' + nx3Date(l[0].date) + ', first reported in the ' + l[0].m + ' return', true));
+  group(N.notes, x => x.m + '|' + x.gstin + '|' + gswDoc(x.no)).forEach(l => { const x = l[0], o = gswSum(l), t = x.sg > 0 ? 'Debit note' : 'Credit note', same = i => i.gstin === x.gstin && GSW_V.every(h => Math.abs((+i[h] || 0) - o[h]) < 1);
+    if (x.refDate) { if (inFY(x.refDate)) push(t, x, o, x.sg, 'Against invoice ' + x.ref + ' dated ' + nx3Date(x.refDate), true); return; }
+    if (N.b2b.some(i => i.date > z && gswDoc(i.no) === gswDoc(x.ref))) return;
+    const by = D ? gswBy(D, x.ref, x.gstin) : [], like = D ? D.b2b.filter(same) : [];
+    if (by.length) return push(t, x, o, x.sg, 'Against invoice ' + by[0].no + ' dated ' + nx3Date(by[0].date), true);
+    if (like.length === 1 && !N.b2b.some(i => i.date > z && same(i))) return push(t, x, o, x.sg, 'The report does not name the original invoice. It matches ' + like[0].no + ' dated ' + nx3Date(like[0].date) + ' in party, value and tax. Confirm on the note', true);
+    if (N.b2b.some(i => i.date > z && same(i))) return;
+    push(t, x, o, x.sg, 'The report does not name the original invoice. Tick it only if the note is against an invoice of FY ' + fy, true); });
+  group(N.amd.filter(x => inFY(x.refDate)), x => x.m + '|' + gswDoc(x.ref)).forEach(l => { const x = l[0], old = D ? gswBy(D, x.ref) : [];
+    if (!old.length) return push('Amended invoice', x, gswZ(), 1, 'Changes invoice ' + x.ref + ' dated ' + nx3Date(x.refDate) + '. The original amount is not in the files loaded, so type the difference in Table 10 or 11', false);
+    const d = gswAdd(gswSum(l), gswSum(old), -1), nil = !GSW_V.some(h => Math.abs(d[h]) >= 0.01), pt = old[0].gstin && x.gstin && old[0].gstin !== x.gstin;
+    const sg = (d.val || YRGSW_H.reduce((s, h) => s + d[h], 0)) < 0 ? -1 : 1, o = {}; GSW_V.forEach(h => { o[h] = R2(sg * d[h]); });
+    push('Amended invoice', x, o, sg, 'Changes invoice ' + x.ref + ' dated ' + nx3Date(x.refDate) + (pt ? ': the buyer\'s GSTIN was ' + old[0].gstin + ' (' + old[0].name + ')' : '') + (nil ? '. Value and tax are the same, so nothing goes in Table 10 or 11' : ''), !nil); });
+  return out;
+}
+function gswApply(C, L, issue) {
+  const y = +String(C.fy || '').slice(0, 4), nfy = y ? (y + 1) + '-' + String(y + 2).slice(2) : '', hd = [C.G1, C.G3, C.G9, C.PREV9].map(x => x && x.head).filter(x => x && (x.legal || x.trade));
+  const who = hd.length ? { name: hd.map(h => h.trade).find(Boolean), legal: hd.map(h => h.legal).find(Boolean), folder: C.folder } : null; let first = who ? '' : L[0][0].data.name;
+  const pick = { cur: null, nx: null };
+  L.forEach(([r, f]) => { const d = r.data, slot = d.fy === C.fy ? 'cur' : d.fy === nfy ? 'nx' : '';
+    if (who ? !gswSame(d.name, who) : gswNorm(d.name) !== gswNorm(first)) { f.used = 'other'; f.note = 'It is of ' + d.name + ', not of this client. Not used.'; issue('fix', 'GST software report of another client: ' + r.name, 'It is of ' + d.name + '. Nothing from it is used.'); return; }
+    if (!slot) { f.used = 'other'; f.note = 'Year ' + d.fy + ', not ' + C.fy + '. Not used.'; return; }
+    const p = pick[slot]; if (p && (p[0].data.time || 0) >= (d.time || 0)) { f.used = 'dup'; f.note = 'Another copy of the same year is used'; return; } if (p) { p[1].used = 'dup'; p[1].note = 'A newer copy of the same year is used'; } pick[slot] = [r, f]; });
+  const D = pick.cur && pick.cur[0].data, N = pick.nx && pick.nx[0].data;
+  if (D) { const f = pick.cur[1], got = [], g1 = gswG1(D), g3 = gswG3(D), ref = [];
+    if (g1) { if (C.G1) ref.push(['GSTR-1', g1.s, C.G1.s, [['b2b', 'B2B'], ['b2brc', 'B2B reverse charge'], ['b2cl', 'B2C large'], ['b2cs', 'B2C others'], ['expwp', 'exports with tax'], ['expwop', 'exports without tax'], ['sezwp', 'SEZ with tax'], ['sezwop', 'SEZ without tax'], ['cdnr', 'notes'], ['adv', 'advances'], ['advAdj', 'advances adjusted']]]); else { C.G1 = g1; got.push('GSTR-1 (Tables 4 and 5)'); } }
+    if (g3) { if (C.G3) ref.push(['GSTR-3B', g3.v, C.G3.v, [['31a', '3.1(a)'], ['31b', '3.1(b)'], ['31c', '3.1(c)'], ['31d', '3.1(d)'], ['31e', '3.1(e)'], ['4A1', '4(A)(1)'], ['4A2', '4(A)(2)'], ['4A3', '4(A)(3)'], ['4A4', '4(A)(4)'], ['4A5', '4(A)(5)'], ['4B1', '4(B)(1)'], ['4B2', '4(B)(2)'], ['4D1', '4(D)(1)'], ['4D2', '4(D)(2)']]]); else { C.G3 = g3; got.push('GSTR-3B (Tables 6 and 7)'); } }
+    if (D.hsn.length && !C.HSN) { C.HSN = { kind: 'HSN', via: 'gsw', head: {}, list: D.hsn }; got.push('HSN (Table 17)'); }
+    const mm = gswMonths(D), dm = g1 ? mm.filter(x => GSW_V.some(h => Math.abs(x.d[h]) > 1)) : [], hm = D.hsn.length ? mm.filter(x => Math.abs(x.dh) > 1) : [];
+    ref.forEach(([n, a, b, ks]) => { const t = ks.map(([k, w]) => { const d = GSW_V.filter(h => Math.abs((+(a[k] || {})[h] || 0) - (+(b[k] || {})[h] || 0)) > 1); return d.length ? w + ': ' + d.map(h => (h === 'val' ? 'value' : h.toUpperCase()) + ' ₹' + fmt(+(a[k] || {})[h] || 0) + ' in the report, ₹' + fmt(+(b[k] || {})[h] || 0) + ' on the portal').join(', ') : ''; }).filter(Boolean);
+      if (t.length) issue('check', n + ': the GST software and the portal copy differ', t.join('; ') + '. The portal copy is used.'); });
+    if (dm.length) issue('check', 'GSTR-1 and GSTR-3B differ in ' + dm.map(x => x.m).join(', '), dm.map(x => x.m + ': GSTR-3B 3.1(a) and (b) less GSTR-1, ' + GSW_V.filter(h => Math.abs(x.d[h]) > 1).map(h => (h === 'val' ? 'value' : h.toUpperCase()) + ' ₹' + fmt(x.d[h])).join(', ')).join('; ') + '.');
+    if (hm.length && C.HSN && C.HSN.via === 'gsw') issue('check', 'HSN lines do not cover all sales: ' + hm.map(x => x.m).join(', '), hm.map(x => x.m + ': invoices ₹' + fmt(x.inv.val) + ', HSN lines ₹' + fmt(x.hsn.val) + ', difference ₹' + fmt(x.dh)).join('; ') + '. Table 17 needs the whole year. Take the missing month from GSTR-1 Table 12 on the portal.');
+    if (D.unread.length) issue('fix', 'Sheets of the GST software report not read: ' + D.unread.map(x => x.sheet).join(', '), D.unread.map(x => x.sheet + ' (' + x.n + ' line' + (x.n > 1 ? 's' : '') + (x.val ? ', value ₹' + fmt(x.val) : '') + ')').join('; ') + '. The tool does not know this layout, so nothing from it is counted. Load the yearly GSTR-1 summary (PDF) from the portal.');
+    if ((D.amdLost || []).length && C.G1 === g1) issue('fix', 'Amended invoices without their original: ' + D.amdLost.join(', '), 'The invoices they change are not in this report, so the net difference is not counted. Load the yearly GSTR-1 summary (PDF) from the portal.');
+    const xs = YRGSW_H.filter(h => +((g3 && g3.v['4D1']) || {})[h]); if (xs.length && C.G3 === g3) issue('check', 'GSTR-3B 4(D)(1): what the amount is', 'The report calls this line "As per section 17(5)". Since the August 2022 return the same line on the portal is credit reclaimed (Notification 14/2022-CT). It is taken as reclaimed credit (6H). See the filed GSTR-3B.');
+    C.GSW = { name: D.name, fy: D.fy, got, months: MONTHS.filter(m => D.m3[m]), ok: !dm.length, file: pick.cur[0].name, rc: MONTHS.map(m => { const v = D.m3[m] || {}, a = v['4A3'] || {}, b = v['31d'] || {}, e = YRGSW_H.filter(h => (+a[h] || 0) - (+b[h] || 0) > 1); return e.length ? m + ': ' + e.map(h => h.toUpperCase() + ' credit ₹' + fmt(a[h]) + ', tax ₹' + fmt(b[h])).join('; ') : ''; }).filter(Boolean) }; f.used = got.length ? 'used' : 'ref'; f.note = got.length ? 'Used for ' + got.join(', ') : 'The portal copies are used; this one is compared with them'; }
+  if (N) { const f = pick.nx[1], ms = MONTHS.filter(m => N.m3[m]), g = C.NX3B = C.NX3B || []; let a3 = 0;
+    ms.slice(0).filter(m => gswMon(m) <= 6).forEach(m => { if (g.some(x => nx3Months(x.period).includes(gswMon(m)))) return; g.push({ name: pick.nx[0].name, fy: N.fy, period: m, v: gswV3(N, [m]), on: '', brk: [], year: false, gsw: 1 }); a3++; });
+    if (!g.length) delete C.NX3B;
+    const bm = [...new Set(N.b2a.map(x => x.m))]; if (bm.length) { const b = C.NX2B = C.NX2B || []; bm.forEach(m => { if (!b.some(x => x.period === m)) b.push({ name: pick.nx[0].name, fy: N.fy, period: m, a: 1, impg: [], list: N.b2a.filter(x => x.m === m).map(x => { const o = Object.assign({ txval: x.val }, x); delete o.m; delete o.val; return o; }) }); }); }
+    C.NXW = { name: N.name, fy: N.fy, months: ms, docs: gswDocs(N, D, C.fy), unread: N.unread.map(x => x.sheet) };
+    f.used = 'used'; f.label = 'Next year\'s report from the GST software (' + ms[0] + ' to ' + ms[ms.length - 1] + ' ' + (gswMon(ms[ms.length - 1]) > 8 ? y + 2 : y + 1) + ')'; f.note = 'For Tables 8C and 10 to 14 only: ' + a3 + ' GSTR-3B, ' + bm.length + ' months of GSTR-2A, ' + C.NXW.docs.length + ' sales document' + (C.NXW.docs.length === 1 ? '' : 's') + ' to look at. It does not change FY ' + C.fy + '.'; }
+}
+/* Files tab: what came from the report, what is not in it, and the GSTIN it does not carry */
+function renderGswIn() {
+  const b = $('gswIn'), C = APP.clients[APP.cur]; if (!b) return; const G = C && (C.GSW || C.NXW), own = C && (C._recs || []).some(r => CORE.includes(r.kind) && r.gstin); b.classList.toggle('hide', !G); if (!G) return;
+  const need = [!C.G9 && !C.B2B ? 'Table 8A (GSTR-9 system computed summary)' : '', C.G3 && C.G3.gsw ? 'how the tax was paid, interest and late fee for Table 9 (yearly GSTR-3B summary)' : ''].filter(Boolean);
+  b.innerHTML = '<div class="card-title">From the GST software <span class="badge">' + esc(G.name) + '</span></div>' +
+    (C.GSW ? '<p class="hint">FY ' + esc(C.fy) + ': ' + (C.GSW.got.length ? 'used for ' + esc(C.GSW.got.join(', ')) : 'compared with the portal copies, which are used') + '. ' + C.GSW.months.length + ' of 12 months of GSTR-3B' + (C.GSW.ok ? ', and GSTR-1 agrees with GSTR-3B in every month' : '') + '.</p>' : '') +
+    (C.NXW ? '<p class="hint">FY ' + esc(C.NXW.fy) + ': for Tables 8C and 10 to 14 only. The report has no filing dates, so see on the portal that each return up to October was filed by 30 November ' + esc(C.NXW.fy.slice(0, 4)) + ' (sections 16(4), 37(3) and 39(9)).</p>' : '') +
+    (need.length ? '<p class="hint"><b>Still needed from the portal:</b> ' + esc(need.join('; ')) + '.</p>' : '') +
+    (own ? '' : '<div class="row" style="align-items:center"><label for="gswG">GSTIN (not in the report)</label><input id="gswG" class="mono" maxlength="15" autocomplete="off" spellcheck="false" style="width:190px" value="' + esc(C.gstin || '') + '"><button class="sm' + (C.gstin ? '' : ' p') + '" id="gswGs">' + (C.gstin ? 'Change' : 'Save') + '</button></div>');
+  const s = $('gswGs'); if (s) s.onclick = () => { const g = $('gswG').value.toUpperCase().replace(/\s/g, ''); if (!gstinOk(g)) return notify('This GSTIN is not right. Check the 15 characters.', 5000); if (g === C.gstin) return;
+    const m = LS.get(GSW_G, {}) || {}; m[gswNorm(G.name)] = g; LS.set(GSW_G, m); const k0 = C.key, u0 = LS.get(userKey(C), null); let C2 = C;
+    if (C._recs) { C2 = buildClient(C._recs, C.folder); C2._recs = C._recs; } else { C.gstin = g; C.key = g + '|' + C.fy; }
+    if (u0 && !LS.get(userKey(C2), null)) LS.set(userKey(C2), u0);
+    if (C2 !== C) { loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); } delete APP.clients[k0]; APP.clients[C2.key] = C2; APP.order = APP.order.map(k => k === k0 ? C2.key : k); if (APP.year) APP.year = APP.year.map(k => k === k0 ? C2.key : k);
+    openClient(C2.key); notify('GSTIN saved. It is remembered for ' + G.name + ' on this PC.', 5000); };
+}
+{ const ra = renderAll; renderAll = function () { const r = ra.apply(this, arguments); try { renderGswIn(); } catch (e) { console.error(e); } return r; }; }
+
+/* Tables 10 and 11 from the documents ticked. A figure typed in 10 or 11 wins over the ticks. */
+const NXS_NOTE = 'From next year\'s GSTR-1, ticked by you';
+const nxsMine = (C, k) => String(((C.adj || {})[k] || {}).note || '').startsWith(NXS_NOTE);
+const nxsTyped = C => ['10', '11'].filter(k => { const a = (C.adj || {})[k] || {}; return !nxsMine(C, k) && GSW_V.some(h => +a[h]); });
+function nxsApply(C) {
+  const t = (C.choices && C.choices.nxs) || {}, T = { 10: gswZ(), 11: gswZ() }, n = { 10: 0, 11: 0 }, typed = nxsTyped(C);
+  ((C.NXW || {}).docs || []).filter(x => t[x.key] && x.can && !x.late).forEach(x => { const k = x.sg > 0 ? 10 : 11; n[k]++; gswAdd(T[k], x.o); });
+  C.adj = C.adj || {}; ['10', '11'].forEach(k => { if (typed.length || !n[k]) { if (nxsMine(C, k)) delete C.adj[k]; return; } C.adj[k] = Object.assign({}, T[k], { note: NXS_NOTE + ': ' + n[k] + ' document' + (n[k] > 1 ? 's' : '') }); });
+  return typed;
+}
+function nxsHtml(C) {
+  const W = C && C.NXW; if (!W) return ''; const t = (C.choices && C.choices.nxs) || {}, y1 = +C.fy.slice(0, 4) + 1, typed = nxsTyped(C);
+  let h = '<div class="card" id="nxsCard"><div class="card-title">Next year\'s GSTR-1: sales documents of this year <span class="badge">' + W.docs.length + ' found</span></div><p class="drc-why">Sales of FY ' + esc(C.fy) + ' added, changed or reduced in GSTR-1 of April to October ' + y1 + ', filed by 30 November ' + y1 + ', go in Table 10 (added) or Table 11 (reduced): FORM GSTR-9, instructions to Tables 10 and 11; sections 34(2) and 37(3). Nothing is ticked for you.</p>';
+  if (W.unread.length) h += '<div class="alert warn">Not read, layout not known: ' + esc(W.unread.join(', ')) + '. Look at these on the portal.</div>';
+  if (!W.docs.length) return h + '<div class="alert ok">No invoice, note or amendment of FY ' + esc(C.fy) + ' is in the GSTR-1 of ' + esc(W.months.join(', ')) + '.</div></div>';
+  h += '<div class="scroll"><table class="nx-t"><thead><tr><th class="l">Take it</th><th class="l">Document</th><th class="l">Return</th><th>Taxable</th><th>Integrated</th><th>Central</th><th>State/UT</th><th>Table</th></tr></thead><tbody>' + W.docs.map(x => { const ok = x.can && !x.late;
+    return '<tr' + (ok && t[x.key] ? ' class="on"' : '') + '><td class="l">' + (ok ? '<input type="checkbox" data-nxs="' + esc(x.key) + '"' + (t[x.key] ? ' checked' : '') + ' aria-label="Take ' + esc(x.t + ' ' + x.no) + '">' : '<span class="hint">' + (x.late ? 'Too late' : 'Nothing to take') + '</span>') + '</td><td class="l">' + esc(x.t + ' ' + x.no) + (x.name ? ', ' + esc(x.name) : '') + '<small>' + esc(x.why) + '</small></td><td class="l">' + esc(x.m) + ' ' + (gswMon(x.m) > 8 ? y1 + 1 : y1) + '</td>' + ['val', 'igst', 'cgst', 'sgst'].map(k => '<td>' + fmt(x.o[k]) + '</td>').join('') + '<td>' + (x.can ? (x.sg > 0 ? '10' : '11') : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  return h + (typed.length ? '<div class="alert warn">Your own figure in Table ' + typed.join(' and ') + ' is used, so the ticks fill nothing. Clear it to use the ticks.</div>' : '') + '</div>';
+}
+{ const rg = renderG9; renderG9 = function () { rg.apply(this, arguments); try { const C = APP.clients[APP.cur], at = $('t10'); if (!C || !C.NXW || !APP.R) return;
+  const b4 = JSON.stringify([C.adj['10'], C.adj['11']]); nxsApply(C); if (JSON.stringify([C.adj['10'], C.adj['11']]) !== b4) { setTimeout(() => changed('g9'), 0); return; }
+  if (!at) return; const d = document.createElement('div'); d.innerHTML = nxsHtml(C); const card = d.firstChild; at.after(card);
+  card.querySelectorAll('[data-nxs]').forEach(cb => cb.onchange = () => { C.choices = C.choices || {}; const t = C.choices.nxs = Object.assign({}, C.choices.nxs || {}); if (cb.checked) t[cb.dataset.nxs] = 1; else delete t[cb.dataset.nxs]; if (!Object.keys(t).length) delete C.choices.nxs; if (nxsApply(C).length) notify('Your own figure in Table 10 or 11 is used; the ticks fill nothing.', 6000); changed('g9'); }); } catch (e) { console.error(e); } }; }
+{ const rc = recompute; recompute = function () { const R = rc.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (!C || !R || !R.checks) return R;
+  if (C.HSN && C.HSN.via === 'gsw') { R.checks = R.checks.filter(c => c.id !== 'h-mon'); const h = R.checks.find(c => c.id === 'h-tot'); if (h) h.detail = h.detail.replace(/ HSN report has no lines for.*$/, ''); } // the HSN line made on reading compares each month with its own invoices
+  // the report gives the tax payable, not how it was paid: one line instead of a false "pay by DRC-03"
+  if (C.G3 && C.G3.gsw) { const T = C.t9adj || {}, no = ['9A', '9B', '9C', '9D'].filter(k => { const o = (R.t9 || {})[k]; return o && o.payable > 0 && !['cash', 'igst', 'cgst', 'sgst', 'cess'].some(h => +((T[k] || {})[h])); });
+    if (no.length) { R.checks = R.checks.filter(c => !no.some(k => c.id === 't9-' + k)); R.checks.push({ tab: 2, sev: 'fix', id: 't9-gsw', title: 'Table 9: how the tax was paid is not known yet', detail: 'The GST software\'s report gives the tax payable, not the part paid in cash and the part from credit, nor interest and late fee.', action: 'Load the yearly GSTR-3B summary (PDF) from the portal: GSTR-9, Prepare online, Download GSTR-3B summary. Or open each row of Table 9 and type what was paid.', ref: { tg: '9', p: 89 } }); } }
+  if (C.GSW && (C.GSW.rc || []).length) { const q = R.checks.find(c => c.id === 'r-itc'); if (q) q.detail += ' Month: ' + C.GSW.rc.join('. ') + '.'; }
+  const x = R.checks.find(c => c.id === 'b-8c'); if (x && (C.NX2B || []).length && C.NX2B.every(m => m.a)) { x.title = x.title.replace('GSTR-2B loaded', 'GSTR-2A read from the GST software'); x.action = x.action.replace('Load the other months', 'Load GSTR-2B of the other months'); }
+  const t = (C.choices || {}).nxs || {}, open = ((C.NXW || {}).docs || []).filter(d => d.can && !d.late && !t[d.key]); if (open.length && !nxsTyped(C).length) R.checks.push({ tab: 2, sev: 'check', id: 'nx-sales', title: open.length + ' sales document' + (open.length > 1 ? 's' : '') + ' in next year\'s GSTR-1 may belong to this year', detail: open.map(d => d.t + ' ' + d.no + ' (' + d.m + ' return), value ₹' + fmt(d.o.val) + ', tax ₹' + fmt(YRGSW_H.reduce((s, h) => s + d.o[h], 0)) + '. ' + d.why).join('; ') + '.', action: 'GSTR-9 tab, card under Tables 10 to 13: tick the ones of this year.', amt: null, ref: null });
+  } catch (e) { console.error(e); } return R; }; }
+
 /* ---------- Next year's GSTR-3B: only the returns that can hold something of this year ----------
    Credit of the year can be taken, and its sales corrected, only in returns filed by 30 November after the year
    (sections 16(4), 37(3) and 39(9) of the CGST Act): GSTR-3B of April to October. The rest is left out. */
@@ -33287,7 +33491,7 @@ function renderNx3() {
   const n = [0, 1, 2, 3, 4, 5, 6].filter(i => got[i]).length, late = nx3Late(C), out = (C.files || []).filter(f => /^Left out: /.test(f.note || ''));
   box.innerHTML = '<div class="card-title">Next year\'s GSTR-3B, April to October ' + y + ' <span class="badge">' + n + ' of 7 months</span><button class="sm' + (n < 7 ? ' p' : '') + '" id="nx3Add" style="margin-left:auto">Add returns</button></div>' +
     '<p class="hint">For Tables 8C and 10 to 14. Only returns filed by 30 November ' + y + ' count (sections 16(4) and 39(9)); any other return is left out by itself. These never change the figures of FY ' + esc(C.fy) + '.</p>' +
-    '<div class="nx3">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<div class="' + (got[i] ? 'in' : '') + '"><b>' + esc(MONTHS[i]) + '</b>' + (got[i] ? 'Added' + (got[i].on ? '<br>filed ' + nx3Date(got[i].on) : '') : 'Not added') + '</div>').join('') + '</div>' +
+    '<div class="nx3">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<div class="' + (got[i] ? 'in' : '') + '"><b>' + esc(MONTHS[i]) + '</b>' + (got[i] ? 'Added' + (got[i].on ? '<br>filed ' + nx3Date(got[i].on) : got[i].gsw ? '<br>filing date not in the file' : '') : 'Not added') + '</div>').join('') + '</div>' +
     (late.length ? '<div class="alert warn"><b>Tax of FY ' + esc(C.fy) + ' declared in next year\'s returns</b><small>' + late.map(x => esc(x.b.per) + ' in the ' + esc(x.g.period) + ' return: ' + nx3Txt(x.b)).join('; ') + '. See Tables 10, 11 and 14.</small></div>' : n === 7 ? '<div class="alert ok"><b>None of the seven returns shows tax of FY ' + esc(C.fy) + '</b><small>Going by the month-wise breakup printed in each return. Credit claimed late (8C and 13) is not visible in GSTR-3B: next year\'s GSTR-2B or the books show it.</small></div>' : '') +
     (out.length ? '<p class="hint">Not needed: ' + out.map(f => esc(f.name) + ', ' + esc(f.note.slice(10))).join(' ') + '</p>' : '');
   $('nx3Add').onclick = () => $('pickNx').click();
