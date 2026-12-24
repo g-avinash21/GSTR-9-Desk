@@ -16,3 +16,6 @@ test('the helper inside the page is the one in auto/', () => {
   const k = JSON.parse(S.match(/<script[^>]*id="autoKit"[^>]*>([\s\S]*?)<\/script>/)[1]);
   Object.keys(k).forEach(n => assert.ok(Buffer.from(k[n], 'base64').equals(fs.readFileSync(path.join(__dirname, '..', 'auto', n))), n));
 });
+test('the gliding highlight shares no name with the glossary words', () => {
+  assert.ok(!/position: absolute[^}]*}/.test((S.match(/^\.gl \{[^}]*}/gm) || []).join(''))); assert.equal((S.match(/^\.gl \{/gm) || []).length, 1); assert.ok(!/class="[^"]*seg[^"]*"[^>]* data-gl=/.test(S));
+});

@@ -1391,10 +1391,10 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
 .gsw input[type=checkbox] { width: 18px; height: 18px; }
 .gsw .gsw-v { white-space: nowrap; }
 /* Movement: one highlight glides behind the pressed item; choices are words in one thin box */
-.gl { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 0; border-radius: 7px; background: var(--acc); }
-.gl.mv { transition: transform .2s cubic-bezier(.2,0,0,1), width .2s cubic-bezier(.2,0,0,1), height .2s cubic-bezier(.2,0,0,1); }
-.side > .gl { border-radius: 10px; }
-[data-theme="dark"] .side > .gl { background: var(--acc-edge); }
+.glide-pill { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 0; border-radius: 7px; background: var(--acc); }
+.glide-pill.mv { transition: transform .2s cubic-bezier(.2,0,0,1), width .2s cubic-bezier(.2,0,0,1), height .2s cubic-bezier(.2,0,0,1); }
+.side > .glide-pill { border-radius: 10px; }
+[data-theme="dark"] .side > .glide-pill { background: var(--acc-edge); }
 .side .tab { position: relative; z-index: 1; }
 .side.glide .tab.on, .side.glide .tab.on:hover { background: none !important; }
 .seg { position: relative; display: inline-flex !important; gap: 0 !important; padding: 3px !important; border: 1px solid var(--line) !important; border-radius: 10px !important; background: var(--line2) !important; max-width: 100%; box-sizing: border-box; }
@@ -1402,16 +1402,16 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
 .seg button:hover { color: var(--ink) !important; }
 #partNav .seg button.sm.on, #chkFilter.seg button.on, #partNav .seg button.sm.on:hover, #chkFilter.seg button.on:hover { background: var(--acc) !important; color: var(--on-acc) !important; }
 .modesw.seg button.on, .modesw.seg button.on:hover, #themeBtn button.on, .seg.sel2 button.on { background: var(--card) !important; color: var(--acc) !important; }
-.modesw.seg .gl, #themeBtn .gl, .seg.sel2 .gl { background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .14); }
+.modesw.seg .glide-pill, #themeBtn .glide-pill, .seg.sel2 .glide-pill { background: var(--card); box-shadow: 0 1px 2px rgba(15, 23, 42, .14); }
 .seg.glide button.on, .seg.glide button.on:hover { background: none !important; box-shadow: none !important; }
 .seg button:focus-visible { outline: 2px solid var(--acc); outline-offset: -1px; }
 /* on the dark sidebar the control wears the sidebar's colours, in both themes */
 .side #themeBtn.seg { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.12) !important; }
 .side #themeBtn button { color: #94A3B8 !important; } .side #themeBtn button:hover, .side #themeBtn button.on { color: #fff !important; }
-.side #themeBtn button.on, .side #themeBtn .gl { background: var(--acc) !important; box-shadow: none; } [data-theme="dark"] .side #themeBtn .gl, [data-theme="dark"] .side #themeBtn:not(.glide) button.on { background: var(--acc-edge) !important; } .side #themeBtn.glide button.on { background: none !important; }
+.side #themeBtn button.on, .side #themeBtn .glide-pill { background: var(--acc) !important; box-shadow: none; } [data-theme="dark"] .side #themeBtn .glide-pill, [data-theme="dark"] .side #themeBtn:not(.glide) button.on { background: var(--acc-edge) !important; } .side #themeBtn.glide button.on { background: none !important; }
 .side #themeBtn button:focus-visible { outline-color: #fff; }
 .side .concept { padding-left: 0; margin-left: 0; text-indent: 0; }
-.side .live { white-space: nowrap; font-size: 11.5px; letter-spacing: 0; }
+.side .live { white-space: nowrap; font-size: 11px; letter-spacing: -.01em; }
 #themeBtn { display: flex !important; width: 100%; } #themeBtn button { flex: 1; padding: 5px 8px; font-size: 12.5px; }
 .sgl { display: flex; align-items: center; gap: 10px; }
 .sgw { position: relative; display: inline-flex; flex: none; }
@@ -1422,8 +1422,9 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
 .sgw > input:checked + .sgf::before { transform: translateX(100%); }
 .sgw > input:not(:checked) + .sgf > span:first-child, .sgw > input:checked + .sgf > span:last-child { color: var(--acc); }
 .sgw > input:focus-visible + .sgf { outline: 2px solid var(--acc); outline-offset: 1px; }
-@media (prefers-reduced-motion: reduce) { .gl.mv, .sgf::before, .seg button { transition: none !important; } }
-@media print { .gl { display: none; } }
+@media (prefers-reduced-motion: reduce) { .glide-pill.mv, .sgf::before, .seg button { transition: none !important; } }
+@media print { .glide-pill { display: none; } }
+table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini { font-weight: 400; margin-top: 5px; }
 /* where the client folders are kept */
 .fold { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--line2); font-size: 13px; }
 .fold code { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
@@ -1459,11 +1460,11 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 24 Dec 2026, 9:43 am IST</span>
+        <span class="cd-date">Last updated 24 Dec 2026, 10:04 am IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
-      <div id="themeBtn" class="seg" data-gl="theme" role="group" aria-label="Theme"><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></div>
+      <div id="themeBtn" class="seg" data-glide="theme" role="group" aria-label="Theme"><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></div>
     </div>
   </aside>
   <div class="main">
@@ -1499,7 +1500,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
     <!-- 1 FILES -->
     <section id="p1" class="page">
       <div class="card auto-card">
-        <div class="card-title">Get the files <span class="modesw seg" data-gl="mode" role="group" aria-label="How files are brought in"><button id="modeAuto" class="on">Auto</button><button id="modeManual">Manual</button></span></div>
+        <div class="card-title">Get the files <span class="modesw seg" data-glide="mode" role="group" aria-label="How files are brought in"><button id="modeAuto" class="on">Auto</button><button id="modeManual">Manual</button></span></div>
         <div id="autoBox"></div>
       </div>
       <div class="card">
@@ -1556,7 +1557,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
     <section id="p2" class="page hide">
       <div class="card sticky-sub no-print">
         <div class="row parts" id="partNav">
-          <span class="seg" data-gl="part" role="group" aria-label="Part of GSTR-9"><button class="sm on" data-part="all">All tables</button>
+          <span class="seg" data-glide="part" role="group" aria-label="Part of GSTR-9"><button class="sm on" data-part="all">All tables</button>
           <button class="sm" data-part="II">Pt II · 4, 5</button>
           <button class="sm" data-part="III">Pt III · 6, 7, 8</button>
           <button class="sm" data-part="IV">Pt IV · 9</button>
@@ -1571,7 +1572,7 @@ body.gm-open:not(.gm-min) .topbar .ref-btn, body.gm-open:not(.gm-min) #btnOpen, 
     <!-- 3 CHECKS -->
     <section id="p3" class="page hide">
       <div class="card">
-        <div class="hero"><div class="ring" id="chkRing"></div><div><p class="hero-label">Before filing</p><div class="big" id="chkHero">No client open</div><div class="hint" id="chkSub"></div><div class="filters seg" id="chkFilter" data-gl="chk" role="group" aria-label="Which checks"><button class="sm on" data-f="all">All</button><button class="sm" data-f="fix">Fix</button><button class="sm" data-f="check">Check</button><button class="sm" data-f="info">Info</button></div></div></div>
+        <div class="hero"><div class="ring" id="chkRing"></div><div><p class="hero-label">Before filing</p><div class="big" id="chkHero">No client open</div><div class="hint" id="chkSub"></div><div class="filters seg" id="chkFilter" data-glide="chk" role="group" aria-label="Which checks"><button class="sm on" data-f="all">All</button><button class="sm" data-f="fix">Fix</button><button class="sm" data-f="check">Check</button><button class="sm" data-f="info">Info</button></div></div></div>
         <div id="chkList"></div>
       </div>
     </section>
@@ -26288,7 +26289,7 @@ function default9Rows(S, rows) {
     Object.keys(by).map(Number).sort((a, b) => a - b).forEach(r => {
       const k = String(r === 0.1 ? '0.1' : r), t = by[r] * r / 100, i = R2(t * igShare), half = R2((t - t * igShare) / 2);
       const est = igShare > 0.0001 && igShare < 0.9999;
-      out.push({ desc: RATES9.some(x => x[0] === k) ? k : 'Others', val: R2(by[r]), cgst: half, sgst: half, igst: i, cess: 0, est, from: 'Sales ledgers @' + r + '% (nearer to Table 4 than the HSN summary, which has ' + (hsPos / tv4 * 100).toFixed(1) + '% of it)' + (est ? '; IGST / CGST+SGST split estimated from Table 4\'s IGST share' : '') });
+      out.push({ desc: RATES9.some(x => x[0] === k) ? k : 'Others', val: R2(by[r]), cgst: half, sgst: half, igst: i, cess: 0, est, led: (hsPos / tv4 * 100).toFixed(1), from: 'Sales ledgers @' + r + '%' + (est ? '; IGST / CGST+SGST split estimated from Table 4\'s IGST share' : '') });
     });
   } else if (hs) Object.values(hs.byRate).filter(b => b.rate > 0).sort((a, b) => a.rate - b.rate).forEach(b => {
     const k = String(b.rate === 0.1 ? '0.1' : b.rate);
@@ -27795,7 +27796,7 @@ function renderC9() {
     [['A', 'Annual turnover after adjustments (5P)', c.t7.A], ['B', 'Value of exempted, nil rated, non-GST and no-supply turnover (books)', c.t7.B, 0, 1], ['C', 'Zero rated supplies without payment of tax (books)', c.t7.C, 0, 1], ['D', 'Supplies on which tax is paid by the recipient on reverse charge (books)', c.t7.D, 0, 1], ['D1', 'Supplies on which e-commerce operator pays tax u/s 9(5) (books)', c.t7.D1, 0, 1], ['E', 'Taxable turnover as per adjustments (A−B−C−D−D1)', c.t7.E, 1], ['F', 'Taxable turnover as per GSTR-9 (4N − 4G − 4G1 + 10 − 11)', c.t7.F, 1], ['G', 'Unreconciled taxable turnover (F − E)', c.t7.G, 1]].map(([k, l, x, s, ty]) => '<tr' + (s ? ' class="sub"' : '') + '><td>' + k + '</td><td class="nm">' + esc(l) + (ty ? '<small>' + (c.t7.typed && c.t7.typed[k] ? 'Typed from the books.' : 'From GSTR-9 Table 5 (₹' + fmt((c.t7.def || {})[k]) + '). Replace with the books.') + '</small>' : '') + '</td><td class="' + (k === 'G' && Math.abs(x) > 1 ? 'difp' : '') + '">' + (ty ? inp('t7.' + k, (in9.t7 || {})[k], fmt((c.t7.def || {})[k])) : fmt(x)) + '</td></tr>').join('') + '</tbody></table>' + rsnBox('t8', 'Table 8 · Reasons for un-reconciled taxable turnover', in9) + '</div>';
   // Table 9
   const rows9 = c.t9.rows;
-  h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (R.hs ? (R.S.HSN && R.S.HSN.via === 'database' ? 'HSN database loaded. Rows come by rate from the sales ledgers when the HSN lines cover under 95% of Table 4, else from the HSN lines; reverse charge from Table 4G.' : 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.') : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
+  h += '<div class="card"><div class="card-title">Pt III · Table 9 · Rate-wise liability ' + refLink({ tg: '9C', p: 107 }, 'Rate-wise liability') + '<span class="row"><button class="sm" id="c9add">Add rate row</button>' + (in9.t9rows && in9.t9rows.length ? '<button class="sm" id="c9auto">Back to automatic</button>' : '') + '</span></div><p class="hint">' + (c.t9.auto ? (rows9.some(x => x.led) ? 'Rows come by rate from the Tally sales ledgers, which are nearer to Table 4 than the HSN summary (it holds ' + rows9.find(x => x.led).led + '% of Table 4), and reverse charge from Table 4G.' : R.hs ? (R.S.HSN && R.S.HSN.via === 'database' ? 'HSN database loaded. Rows come by rate from the sales ledgers when the HSN lines cover under 95% of Table 4, else from the HSN lines; reverse charge from Table 4G.' : 'Rows come from the Tally HSN summary by rate, and reverse charge from Table 4G.') : 'No HSN summary: one row from Table 4 if it is at a single rate, and reverse charge from Table 4G. Drop the Tally HSN/SAC summary for rate-wise figures.') + ' Edit any cell to take over the rows.' : 'Rows typed by you.') + '</p><div class="scroll"><table class="c9 g9"><thead><tr><th>Rate</th><th>Taxable value</th><th>Central tax</th><th>State / UT tax</th><th>Integrated tax</th><th>Cess</th><th></th></tr></thead><tbody>' +
     rows9.map((r, i) => '<tr><td><select data-r9="' + i + '" data-f="desc">' + GE2.RATES9.map(([d, l]) => '<option value="' + d + '"' + (d === r.desc ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' + (r.from ? '<div class="mini">' + esc(r.from) + '</div>' : '') + '</td>' + ['val', 'cgst', 'sgst', 'igst', 'cess'].map(f => '<td><input type="number" step="0.01" data-r9="' + i + '" data-f="' + f + '" value="' + (r[f] ? R2(r[f]) : '') + '"></td>').join('') + '<td><button class="sm" data-r9del="' + i + '">×</button></td></tr>').join('') +
     '<tr class="sub"><td>P Total</td><td></td><td>' + fmt(c.t9.P.cgst) + '</td><td>' + fmt(c.t9.P.sgst) + '</td><td>' + fmt(c.t9.P.igst) + '</td><td>' + fmt(c.t9.P.cess) + '</td><td></td></tr><tr class="sub"><td>Q GSTR-9 Table 9</td><td></td><td>' + fmt(c.t9.Q.cgst) + '</td><td>' + fmt(c.t9.Q.sgst) + '</td><td>' + fmt(c.t9.Q.igst) + '</td><td>' + fmt(c.t9.Q.cess) + '</td><td></td></tr><tr class="sub"><td>R (Q − P)</td><td></td>' + ['cgst', 'sgst', 'igst', 'cess'].map(x => '<td class="' + (Math.abs(c.t9.R[x]) > 1 ? 'difp' : '') + '">' + fmt(c.t9.R[x]) + '</td>').join('') + '<td></td></tr></tbody></table></div>' + rsnBox('t10', 'Table 10 · Reasons for un-reconciled payment of tax', in9) + '</div>';
   // Table 12
@@ -31021,7 +31022,7 @@ function renderDash1() {
   if (MD) {
     const M = MD.M, k = APP.dashMode === 'tx' ? 'net' : 'sales', val = x => k === 'net' ? x.tax - x.itc : x.sales, vs = M.map(val), mx = Math.max(1, ...vs.map(Math.abs));
     const sel = APP.dashSel != null && M[APP.dashSel] ? APP.dashSel : vs.reduce((b, v, i) => Math.abs(v) > Math.abs(vs[b]) ? i : b, 0);
-    h += '<div class="card dsh-months"><div class="card-title">The year month by month <span class="dsh-src">from ' + esc(MD.from) + '</span><span class="modesw seg" data-gl="dash" role="group" aria-label="What the months show"><button data-dm="sp" class="' + (k === 'sales' ? 'on' : '') + '">Sales</button><button data-dm="tx" class="' + (k === 'net' ? 'on' : '') + '">Tax over credit</button></span></div>' +
+    h += '<div class="card dsh-months"><div class="card-title">The year month by month <span class="dsh-src">from ' + esc(MD.from) + '</span><span class="modesw seg" data-glide="dash" role="group" aria-label="What the months show"><button data-dm="sp" class="' + (k === 'sales' ? 'on' : '') + '">Sales</button><button data-dm="tx" class="' + (k === 'net' ? 'on' : '') + '">Tax over credit</button></span></div>' +
       '<div class="dsh-heat" role="listbox" aria-label="Months">' + M.map((x, i) => { const v = vs[i], s = Math.abs(v) / mx; return '<button role="option" aria-selected="' + (i === sel) + '" data-di="' + i + '" class="' + (i === sel ? 'on' : '') + (v < 0 ? ' neg' : '') + '" style="--h:' + (0.08 + s * 0.92).toFixed(2) + '"><span>' + DSH_M[i] + '</span><b>' + (x.n ? dshAmt(v).replace('₹', '') : '–') + '</b></button>'; }).join('') + '</div><div id="dshMonth">' + dshMonth(M, sel, MD.hasPur) + '</div></div>';
   }
   box.innerHTML = h + hA;
@@ -33299,10 +33300,10 @@ const moveOk = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion:
 const fadeIn = el => { if (el && moveOk() && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: 'ease-out' }); };
 const GLIDE = {}; // where each highlight stood last, so one that is drawn again still glides from its old place
 function glide(box, still) {
-  const key = box.dataset.gl, on = box.querySelector('.tab.on, button.on'), c = getComputedStyle(box);
+  const key = box.dataset.glide, on = box.querySelector('.tab.on, button.on'), c = getComputedStyle(box);
   box.querySelectorAll('button').forEach(b => { const v = b === on ? 'true' : 'false'; if (box.classList.contains('seg') && b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); });
-  if (!on || !on.offsetWidth || !box.offsetWidth) { box.classList.remove('glide'); const p = box.querySelector(':scope > .gl'); if (p) p.style.width = '0px'; if (box.offsetWidth) delete GLIDE[key]; return; }
-  let p = box.querySelector(':scope > .gl'); if (!p) { p = document.createElement('span'); p.className = 'gl'; p.setAttribute('aria-hidden', 'true'); box.appendChild(p); }
+  if (!on || !on.offsetWidth || !box.offsetWidth) { box.classList.remove('glide'); const p = box.querySelector(':scope > .glide-pill'); if (p) p.style.width = '0px'; if (box.offsetWidth) delete GLIDE[key]; return; }
+  let p = box.querySelector(':scope > .glide-pill'); if (!p) { p = document.createElement('span'); p.className = 'glide-pill'; p.setAttribute('aria-hidden', 'true'); box.appendChild(p); }
   const a = box.getBoundingClientRect(), r = on.getBoundingClientRect(), id = on.textContent.replace(/\(\d+\)|\d+$/g, '').trim();
   const to = { x: r.left - a.left - parseFloat(c.borderLeftWidth) + box.scrollLeft, y: r.top - a.top - parseFloat(c.borderTopWidth) + box.scrollTop, w: r.width, h: r.height, id }, was = GLIDE[key];
   const set = q => { p.style.width = q.w + 'px'; p.style.height = q.h + 'px'; p.style.transform = 'translate(' + q.x + 'px,' + q.y + 'px)'; };
@@ -33310,28 +33311,29 @@ function glide(box, still) {
   if (!still && was && was.id !== id && moveOk()) { if (p.style.width === '' || p.style.width === '0px') { p.classList.remove('mv'); set(was); void p.offsetWidth; } p.classList.add('mv'); } else p.classList.remove('mv');
   set(to); box.classList.add('glide'); GLIDE[key] = to;
 }
-const glideAll = still => document.querySelectorAll('[data-gl]').forEach(b => glide(b, still));
-{ const side = document.querySelector('.side'); side.dataset.gl = 'side';
+const glideAll = still => document.querySelectorAll('[data-glide]').forEach(b => glide(b, still));
+{ const side = document.querySelector('.side'); side.dataset.glide = 'side';
   const st = showTab; showTab = function () { const was = APP.tab, r = st.apply(this, arguments); glideAll(); if (APP.tab !== was) fadeIn($('p' + APP.tab)); return r; };
   const rc = renderChecks; renderChecks = function () { const r = rc.apply(this, arguments); glideAll(); return r; };
   const rg = renderG9; renderG9 = function () { const r = rg.apply(this, arguments); pairs($('g9Body')); glideAll(); return r; };
   const rd = renderDash; renderDash = function () { const a = document.activeElement, k = a && a.dataset && a.dataset.dm, r = rd.apply(this, arguments); glideAll(); if (k) { const b = document.querySelector('#dashBody [data-dm="' + k + '"]'); if (b) b.focus({ preventScroll: true }); } return r; };
   const ru = renderAuto; renderAuto = function () { const r = ru.apply(this, arguments); glideAll(); return r; };
   // a drop-down with two answers is shown as the two answers
-  function pairs(root) { root.querySelectorAll('select[data-choice]').forEach(s => { if (s.options.length !== 2 || s._seg) return; s._seg = 1; const g = document.createElement('div'); g.className = 'seg sel2'; g.dataset.gl = 'c-' + s.dataset.choice; g.setAttribute('role', 'group'); g.setAttribute('aria-label', (s.previousElementSibling || {}).textContent || '');
-    [...s.options].forEach(o => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o.text; b.classList.toggle('on', o.selected); b.onclick = () => { if (s.value === o.value) return; s.value = o.value; s.dispatchEvent(new Event('change')); const n = document.querySelector('[data-gl="' + g.dataset.gl + '"] button.on'); if (n) n.focus({ preventScroll: true }); }; g.appendChild(b); }); s.classList.add('hide'); s.after(g); }); }
+  function pairs(root) { root.querySelectorAll('select[data-choice]').forEach(s => { if (s.options.length !== 2 || s._seg) return; s._seg = 1; const g = document.createElement('div'); g.className = 'seg sel2'; g.dataset.glide = 'c-' + s.dataset.choice; g.setAttribute('role', 'group'); g.setAttribute('aria-label', (s.previousElementSibling || {}).textContent || '');
+    [...s.options].forEach(o => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o.text; b.classList.toggle('on', o.selected); b.onclick = () => { if (s.value === o.value) return; s.value = o.value; s.dispatchEvent(new Event('change')); const n = document.querySelector('[data-glide="' + g.dataset.glide + '"] button.on'); if (n) n.focus({ preventScroll: true }); }; g.appendChild(b); }); s.classList.add('hide'); s.after(g); }); }
   document.addEventListener('click', e => {
     const w = e.target.closest && e.target.closest('.sgf > span'); if (w) { const c = w.parentElement.previousElementSibling, i = [...w.parentElement.children].indexOf(w); if (c.checked === !!i) e.preventDefault(); return; }
-    const g = e.target.closest && e.target.closest('.seg'); if (!g) return; glideAll(); if (g.dataset.gl === 'part') fadeIn($('g9Body')); if (g.dataset.gl === 'chk') fadeIn($('chkList')); if (g.dataset.gl === 'mode') fadeIn($('autoBox'));
+    const g = e.target.closest && e.target.closest('.seg'); if (!g) return; glideAll(); if (g.dataset.glide === 'part') fadeIn($('g9Body')); if (g.dataset.glide === 'chk') fadeIn($('chkList')); if (g.dataset.glide === 'mode') fadeIn($('autoBox'));
   });
   // arrow keys move the choice
   document.addEventListener('keydown', e => { if (e.altKey || e.ctrlKey || e.metaKey) return; const d = /^Arrow(Right|Down)$/.test(e.key) ? 1 : /^Arrow(Left|Up)$/.test(e.key) ? -1 : 0; if (!d) return; const t = e.target;
     if (t.matches && t.matches('.sgw > input')) { e.preventDefault(); if (t.checked !== d > 0) t.click(); return; }
-    const g = t.closest && t.closest('.seg'); if (!g || t.tagName !== 'BUTTON') return; e.preventDefault(); const L = [...g.querySelectorAll('button')], k = L[(L.indexOf(t) + d + L.length) % L.length], key = g.dataset.gl, i = L.indexOf(k); k.focus({ preventScroll: true }); k.click(); const g2 = document.querySelector('[data-gl="' + key + '"]'); if (g2 && !g2.contains(document.activeElement)) { const b = g2.querySelectorAll('button')[i]; if (b) b.focus({ preventScroll: true }); } });
+    const g = t.closest && t.closest('.seg'); if (!g || t.tagName !== 'BUTTON') return; e.preventDefault(); const L = [...g.querySelectorAll('button')], k = L[(L.indexOf(t) + d + L.length) % L.length], key = g.dataset.glide, i = L.indexOf(k); k.focus({ preventScroll: true }); k.click(); const g2 = document.querySelector('[data-glide="' + key + '"]'); if (g2 && !g2.contains(document.activeElement)) { const b = g2.querySelectorAll('button')[i]; if (b) b.focus({ preventScroll: true }); } });
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => glideAll(true)); [side, $('partNav'), $('chkFilter'), $('modeAuto').parentNode, $('themeBtn'), $('g9Body')].forEach(x => ro.observe(x)); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => glideAll(true));
 }
 /* the Dashboard's slow sums are worked out while the page is idle, so its first press is quick too */
 { let t = 0; const ra = renderAll; renderAll = function () { const r = ra.apply(this, arguments); clearTimeout(t); t = setTimeout(() => { const C = APP.clients[APP.cur]; if (!C || !APP.R || APP.tab === 9) return; DASHM.on = true; try { dshMonths(C); books2B(C); } catch (e) {} finally { DASHM.on = false; } }, 900); return r; }; }
+
 </script>
 </body></html>
