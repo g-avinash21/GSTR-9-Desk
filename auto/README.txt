@@ -34,23 +34,23 @@ Install once, then forget it
   Do not download the helper again. If it is not running, use the Desktop icon or "Start the helper" in the page.
   The page asks for a new helper only when it really needs one.
 
-Where the files go (no setting needed, on any PC)
-  Every GST portal file you download in Edge is moved by the helper from your Downloads folder into
-    Downloads\FY25-26\GSTR-9\<Client name>      (GSTR-1, GSTR-3B, GSTR-9, Table 8A, HSN ...)
-    Downloads\FY25-26\GSTR-9C\<Client name>     (GSTR-9C files)
-  The year comes from the file name (GSTR3B_<GSTIN>_032026.pdf is FY 2025-26). The client name is the trade
-  name on the returns (or the Tally company, without its year) for that GSTIN; until it is known the folder
-  carries the GSTIN and is renamed by itself later. Files downloaded before the helper was started are sorted
-  when it starts. Only portal-style file names that carry a GSTIN are moved; nothing else in Downloads is touched.
-  To switch this off: put  "sortDownloads": false  in config.json.
+Where the files go (one main folder)
+  Everything is kept in one main folder, one folder for each client and return year:
+    Downloads\GSTR-9 Desk\<Client name>\FY25-26
+  To use another place, press "Change" beside the folder on the Files screen.
+  Only files a GSTR-9 needs are moved there from Downloads, and only for a client you have opened in GSTR-9 Desk:
+  GSTR-1, GSTR-3B, GSTR-9, GSTR-9C, Table 8A and HSN of the year, and the next year's GSTR-3B and GSTR-2B of
+  April to October (section 16(4)). GSTR-2A, other months and other clients stay in Downloads.
+  Older year folders (Downloads\FY25-26\GSTR-9\...) are still read. "Move old folders in" on the Files screen
+  moves them into the main folder: nothing is deleted; files a GSTR-9 does not need go to "Not for GSTR-9".
+  To switch the sorting off: put  "sortDownloads": false  in config.json.
 
 TallyPrime setting (once per PC)
   F1 Help > Settings > Connectivity > Client/Server configuration:
   TallyPrime acts as: Both (or Server), Port: 9000. Keep the client's company open.
 
 Files
-  Downloads are saved under ..\Clients\FY <year>\<company> <GSTIN>\  (change "clientsRoot" by copying
-  config.sample.json to config.json). Logs and screenshots of any step that needed you: auto\logs.
+  Logs and screenshots of any step that needed you: auto\logs.
   Each run opens a fresh private Edge window: no cookies or tabs from another client carry over.
 
 Check the setup:  "GSTR-9 Desk Auto.bat" doctor

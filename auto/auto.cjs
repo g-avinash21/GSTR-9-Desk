@@ -10,17 +10,17 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '1.9.9'
+const VERSION = '2.0.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
-const PROTO = 9;
+const PROTO = 10;
 const HERE = __dirname;
 
 /* ---------- settings (auto/config.json overrides) ---------- */
 const DEF = {
   port: 8765,
   tally: 'http://127.0.0.1:9000',
-  clientsRoot: '', // empty: the Windows Downloads folder of whoever runs it (see downloadsDir)
+  clientsRoot: '', // the one main folder; empty = "GSTR-9 Desk" inside the Windows Downloads folder. The page can change it
   sortDownloads: true,
   channel: 'msedge',
   portal: {
@@ -59,7 +59,7 @@ function downloadsDir() {
 }
 const CFG = loadConfig();
 const DL_DIR = downloadsDir(); // where Edge saves; the portal files are sorted from here
-if (!CFG.clientsRoot) CFG.clientsRoot = DL_DIR;
+if (!CFG.clientsRoot) CFG.clientsRoot = path.join(DL_DIR, 'GSTR-9 Desk');
 const LOGDIR = path.join(HERE, 'logs'); fs.mkdirSync(LOGDIR, { recursive: true });
 const logFile = path.join(LOGDIR, 'auto_' + new Date().toISOString().slice(0, 10) + '.log');
 function log(...a) { const line = new Date().toISOString() + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); fs.appendFileSync(logFile, line + '\n'); console.log(line); }
@@ -78,7 +78,7 @@ function inPeriod(rows, i, from, to, st) {
 const fyRange = fy => { const y = +String(fy).slice(0, 4); return { from: y + '0401', to: (y + 1) + '0331', fromTxt: '1-Apr-' + y, toTxt: '31-Mar-' + (y + 1) }; };
 const safeName = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Client';
 /* one name per GSTIN, kept in names.json: the first real name heard (the page's trade name, a Tally company, a run).
-   The folder is that name alone, as the person asked: <Downloads>\FY25-26\GSTR-9\Sharma Traders */
+   Every client has one folder in the main folder, and a folder for each return year in it: GSTR-9 Desk\Sharma Traders\FY25-26 */
 const NAMES_FILE = path.join(HERE, 'names.json');
 let NAMES = {}; try { NAMES = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch (e) {}
 const cleanCo = n => String(n || '').replace(/^The company open in Tally now\s*\((.*)\)$/i, '$1').replace(/[\s\-–(]*(F\.?Y\.?\s*)?20\d{2}\s*[-–/]\s*(20)?\d{2}\)?\s*$/i, '').replace(/\s+/g, ' ').trim();
@@ -91,11 +91,11 @@ function learnName(gstin, name, strong) {
   NAMES[gstin] = { name: nm, weak: !strong };
   try { fs.writeFileSync(NAMES_FILE, JSON.stringify(NAMES, null, 2)); } catch (e) {}
   // folders made under the GSTIN (or a weaker name) before the name was known take the name now
-  try { for (const fyd of fs.readdirSync(CFG.clientsRoot).filter(n => /^FY\d{2}-\d{2}$/.test(n))) for (const kind of ['GSTR-9', 'GSTR-9C']) for (const from of [gstin, old].filter(Boolean)) {
-    const a = path.join(CFG.clientsRoot, fyd, kind, from), b = path.join(CFG.clientsRoot, fyd, kind, nm);
-    if (a !== b && fs.existsSync(a)) { if (!fs.existsSync(b)) fs.renameSync(a, b); else { for (const f of fs.readdirSync(a)) moveInto(path.join(a, f), b); try { fs.rmdirSync(a); } catch (e) {} } log('folder', a, '->', b); }
-  } } catch (e) {}
+  const take = (a, b) => { if (a === b || !fs.existsSync(a)) return; if (!fs.existsSync(b)) fs.renameSync(a, b); else mergeInto(a, b); log('folder', a, '->', b); };
+  try { for (const from of [gstin, old].filter(Boolean)) { take(path.join(CFG.clientsRoot, from), path.join(CFG.clientsRoot, nm)); oldYears().forEach(y => ['GSTR-9', 'GSTR-9C'].forEach(k => take(path.join(DL_DIR, y, k, from), path.join(DL_DIR, y, k, nm)))); } } catch (e) {}
 }
+// everything of one folder into another; nothing is overwritten and only an empty folder is removed
+function mergeInto(a, b) { for (const f of fs.readdirSync(a)) { const x = path.join(a, f); if (fs.statSync(x).isDirectory()) mergeInto(x, path.join(b, f)); else moveInto(x, b); } try { fs.rmdirSync(a); } catch (e) {} }
 function folderName(gstin) {
   gstin = String(gstin || '').toUpperCase(); const n = NAMES[gstin] && NAMES[gstin].name; if (!n) return gstin || 'Client';
   // two GSTINs under one name (same business, two States): the second keeps its GSTIN in the folder name
@@ -110,23 +110,50 @@ function moveInto(src, dir) {
   try { fs.renameSync(src, dst); } catch (e) { fs.copyFileSync(src, dst); fs.unlinkSync(src); }
   return dst;
 }
-function clientDir(name, gstin, fy, kind) {
-  learnName(gstin, name, false);
-  const d = path.join(CFG.clientsRoot, fyShort(fy), kind || 'GSTR-9', gstin ? folderName(gstin) : safeName(cleanCo(name)));
+// up to helper 1.9.9 the files went to <Downloads>\FY25-26\GSTR-9\<client>: still read from there until they are moved in
+const oldYears = () => { try { return fs.readdirSync(DL_DIR).filter(n => /^FY\d{2}-\d{2}$/.test(n) && fs.existsSync(path.join(DL_DIR, n, 'GSTR-9')) || /^FY\d{2}-\d{2}$/.test(n) && fs.existsSync(path.join(DL_DIR, n, 'GSTR-9C'))); } catch (e) { return []; } };
+function clientDir(name, gstin, fy) {
+  learnName(gstin, name, false); markActive(gstin, fy);
+  const who = gstin ? folderName(gstin) : safeName(cleanCo(name)), d = path.join(CFG.clientsRoot, who, fyShort(fy)), was = path.join(DL_DIR, fyShort(fy), 'GSTR-9', who);
+  if (!fs.existsSync(d) && fs.existsSync(was)) return was;
   fs.mkdirSync(d, { recursive: true }); return d;
 }
+// the return years being prepared for a GSTIN, last one first: only their files are sorted
+function markActive(gstin, fy) {
+  gstin = String(gstin || '').toUpperCase(); if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(gstin) || !/^\d{4}-\d{2}$/.test(fy || '')) return;
+  const n = NAMES[gstin] = NAMES[gstin] || { name: gstin, weak: true }, l = n.fys || []; if (l[0] === fy) return;
+  n.fys = [fy].concat(l.filter(x => x !== fy)); try { fs.writeFileSync(NAMES_FILE, JSON.stringify(NAMES, null, 2)); } catch (e) {}
+}
 /* ---------- portal downloads sorted by themselves ----------
-   Every file the GST portal names with a GSTIN (GSTR1and1A_<GSTIN>_032026.pdf, GSTR3B_..., GSTR9_..., R9_8A_<GSTIN>_1.zip,
-   GSTR-9C ..., <GSTIN>_..._R9C_Output_JSON.json and the like) is moved from Downloads into
-   <Downloads>\FY25-26\GSTR-9\<client> or ...\GSTR-9C\<client>, whenever it was downloaded: before a run, during one, or with the
-   helper closed (it sorts what is waiting when it starts). Only files with a GSTIN in the name are touched; a file still downloading
-   (.crdownload, or still growing) is left until it is complete. */
+   Only what a GSTR-9 needs, and only for a client opened in GSTR-9 Desk (or read or run by this helper):
+     of the return year    GSTR-1, GSTR-3B, GSTR-9, GSTR-9C, Table 8A, HSN (Table 17)
+     of the next year      GSTR-3B and GSTR-2B of April to October (section 16(4): returns filed by 30 November)
+   All of it goes to <main folder>\<client>\FY25-26, the year of the GSTR-9. GSTR-2A, IMS, other months and other clients stay
+   in Downloads untouched. A file still downloading (.crdownload, or still growing) is left until it is complete. */
+function portalFile(n) {
+  const N = n.toUpperCase(), g = (N.match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [])[0]; if (!g) return null;
+  if (!/^(GSTR|R\d|RET|RETURNS|HSN|\d{2}[A-Z]{5}\d{4}|(0[1-9]|1[0-2])20\d{2}_)/.test(N)) return null; // portal-style names only
+  const r = N.replace(g, '#');
+  const kind = /GSTR-?9C|R9C/.test(r) ? '9C' : /GSTR-?9|(^|[_#])R9(_|$)/.test(r) ? '9' : /GSTR-?3B|_R3B/.test(r) ? '3B' : /GSTR-?2B|_R2B/.test(r) ? '2B' : /GSTR-?2A|_R2A/.test(r) ? '2A' : /GSTR-?1|_R1(_|\b)/.test(r) ? '1' : /HSN/.test(r) ? '9' : '';
+  const p = n.match(/^(0[1-9]|1[0-2])(20\d{2})_/) || n.match(/_(0[1-9]|1[0-2])(20\d{2})(?!\d)/);
+  return { g, kind, month: p ? +p[1] : 0, fy: fyOfName(n) };
+}
+const nextFy = fy => { const y = +fy.slice(0, 4) + 1; return y + '-' + String(y + 1).slice(2); };
+// the return year a file belongs to, or '' when no GSTR-9 being prepared needs it
+function returnYearOf(f) {
+  const act = (NAMES[f.g] && NAMES[f.g].fys) || []; if (!act.length || !f.kind || f.kind === '2A') return '';
+  if (f.kind === '9' || f.kind === '9C') return f.fy ? (act.includes(f.fy) ? f.fy : act.find(a => nextFy(f.fy) === a) || '') : act[0]; // last year's GSTR-9 is used too
+  if (!f.fy) return '';
+  if (f.kind !== '2B' && act.includes(f.fy)) return f.fy;
+  if ((f.kind === '3B' || f.kind === '2B') && f.month >= 4 && f.month <= 10) return act.find(a => nextFy(a) === f.fy) || '';
+  return '';
+}
 function fyOfName(n) {
+  const q = n.match(/^(0[1-9]|1[0-2])(20\d{2})_/); if (q) { const s = +q[1] >= 4 ? +q[2] : +q[2] - 1; return s + '-' + String(s + 1).slice(2); } // 052026_<GSTIN>_GSTR2B_...
   const fy = n.match(/FY\s*(20\d{2})\s*-\s*(\d{2})/i); if (fy) return fy[1] + '-' + fy[2];
   const p = n.match(/_(0[1-9]|1[0-2])(20\d{2})(?!\d)/); if (p) { const m = +p[1], y = +p[2]; const s = m >= 4 ? y : y - 1; return s + '-' + String(s + 1).slice(2); }
   return '';
 }
-function fyNow() { const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1; const s = m >= 4 ? y - 1 : y - 2; return s + '-' + String(s + 1).slice(2); } // the annual return being prepared
 const SEEN = {};
 // a file seen for the first time is normally left for one more look (it may still be growing); a run asking for its files
 // right now does not wait three seconds: sizes are taken twice, a moment apart
@@ -137,14 +164,11 @@ function sortDownloads() {
   let names = []; try { names = fs.readdirSync(dl); } catch (e) { return moved; }
   for (const n of names) {
     if (!/\.(pdf|xlsx|xls|zip|json|csv)$/i.test(n) || /\.crdownload$|\.tmp$|^~\$/i.test(n)) continue;
-    const g = (n.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/) || [])[0]; if (!g) continue;
-    if (!/^(GSTR|R\d|RET|returns|HSN|IMS|\d{2}[A-Z]{5}\d{4})/i.test(n)) continue; // portal-style names only; a person's own file that mentions a GSTIN stays put
+    const p = portalFile(n), fy = p && returnYearOf(p); if (!fy) continue;
     const f = path.join(dl, n); let st; try { st = fs.statSync(f); } catch (e) { continue; } if (!st.isFile()) continue;
     // complete only when the size has not changed since the last look
     const key = n + '|' + st.size; if (SEEN[n] !== key) { SEEN[n] = key; continue; }
-    const fy = fyOfName(n) || (ACTIVE_FY[g]) || fyNow();
-    const kind = /9C|R9C/i.test(n) ? 'GSTR-9C' : 'GSTR-9';
-    try { const to = moveInto(f, path.join(CFG.clientsRoot, fyShort(fy), kind, folderName(g))); delete SEEN[n]; moved.push(to); log('sorted', n, '->', to); } catch (e) { log('could not sort', n, e.message); }
+    try { const to = moveInto(f, clientDir('', p.g, fy)); delete SEEN[n]; moved.push(to); log('sorted', n, '->', to); } catch (e) { log('could not sort', n, e.message); }
   }
   return moved;
 }
@@ -165,7 +189,45 @@ function binOldKits() {
 // a minute after start (the installer window has closed by then), and again every half hour
 setTimeout(() => { try { binOldKits(); } catch (e) {} }, 60000).unref();
 setInterval(() => { try { binOldKits(); } catch (e) {} }, 30 * 60000).unref();
-const ACTIVE_FY = {}; // the year of the run in progress for a GSTIN: files whose name carries no period (the 8A zip) go there
+/* the old year folders in Downloads (FY25-26\GSTR-9\<client>) moved into the main folder, when the person asks for it. What a
+   GSTR-9 needs goes to the client's year; what the old sorting had picked up by mistake goes to "Not for GSTR-9". Files are only
+   moved: nothing is overwritten or deleted, and only a folder left empty is removed. */
+// a folder the page may name: inside the main folder, or an old year folder in Downloads
+const ownFolder = d => { const x = path.resolve(d) + path.sep; return x.startsWith(path.resolve(CFG.clientsRoot) + path.sep) || (x.startsWith(path.resolve(DL_DIR) + path.sep) && /^FY\d{2}-\d{2}$/.test(path.relative(path.resolve(DL_DIR), x).split(path.sep)[0])); };
+const isDir = d => { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } };
+function oldFolders() { return oldYears().flatMap(y => ['GSTR-9', 'GSTR-9C'].flatMap(k => { const d = path.join(DL_DIR, y, k); return isDir(d) ? fs.readdirSync(d).filter(n => isDir(path.join(d, n))).map(n => ({ y, k, n, d: path.join(d, n) })) : []; })); }
+function tidyOld() {
+  const out = { moved: 0, other: 0, folders: 0, errors: [] }, walk = d => fs.readdirSync(d).flatMap(n => { const f = path.join(d, n); return isDir(f) ? walk(f) : [f]; });
+  const short = fy => fyShort(fy), long = y => '20' + y.slice(2, 4) + '-' + y.slice(5, 7), prev = y => { const a = +y.slice(2, 4) - 1; return 'FY' + String(a).padStart(2, '0') + '-' + String(a + 1).padStart(2, '0'); };
+  const L = oldFolders(), years = {}; L.forEach(o => { if (walk(o.d).some(f => { const p = portalFile(path.basename(f)); return /^Tally_AnnualComputation_/i.test(path.basename(f)) || (p && /^9/.test(p.kind)); })) (years[o.n] = years[o.n] || new Set()).add(o.y); });
+  for (const o of L) {
+    const ys = years[o.n] || new Set();
+    for (const f of walk(o.d)) {
+      const n = path.basename(f), p = portalFile(n), nxt = p && (p.kind === '3B' || p.kind === '2B') && p.month >= 4 && p.month <= 10 && short(p.fy || long(o.y)) === o.y && ys.has(prev(o.y));
+      const y = ys.has(o.y) && !(p && p.kind === '2A') ? o.y : nxt ? prev(o.y) : '';
+      try { moveInto(f, y ? path.join(CFG.clientsRoot, o.n, y) : path.join(CFG.clientsRoot, 'Not for GSTR-9', o.n, o.y)); y ? out.moved++ : out.other++; } catch (e) { out.errors.push(n + ': ' + e.message); }
+    }
+    const rm = d => { try { fs.readdirSync(d).forEach(n => { if (isDir(path.join(d, n))) rm(path.join(d, n)); }); fs.rmdirSync(d); out.folders++; } catch (e) {} };
+    rm(o.d); for (const d of [path.join(DL_DIR, o.y, o.k), path.join(DL_DIR, o.y)]) { try { fs.rmdirSync(d); } catch (e) {} }
+  }
+  log('old year folders moved in', JSON.stringify(out)); return out;
+}
+function setRoot(dir) {
+  dir = String(dir || '').trim(); if (!path.isAbsolute(dir)) throw new Error('Give the full path of the folder, for example D:\\GSTR-9 Desk');
+  dir = path.resolve(dir); if (path.dirname(dir) === dir) throw new Error('Choose a folder, not a whole drive');
+  if (dir === path.resolve(DL_DIR)) dir = path.join(dir, 'GSTR-9 Desk');
+  fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, '.gstr9desk'); fs.writeFileSync(t, ''); fs.unlinkSync(t); // can it be written to?
+  const f = path.join(HERE, 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {}
+  c.clientsRoot = dir; fs.writeFileSync(f, JSON.stringify(c, null, 2)); CFG.clientsRoot = dir; log('main folder set to', dir); return dir;
+}
+// the usual Windows box for choosing a folder; '' when it is closed without choosing
+function pickRoot() {
+  return new Promise((res, rej) => {
+    if (process.platform !== 'win32') return rej(new Error('Only on Windows'));
+    const ps = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Main folder for GSTR-9 Desk'; $d.SelectedPath = $env:G9_ROOT; if ($d.ShowDialog($f) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output $d.SelectedPath }";
+    require('child_process').execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: true, timeout: 180000, encoding: 'utf8', env: Object.assign({}, process.env, { G9_ROOT: CFG.clientsRoot }) }, (e, out) => e ? rej(new Error('The folder box did not open')) : res(String(out || '').trim()));
+  });
+}
 setInterval(() => { try { sortDownloads(); } catch (e) {} }, 3000).unref();
 
 /* ======================= TallyPrime (read-only XML over HTTP) ======================= */
@@ -753,7 +815,6 @@ async function runPortal(q) {
   // the Edge profile can be used by one window at a time: let the last run's window close fully first
   if (JOB && JOB.closing) await JOB.closing.catch(() => {});
   const fy = q.fy, want = String(q.gstin || '').toUpperCase(), dir = clientDir(q.name || q.company || want, want, fy);
-  if (want) ACTIVE_FY[want] = fy;
   JOB = { id: Date.now().toString(36), fy, gstin: want, name: q.name || '', dir, steps: STEPS.map(([id, label]) => ({ id, label, status: 'pending', msg: '' })), files: [], started: new Date().toISOString(), status: 'running', wantJson: !!q.json };
   const opts = { chromiumSandbox: !process.env.G9_HEADLESS, headless: !!process.env.G9_HEADLESS, acceptDownloads: true, viewport: null, args: ['--start-maximized'] };
   if (CFG.channel) { opts.channel = CFG.channel; const p = edgePath(); if (p && CFG.channel === 'msedge') { delete opts.channel; opts.executablePath = p; } }
@@ -969,7 +1030,7 @@ function serve() {
     if (req.method === 'POST') { body = await new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > 1e6) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch (e) { r({}); } }); }); }
     try {
       switch (u.pathname) {
-        case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, proto: PROTO, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
+        case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, proto: PROTO, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, oldFolders: oldFolders().length, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
         case '/doctor': return send(res, 200, await doctor());
         case '/tally/companies': {
           const cos = await tallyCompanies();
@@ -980,7 +1041,7 @@ function serve() {
             c.tallyName = cleanCo(c.label || c.name); c.label = nice + (now ? ' · open in Tally now' : ''); });
           return send(res, 200, { companies: cos });
         }
-        case '/clients/name': learnName(body && body.gstin, body && body.name, true); if (body && body.gstin && body.fy) ACTIVE_FY[String(body.gstin).toUpperCase()] = String(body.fy); try { sortDownloads(); } catch (e) {} return send(res, 200, { ok: true, folder: body && body.gstin && body.fy ? path.join(CFG.clientsRoot, fyShort(body.fy), 'GSTR-9', folderName(body.gstin)) : '' });
+        case '/clients/name': learnName(body && body.gstin, body && body.name, true); if (body && body.gstin && body.fy) markActive(body.gstin, String(body.fy)); try { sortDownloads(); } catch (e) {} return send(res, 200, { ok: true, folder: body && body.gstin && body.fy ? path.join(CFG.clientsRoot, fyShort(body.fy), 'GSTR-9', folderName(body.gstin)) : '' });
         case '/tally/sync': {
           if (req.method === 'GET') return send(res, 200, { running: SYNC.running, stage: SYNC.stage, detail: SYNC.detail, step: SYNC.step, steps: SYNC.steps, secs: SYNC.since ? Math.round((Date.now() - SYNC.since) / 1000) : 0, stageSecs: SYNC.at ? Math.round((Date.now() - SYNC.at) / 1000) : 0, result: SYNC.running ? null : SYNC.result, error: SYNC.running ? '' : SYNC.error });
           if (SYNC.running) return send(res, 409, { error: 'Tally is already being read. Wait for it, or stop it first.' });
@@ -992,7 +1053,7 @@ function serve() {
         case '/tally/watch': {
           // newest Tally export (Excel / XML) saved into the client folder after "since"
           const dir = u.searchParams.get('dir') || '', since = +u.searchParams.get('since') || 0;
-          if (!dir || !path.resolve(dir).startsWith(path.resolve(CFG.clientsRoot))) return send(res, 400, { error: 'folder outside the clients folder' });
+          if (!dir || !ownFolder(dir)) return send(res, 400, { error: 'folder outside the clients folder' });
           const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(n => /\.(xlsx|xls|xml)$/i.test(n) && !/^~\$/.test(n)).map(n => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).filter(x => x.t >= since - 2000).sort((a, b) => b.t - a.t) : [];
           if (!files.length) return send(res, 200, { files: [] });
           await sleep(800); // let Tally finish writing
@@ -1000,7 +1061,7 @@ function serve() {
         }
         case '/open-folder': {
           const dir = (body && body.dir) || '';
-          if (dir && path.resolve(dir).startsWith(path.resolve(CFG.clientsRoot)) && process.platform === 'win32') require('child_process').spawn('explorer', [dir], { detached: true, stdio: 'ignore' }).unref();
+          if (dir && ownFolder(dir) && process.platform === 'win32') require('child_process').spawn('explorer', [dir], { detached: true, stdio: 'ignore' }).unref();
           return send(res, 200, { ok: true });
         }
         case '/tally/import': {
@@ -1023,7 +1084,6 @@ function serve() {
           const dir = clientDir((body && body.name) || want, want, fy);
           const dl = (body && body.downloads) || process.env.G9_DOWNLOADS || path.join(os.homedir(), 'Downloads');
           ASSIST = { since: Date.now(), dl, dir, files: [], gstin: want };
-          if (want) ACTIVE_FY[want] = fy;
           if (process.platform === 'win32' && !(body && body.check)) require('child_process').spawn('cmd', ['/c', 'start', '', 'msedge', CFG.portal.login], { detached: true, stdio: 'ignore' }).unref();
           log('assist: watching', dl, 'into', dir);
           return send(res, 200, { ok: true, dl, dir });
@@ -1038,6 +1098,10 @@ function serve() {
           for (const f of fresh) { if (!ASSIST.files.includes(f.n)) { try { fs.copyFileSync(path.join(ASSIST.dl, f.n), path.join(ASSIST.dir, f.n)); ASSIST.files.push(f.n); log('assist: picked', f.n); } catch (e) {} } }
           return send(res, 200, { dir: ASSIST.dir, files: ASSIST.files.map(n => ({ name: n, b64: fs.readFileSync(path.join(ASSIST.dir, n)).toString('base64') })) });
         }
+        case '/folders/set': try { return send(res, 200, { root: setRoot(body && body.root) }); } catch (e) { return send(res, 400, { error: e.message }); }
+        case '/folders/pick': try { const d = await pickRoot(); return send(res, 200, d ? { root: setRoot(d) } : { root: CFG.clientsRoot, same: true }); } catch (e) { return send(res, 400, { error: e.message }); }
+        case '/folders/open': fs.mkdirSync(CFG.clientsRoot, { recursive: true }); if (process.platform === 'win32') require('child_process').spawn('explorer', [CFG.clientsRoot], { detached: true, stdio: 'ignore' }).unref(); return send(res, 200, { ok: true });
+        case '/folders/tidy': return send(res, 200, tidyOld());
         case '/config': {
           // the Annual Computation report's internal name, as Tally shows it in Developer mode (tooltip on the report)
           const name = String((body && body.annualReportId) || '').trim().slice(0, 80);
@@ -1171,4 +1235,4 @@ else if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, nu
 else if (cmd === 'serve') serve();
 else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
 else if (cmd !== 'none') console.log('Usage: node auto.cjs serve | doctor | datecheck 20250410');
-module.exports = { tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck };
+module.exports = { tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, tidyOld, oldFolders, setRoot, learnName, ownFolder };

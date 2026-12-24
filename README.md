@@ -17,9 +17,13 @@ Drop a client's folder. The tool reads the PDFs and Excel files by what is insid
 Clicking `index.html` in the file list above only shows its source code: GitHub does not run pages from the file view.
 
 ## New in this version (December 2026)
-- **Works offline without the helper**: with no helper running the page opens in Manual mode; a Download button (online copy) saves the page for offline use, with its last updated date.
+- **Works offline without the helper**: with no helper running the page opens in Manual mode. To keep a copy, download `index.html` as above.
 - **Helper installs once, runs without a window**: the .bat installs it in your profile, starts it in the background (and with Windows if you choose), and old copies of its zip in Downloads go to the Recycle Bin.
-- **Downloads sorted by client**: every GST portal file downloaded in Edge goes by itself into `Downloads\FY25-26\GSTR-9\<Client name>` (GSTR-9C files under `GSTR-9C`), on any PC, named after the trade name on the returns.
+- **One folder for all clients** (helper 2.0.0): choose the path on the Files screen (Change). Portal files go to `<that folder>\<Client>\FY25-26`; to begin with it is `Downloads\GSTR-9 Desk`. Only what a GSTR-9 needs is moved, and only for a client opened in the tool. *Move old folders in* brings in the earlier year folders; nothing is deleted.
+- **Next year's GSTR-3B**: a place on Files for April to October. Returns filed after 30 November, and any other month, are left out (sections 16(4) and 39(9) of the CGST Act). Tax of this year shown in them is pointed out for Tables 10, 11 and 14.
+- **Fewer, surer checks**: a finding already explained by your reasons or the books is settled by itself, the same gap is asked once, and *Confirm* records how you know. A confirmed check opens again if its figure changes; a Fix cannot be confirmed.
+- **Corrected HSN file and Copy into your GST software** (Output): load a corrected Table 17 in Excel, save one for your GST software, and copy each figure in the order of the form.
+- **Smooth movement**: each press changes the screen in one step, the highlight glides, and choices are sliding controls. Off when the computer asks for reduced motion.
 - **Dashboard** (own tab): the year as a story: tax from payable to cash, credit from GSTR-2B to the return, whether books, GSTR-1, GSTR-3B and GSTR-2B agree, what is open part by part, and a month strip when the months are known.
 - **HSN split for accounts-only books from last year's mix**: drop last year's HSN working or HSN summary; each rate's sales are shared over the same codes in the same proportion (no randomness), with codes placed at their rate before / from 22 September 2025.
 - **Practice run**: from Learn, *Start practice* loads Bharat Traders (practice), a dummy client held only in memory, and a coach walks every screen in order (14 stops) with the purpose, the logic, why it matters and what next, pointing at the thing on screen. Your clients are not touched; nothing is saved; End or Esc puts you back where you were.
