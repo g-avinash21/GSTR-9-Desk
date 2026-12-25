@@ -4,3 +4,5 @@ logs/
 *.log
 auto/names.json
 names.json
+auto/key.js
+*.tmp

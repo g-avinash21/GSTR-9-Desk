@@ -24,9 +24,9 @@ def clean_hsn(v):
     s = re.sub(r'\.0+$', '', str(v).strip())
     s = re.sub(r'\D', '', s)
     if not s or set(s) == {'0'}: return None, 'blank or zero'
-    if len(s) in (3, 5, 7): s = '0' + s
+    if len(s) in (3, 5, 7) and not s.startswith('99'): s = '0' + s
     if len(s) not in (4, 6, 8): return None, 'not 4/6/8 digits'
-    if not ('01' <= s[:2] <= '97') or s[:2] == '77': return None, 'chapter does not exist'
+    if not ('01' <= s[:2] <= '99') or s[:2] == '77': return None, 'chapter does not exist'
     return s, ''
 
 def load_guards():
@@ -47,12 +47,18 @@ def guard_issue(item, hsn, guards):
 def is_verified(src):
     return bool(re.search(r'invoice|confirmed', src or '', re.I))
 
+def rows_of(f):
+    """Rows of a data file. Excel's 'CSV UTF-8' puts a mark before the first heading, so utf-8-sig is used."""
+    with open(f, encoding='utf-8-sig', newline='') as h: d = list(csv.DictReader(h))
+    if d and not {'item', 'hsn'} <= {str(k).strip().lower() for k in d[0] if k}: raise SystemExit(f'{os.path.basename(f)}: the first row must have the headings item and hsn.')
+    return d
+
 def load_master(skip_flagged=True):
     raw = []
     for f in sorted(glob.glob(os.path.join(DATA, '*.csv'))):
         if os.path.basename(f) == 'guards.csv': continue
         trust = 1.0 if os.path.abspath(f) == os.path.abspath(CONFIRMED) else 0.9
-        for r in csv.DictReader(open(f, encoding='utf8')):
+        for r in rows_of(f):
             h, why = clean_hsn(r.get('hsn', ''))
             if h and r.get('item'):
                 src = r.get('source') or os.path.basename(f)
@@ -60,7 +66,7 @@ def load_master(skip_flagged=True):
     if not skip_flagged: return raw
     g = load_guards(); ch = collections.Counter(r['hsn'][:2] for r in raw)
     # lines that look like typing mistakes are kept out of learning (they are listed by `audit`)
-    return [r for r in raw if not guard_issue(r['item'], r['hsn'], g) and ch[r['hsn'][:2]] > max(1, 0.01 * len(raw))]
+    return [r for r in raw if r['ok'] or (not guard_issue(r['item'], r['hsn'], g) and ch[r['hsn'][:2]] > max(1, 0.01 * len(raw)))]
 
 class Model:
     def __init__(self, rows, guards):
@@ -153,7 +159,7 @@ def cmd_one(a):
 
 def cmd_learn(a):
     new = 0
-    have = {(r['item'].lower(), r['hsn']) for r in load_master()}
+    have = {(r['item'].lower(), r['hsn']) for r in load_master(skip_flagged=False)}
     os.makedirs(DATA, exist_ok=True)
     fresh = not os.path.exists(CONFIRMED)
     with open(CONFIRMED, 'a', newline='', encoding='utf8') as f:
@@ -172,7 +178,7 @@ def cmd_audit(a):
     g = load_guards(); rows = []
     for f in sorted(glob.glob(os.path.join(DATA, '*.csv'))):
         if os.path.basename(f) == 'guards.csv': continue
-        for r in csv.DictReader(open(f, encoding='utf8')):
+        for r in rows_of(f):
             h, why = clean_hsn(r.get('hsn', ''))
             rows.append((os.path.basename(f), r.get('item', ''), r.get('hsn', ''), h, why))
     ch = collections.Counter(h[:2] for _, _, _, h, _ in rows if h)

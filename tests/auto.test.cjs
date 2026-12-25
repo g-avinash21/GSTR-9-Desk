@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path');
 const { start, BOOK } = require('./fake-tally.cjs');
 let T, A;
-test.before(async () => { T = await start(); process.env.G9_TALLY = T.url; process.env.G9_DOWNLOADS = fs.mkdtempSync(path.join(os.tmpdir(), 'g9')); A = require('../auto/auto.cjs'); });
+test.before(async () => { T = await start(); process.env.G9_TALLY = T.url; process.env.G9_DOWNLOADS = fs.mkdtempSync(path.join(os.tmpdir(), 'g9')); process.env.G9_PAUSE = '0'; const d = fs.mkdtempSync(path.join(os.tmpdir(), 'g9c')); fs.copyFileSync(path.join(__dirname, '..', 'auto', 'auto.cjs'), path.join(d, 'auto.cjs')); A = require(path.join(d, 'auto.cjs')); /* a copy: its logs and settings stay out of the repo */ });
 test.after(() => T.close());
 test.beforeEach(() => { T.opt.followTyped = true; T.opt.screen = ['20250401', '20260331']; T.opt.book = BOOK; T.log.length = 0; });
 

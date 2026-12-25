@@ -1,9 +1,11 @@
 GSTR-9 Desk Auto (optional helper for Auto mode)
 ================================================
 What it does
-  1. Reads the open TallyPrime company over Tally's own XML port (127.0.0.1:9000). Read-only.
+  1. Reads the open TallyPrime company over Tally's own XML port (127.0.0.1:9000). Read-only: it has no way to
+     write into Tally.
   2. Opens Microsoft Edge on the GST portal. YOU log in (user name, password, captcha, OTP).
-  3. Checks that the GSTIN shown after login is the client's. If not, it stops and downloads nothing.
+  3. Checks that the GSTIN shown after login is the client's. If it is not, or no GSTIN is shown, it stops and
+     downloads nothing.
   4. Annual Return > year > SEARCH > GSTR-9 PREPARE ONLINE, then downloads the three summaries
      (GSTR-9 system computed, GSTR-1/IFF, GSTR-3B). Optional: the GSTR-9 JSON from PREPARE OFFLINE.
   5. Hands everything to GSTR9_Desk.html, which reads and checks it as usual.
@@ -19,11 +21,12 @@ First time (needs internet once)
   Edge already on the PC, downloads no browser). No administrator rights needed.
 
 Every day
-  Double-click "GSTR-9 Desk Auto.bat". It shows three ready lines and goes to the taskbar, minimised.
-  Open GSTR9_Desk.html in Edge: Auto mode (the default) finds the helper by itself.
-  To stop it, close "GSTR-9 Desk Auto" on the taskbar.
-  Start with Windows: while the .bat shows its ready lines, press W to switch it on (or off again).
-  Then the helper starts minimised at every logon and there is nothing to double-click.
+  Open GSTR-9 Desk with its icon on the Desktop, or the online copy: Auto mode (the default) finds the helper by itself.
+  The helper has no window. To stop it, press "Stop the helper" on the Files screen.
+
+Who may ask the helper
+  Only the online copy, Desk, and the page installed beside the helper (it carries a secret word, key.js, made on this
+  PC). A page saved elsewhere, and every other website, is refused, so nobody else can read your Tally data through it.
 
 Install once, then forget it
   Double-click "GSTR-9 Desk Auto.bat" once. It
@@ -43,6 +46,7 @@ Where the files go (one main folder)
   April to October (section 16(4)). GSTR-2A, other months and other clients stay in Downloads.
   Older year folders (Downloads\FY25-26\GSTR-9\...) are still read. "Move old folders in" on the Files screen
   moves them into the main folder: nothing is deleted; files a GSTR-9 does not need go to "Not for GSTR-9".
+  Every client keeps the folder it was given. A second client of the same trade name gets the GSTIN added to its folder.
   To switch the sorting off: put  "sortDownloads": false  in config.json.
 
 TallyPrime setting (once per PC)
@@ -50,8 +54,9 @@ TallyPrime setting (once per PC)
   TallyPrime acts as: Both (or Server), Port: 9000. Keep the client's company open.
 
 Files
-  Logs and screenshots of any step that needed you: auto\logs.
-  Each run opens a fresh private Edge window: no cookies or tabs from another client carry over.
+  Logs and screenshots of any step that needed you: auto\logs. They are kept for 14 days.
+  The portal opens in an Edge profile of its own, kept between runs. The helper forgets any login in it before and after
+  every run, and logs out at the end however the run went.
 
 Check the setup:  "GSTR-9 Desk Auto.bat" doctor
 
@@ -60,8 +65,8 @@ Speed of the Tally read (helper 1.9.2)
   stock unit (the slowest part). The same facts are filled in afterwards from the ledger and stock masters.
   Bill-wise details (only the 180-day rule, Rule 37) and next/last year's months are NOT read by default.
   Copy config.sample.json to config.json to switch any of them on:
-    "skipBills": false       read bill-wise details (slow: scans every voucher type)
-    "skipOtherYears": false  read next year's April-November and last year's October-March
+    "skipBills": false       read bill-wise details (slow: scans every voucher type); or tick it on the Files screen
+    "skipOtherYears": false  read next year's April-November and last year's October-March; or tick it on the Files screen
     "fastRead": false        old behaviour for the lookups
     "pauseRatio", "pauseMaxMs"   wait after each answer (30% of its time, at most 2 s); 0 and 0 = no wait
   Each request is written to auto\logs with its time.
@@ -75,6 +80,11 @@ Date check (read-only, one day, two very small requests)
   In the unzipped folder: "GSTR-9 Desk Auto.bat" datecheck 20250410
   Asks Tally for that day's vouchers with a typed date and with a plain date and says which one Tally follows.
   Only dates are read, no party name or amount. Result is saved in logs\datecheck.txt.
+
+When a read goes wrong (helper 2.2.0)
+  An answer that Tally cuts short is asked for again, and is an error if it is cut again. A voucher without its ledger
+  lines, a GSTIN that Tally does not give, a company changed in the middle: each is told on the Checks tab, or stops the
+  read. Only a complete read is used again next time.
 
 Tie-out (helper 1.9.8)
   After the vouchers are read, every month's bills are compared with Tally's own Profit & Loss (Sales Accounts and

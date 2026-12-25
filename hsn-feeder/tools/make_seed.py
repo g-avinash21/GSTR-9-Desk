@@ -1,6 +1,6 @@
 """One-time: turn a Tally item export (Item Name, HSN/SAC) into master rows. Usage: python tools/make_seed.py file.xls out.csv "source label" """
-import sys, csv
-sys.path.insert(0, '.')
+import os, sys, csv
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from hsn_feeder import clean_hsn
 src, out, label = sys.argv[1], sys.argv[2], sys.argv[3]
 if src.lower().endswith('.xls'):

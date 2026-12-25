@@ -1,5 +1,4 @@
 {
-  "port": 8765,
   "tally": "http://127.0.0.1:9000",
   "loginMinutes": 1,
   "loginMaxExtra": 4,

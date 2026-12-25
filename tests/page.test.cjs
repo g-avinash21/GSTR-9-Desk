@@ -24,7 +24,8 @@ test('Excel: a cell with empty text is written blank, so no formula turns into #
   assert.equal(blank('<c r="E38" s="4" t="s"><v>3</v></c>'), '<c r="E38" s="4"/>'); assert.equal(blank('<c r="A1" s="4" t="s"><v>1</v></c>'), '<c r="A1" s="4" t="s"><v>1</v></c>'); assert.equal(blank('<c r="B2" t="str"><f>A1</f><v></v></c>'), '<c r="B2" t="str"><f>A1</f><v></v></c>');
 });
 /* ---- year report of the GST software: made-up company, made-up figures ---- */
-const Y = new Function("const MONTHS=['April','May','June','July','August','September','October','November','December','January','February','March'],R2=v=>Math.round((Number(v)||0)*100)/100,NAME_STOP=/^(ENTERPRISES|TRADERS|SERVICES)$/,LS={get:()=>({})},nx3Date=d=>d;const nameLike=(a,b)=>String(b).toUpperCase().includes(String(a).toUpperCase().split(' ')[0]);" + cut("const YRGSW_H = ", "function gswApply(") + ';return { gswRead, gswG1, gswG3, gswDocs, gswMonths, gswSame, gstinOk };')();
+const NUMSRC = cut('function num(v) {', '\n'), PADSRC = cut('const padHsn = ', '\n');
+const Y = new Function(NUMSRC + "const GP={num};const MONTHS=['April','May','June','July','August','September','October','November','December','January','February','March'],R2=v=>Math.round((Number(v)||0)*100)/100,NAME_STOP=/^(ENTERPRISES|TRADERS|SERVICES)$/,LS={get:()=>({})},nx3Date=d=>d;const nameLike=(a,b)=>String(b).toUpperCase().includes(String(a).toUpperCase().split(' ')[0]);" + cut("const YRGSW_H = ", "function gswApply(") + ';return { gswRead, gswG1, gswG3, gswDocs, gswMonths, gswSame, gstinOk };')();
 const sheet = (name, fy, H, rows) => ({ name, rows: [['', 'Company Name : ', 'MADE UP TRADERS'], ['', 'Return Period : ', fy], ['', 'Report Name : ', name], [], ['Sr. #', 'Month', ...H], ...rows.map((r, i) => [i + 1, ...r])] });
 const TX = ['Total Taxable Value', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'], IV = ['GSTIN/UIN', 'Party Name', 'Invoice No', 'Invoice Date', 'Invoice Value', 'Rate', 'Total Taxable Value', 'IGST', 'CGST', 'SGST', 'CESS', 'Place Of Supply', 'Reverse Charge', 'Invoice Type'];
 const inv = (m, g, no, d, v, ig, cg, type) => [m, g, 'P', no, d, 0, 18, v, ig, cg, cg, 0, 'X', 'No', type || 'Regular'];
@@ -66,11 +67,11 @@ test('GSTR-9 draft file: splits, sub rows, tax paid and the old block below it',
   assert.equal(draftRead([{ name: 'Sheet1', rows: [['GSTR-9C Offline'], ['A', 1]] }]), null);
 });
 test('HSN sheet kept as per cent: 0.18 is read as 18, a true 0.25% rate stays', () => {
-  const f = new Function('num', cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0), H = ['HSN Code', 'Description', 'UQC', 'Total quantity', 'Total Taxable value', 'Rate of Tax (%)', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'];
+  const f = new Function('num', PADSRC + cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0), H = ['HSN Code', 'Description', 'UQC', 'Total quantity', 'Total Taxable value', 'Rate of Tax (%)', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'];
   assert.deepEqual(f([H, ['9987', 'a', 'NA', 0, 1000, 0.18, 180, 0, 0, 0], ['7102', 'b', 'NA', 0, 10000, 0.25, 25, 0, 0, 0]], '17').list.map(x => x.rate), [18, 0.25]);
 });
 test('HSN sheet: the rate is not read from the "concessional rate" column', () => {
-  const f = new Function('num', cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0);
+  const f = new Function('num', PADSRC + cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0);
   assert.equal(f([['HSN Code*', 'Description', 'UQC *', 'Total quantity*', 'Total Taxable value (₹)*', 'Is supply applicable for concessional rate of tax*', 'Rate of Tax (%)*', 'Integrated Tax (₹)', 'Central Tax (₹)', 'State/UT Tax (₹)', 'Cess'], ['9987', '', 'NA', 0, 100, 'No', 18, 18, 0, 0, 0]], '17').list[0].rate, 18);
 });
 /* ---- the papers: made-up figures ---- */
@@ -85,4 +86,30 @@ test('papers: numbers have no gap, references follow them, explained points stay
   const M = SUM.swNumber([{ h: '1. A', rows: [['x', 'See parts 4 and 6']] }, { h: 'S. B' }, { h: '4. C', p: 'See part 7 for more.' }, { h: '6. D', rows: [['Rule in part 6 stays']] }, { h: '7. E' }]);
   assert.deepEqual(M.map(s => s.h), ['1. A', '2. B', '3. C', '4. D', '5. E']); assert.equal(M[0].rows[0][1], 'See parts 3 and 4'); assert.equal(M[2].p, 'See part 5 for more.'); assert.equal(M[3].rows[0][0], 'Rule in part 6 stays');
   assert.deepEqual(SUM.paperChecks({ checks: [{ sev: 'fix', id: 1 }, { sev: 'info', id: 2 }, { sev: 'info', id: 3, conf: {} }] }).map(x => x.id), [1, 3]);
+});
+test('a big amount printed on two lines is joined, and nothing else is', () => {
+  const isN = s => /^-?[\d,]*\d\.\d\d$/.test(s), j = new Function(cut("function joinWrapped(", "/* ---------- PDF text -> rows") + ';return joinWrapped;')(), it = (s, r) => ({ s, x: r - 10, w: 10 });
+  const R = [{ p: 1, y: 100, items: [it('Integrated', 40), it('1025100.', 116), it('101775.0', 320), it('5.00', 400)] }, { p: 1, y: 90, items: [it('tax', 30), it('00', 116), it('0', 320), it('00', 500)] }, { p: 1, y: 40, items: [it('00', 116)] }];
+  j(R, isN); assert.deepEqual(R.map(r => r.items.map(i => i.s)), [['Integrated', '1025100.00', '101775.00', '5.00'], ['tax', '00'], ['00']]);
+});
+test('interest on credit wrongly used: from the filing date or the due date, whichever is earlier', () => {
+  const f = new Function("const R2=v=>Math.round(v*100)/100,MONTHS=['April','May','June','July','August','September','October','November','December','January','February','March'];" + cut("function creditInt(", "function monthGaps(") + ';return creditInt;')();
+  const a = f(2614.5, 'May', '2025-26', '2025-06-17', new Date(2026, 11, 25)); assert.deepEqual([a.days, a.amt], [556, 716.87]);
+  assert.equal(f(1000, 'November', '2025-26', '2025-12-28', new Date(2025, 11, 30)).days, 10); assert.equal(f(1000, 'March', '2025-26', '2026-04-20', new Date(2026, 3, 21)).days, 1); assert.equal(f(1000, 'May', '2025-26', '', new Date()), null);
+});
+/* ---- rules from the November/December 2026 audit: made-up figures ---- */
+test('HSN codes: a leading zero lost in Excel comes back; service codes and words are left alone', () => {
+  const f = new Function(PADSRC + ';return padHsn;')(); assert.deepEqual([801, 80131, 9987, '998713', '08013100', 'abc', ''].map(f), ['0801', '080131', '9987', '998713', '08013100', '', '']);
+});
+test('sales returns come off the sales of their own rate', () => {
+  const f = new Function('R2', cut('function netSales(l) {', '/* Default Table 9 rows of 9C:') + ';return netSales;')(v => Math.round((+v || 0) * 100) / 100);
+  assert.deepEqual(f([{ name: 'S18', amount: 100000, rate: 18 }, { name: 'R18', amount: -20000, rate: 18 }, { name: 'S5', amount: 500, rate: 5 }]).map(x => [x.name, x.amount]), [['S18', 80000], ['S5', 500]]);
+  const l = [{ name: 'S', amount: 5, rate: 5 }]; assert.equal(f(l), l);
+});
+test('a 9C reason longer than the file takes is said so', () => {
+  const f = new Function(cut('const rsnNote = ', '\n') + ';return rsnNote;')(); assert.match(f('x'.repeat(520)), /only the first 500/); assert.match(f('x'.repeat(450)), /450 of 500/); assert.ok(!/characters/.test(f('short')));
+});
+test('nothing in the page writes into Tally, and no client is named', () => {
+  const own = S.slice(S.indexOf('/* ---------- Auto mode: GSTR-9 Desk Auto')); assert.ok(!/\/tally\/import|ACTION="Cancel"|Cancel in Tally now/.test(S)); assert.ok(own.length > 1000);
+  assert.ok(!/<TALLYREQUEST>\s*(Import|Execute)/i.test(fs.readFileSync(path.join(__dirname, '..', 'auto', 'auto.cjs'), 'utf8')));
 });
