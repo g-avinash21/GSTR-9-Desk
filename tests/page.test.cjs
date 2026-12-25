@@ -73,3 +73,16 @@ test('HSN sheet: the rate is not read from the "concessional rate" column', () =
   const f = new Function('num', cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0);
   assert.equal(f([['HSN Code*', 'Description', 'UQC *', 'Total quantity*', 'Total Taxable value (₹)*', 'Is supply applicable for concessional rate of tax*', 'Rate of Tax (%)*', 'Integrated Tax (₹)', 'Central Tax (₹)', 'State/UT Tax (₹)', 'Cess'], ['9987', '', 'NA', 0, 100, 'No', 18, 18, 0, 0, 0]], '17').list[0].rate, 18);
 });
+/* ---- the papers: made-up figures ---- */
+const SUM = new Function('GE2', 'const R2=v=>Math.round((Number(v)||0)*100)/100;' + cut("const SW_H = [", ", swSum") + ", swSum = o => R2(SW_H.reduce((t, h) => t + (+((o || {})[h[0]]) || 0), 0));" + cut("const paperChecks = ", "function swModel(") + ';return { sumTables, swNumber, paperChecks };')({});
+test('all tables in one look: each total is the sum of its own row, Table 9 and 14 balance', () => {
+  const o = (val, cgst, sgst, igst) => ({ val, cgst, sgst, igst }), R = { rows: { '4N': o(100, 9, 9, 1), '6O': o(0, 5, 5, 0), '10': o(10, 1, 1, 0), '11': o(0, 0, 0, 0) }, hs: { total: o(100, 9, 9, 0) }, t9: { '9A': { payable: 20, cash: 12, igst: 8, paid: 20, diff: 0 } }, lf: { days: 0, perAct: 50 } };
+  const [a, b] = SUM.sumTables(R, { adj: { '14': { cgst: 1, sgst: 0.5 } } });
+  a.rows.forEach(q => assert.equal(q[q.length - 1], Math.round(q.slice(3, -1).reduce((t, x) => t + x, 0) * 100) / 100)); assert.equal(a.rows.find(q => q[0] === '4')[6], 19); assert.equal(a.rows.find(q => q[0] === '19')[6], 0);
+  assert.deepEqual(b.rows, [['9', b.rows[0][1], 20, 12, 8, 20, 0], ['14', b.rows[1][1], 2, '', '', 1.5, 0.5]]);
+});
+test('papers: numbers have no gap, references follow them, explained points stay out', () => {
+  const M = SUM.swNumber([{ h: '1. A', rows: [['x', 'See parts 4 and 6']] }, { h: 'S. B' }, { h: '4. C', p: 'See part 7 for more.' }, { h: '6. D', rows: [['Rule in part 6 stays']] }, { h: '7. E' }]);
+  assert.deepEqual(M.map(s => s.h), ['1. A', '2. B', '3. C', '4. D', '5. E']); assert.equal(M[0].rows[0][1], 'See parts 3 and 4'); assert.equal(M[2].p, 'See part 5 for more.'); assert.equal(M[3].rows[0][0], 'Rule in part 6 stays');
+  assert.deepEqual(SUM.paperChecks({ checks: [{ sev: 'fix', id: 1 }, { sev: 'info', id: 2 }, { sev: 'info', id: 3, conf: {} }] }).map(x => x.id), [1, 3]);
+});
