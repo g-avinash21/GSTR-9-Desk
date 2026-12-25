@@ -69,3 +69,7 @@ test('HSN sheet kept as per cent: 0.18 is read as 18, a true 0.25% rate stays', 
   const f = new Function('num', cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0), H = ['HSN Code', 'Description', 'UQC', 'Total quantity', 'Total Taxable value', 'Rate of Tax (%)', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'];
   assert.deepEqual(f([H, ['9987', 'a', 'NA', 0, 1000, 0.18, 180, 0, 0, 0], ['7102', 'b', 'NA', 0, 10000, 0.25, 25, 0, 0, 0]], '17').list.map(x => x.rate), [18, 0.25]);
 });
+test('HSN sheet: the rate is not read from the "concessional rate" column', () => {
+  const f = new Function('num', cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0);
+  assert.equal(f([['HSN Code*', 'Description', 'UQC *', 'Total quantity*', 'Total Taxable value (₹)*', 'Is supply applicable for concessional rate of tax*', 'Rate of Tax (%)*', 'Integrated Tax (₹)', 'Central Tax (₹)', 'State/UT Tax (₹)', 'Cess'], ['9987', '', 'NA', 0, 100, 'No', 18, 18, 0, 0, 0]], '17').list[0].rate, 18);
+});

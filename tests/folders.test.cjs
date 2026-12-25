@@ -37,6 +37,6 @@ test('the main folder can be changed; a drive or half a path is refused', () => 
 });
 test('Auto also takes the Excel files and next year\'s returns kept in the client folder, and nothing else', () => {
   const fs2 = require('fs'), os2 = require('os'), path2 = require('path'), { folderExtra } = require('../auto/auto.cjs'), d = fs2.mkdtempSync(path2.join(os2.tmpdir(), 'g9x-')), G = '27AAPFU0939F1ZV';
-  ['My GSTR-9 draft.xlsx', 'HSN working.xlsx', `GSTR3B_${G}_052026.pdf`, `GSTR3B_${G}_122026.pdf`, `GSTR9_${G}_032026.pdf`, 'Tally_AnnualComputation_x.json', 'GSTR-9_Desk_backup.json', 'GSTR-9_working.xlsx', '~$draft.xlsx', 'GSTR3B_29AAACC1206D1ZJ_052026.pdf', 'letter.pdf'].forEach(n => fs2.writeFileSync(path2.join(d, n), 'x'));
-  require('node:assert').deepEqual(folderExtra(d, G, [`GSTR9_${G}_032026.pdf`]).sort(), [`GSTR3B_${G}_052026.pdf`, 'HSN working.xlsx', 'My GSTR-9 draft.xlsx']); fs2.rmSync(d, { recursive: true });
+  ['My GSTR-9 draft.xlsx', 'HSN working.xlsx', `GSTR3B_${G}_052026.pdf`, `GSTR3B_${G}_122026.pdf`, `GSTR9_${G}_032026.pdf`, 'Tally_AnnualComputation_x.json', 'GSTR-9_Desk_backup.json', 'GSTR-9_working.xlsx', `GSTR9_${G}_032025_1.pdf`, `GSTR9_${G}_032024.pdf`, '~$draft.xlsx', 'GSTR3B_29AAACC1206D1ZJ_052026.pdf', 'letter.pdf'].forEach(n => fs2.writeFileSync(path2.join(d, n), 'x'));
+  require('node:assert').deepEqual(folderExtra(d, G, [`GSTR9_${G}_032026.pdf`], '2025-26').sort(), [`GSTR3B_${G}_052026.pdf`, `GSTR9_${G}_032025_1.pdf`, 'HSN working.xlsx', 'My GSTR-9 draft.xlsx']); fs2.rmSync(d, { recursive: true });
 });

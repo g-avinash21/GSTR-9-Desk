@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '2.1.0'
+const VERSION = '2.1.1'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 10;
@@ -784,20 +784,22 @@ async function gotoAnnual(page) {
 }
 // what is already in the client folder (or in Downloads, not yet sorted), step by step: those steps are left out
 const HAVE = { dl9: /^GSTR-?9_(?!.*9C).*\.pdf$/i, dl1: /^GSTR-?1(and1A)?_.*\.pdf$/i, dl3: /^GSTR-?3B_.*\.pdf$/i, dl8a: /(_R9_8A|8A.*document|table.?8A).*\.(zip|xlsx?)$/i, dlhsn: /(HSN|table.?12).*\.(zip|xlsx?|csv|json)$/i, json: /^(returns_|GSTR9_).*\.(json|zip)$/i };
-function portalHave(dir, gstin) {
+function portalHave(dir, gstin, fy) {
+  const mine = n => { const p = n.match(/_(0[1-9]|1[0-2])(20\d{2})(?!\d)/), f = p && fyOfName(n); return !f || !fy || f === fy; }; // a file of another year (last year's GSTR-9) is not this year's
   const out = {}, look = d => { try { return fs.readdirSync(d); } catch (e) { return []; } };
   const names = look(dir).concat(look(downloadsDir()).filter(n => !gstin || n.toUpperCase().includes(gstin)));
-  Object.entries(HAVE).forEach(([id, re]) => { const n = names.find(x => re.test(x) && (!gstin || !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(x) || x.toUpperCase().includes(gstin))); if (n) out[id] = n; });
+  Object.entries(HAVE).forEach(([id, re]) => { const n = names.find(x => re.test(x) && mine(x) && (!gstin || !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(x) || x.toUpperCase().includes(gstin))); if (n) out[id] = n; });
   return out;
 }
 // the rest of the client's year folder that the page can use: Excel files put there by you (the GSTR-9 draft, year reports, HSN) and
 // next year's GSTR-3B / 2B. Not taken: what this helper wrote, backups and exports of GSTR-9 Desk, and files of another GSTIN.
-function folderExtra(dir, gstin, have) {
+function folderExtra(dir, gstin, have, fy) {
   const got = new Set(have || []); let names = []; try { names = fs.readdirSync(dir); } catch (e) { return []; }
   const step = n => Object.keys(HAVE).find(id => HAVE[id].test(n)) || '', next = n => { const p = portalFile(n); return !!p && (p.kind === '3B' || p.kind === '2B') && p.month >= 4 && p.month <= 10; };
   return names.filter(n => { if (got.has(n) || /^~\$|^Tally_|^GSTR-9[_ ]Desk|^GSTR-9_working|_for_offline_tool|_R9C_/i.test(n)) return false;
     const g = n.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/); if (g && gstin && g[0] !== gstin) return false;
     try { const st = fs.statSync(path.join(dir, n)); if (!st.isFile() || st.size > 40e6) return false; } catch (e) { return false; }
+    { const p = portalFile(n); if (p && (p.kind === '9' || p.kind === '9C') && p.fy && fy && nextFy(p.fy) === fy) return /\.pdf$/i.test(n); } // last year's GSTR-9 and 9C
     if (next(n)) return /\.(pdf|xlsx?)$/i.test(n);
     return /\.xlsx?$/i.test(n) && (step(n) === '' || step(n) === 'dlhsn'); }).slice(0, 40);
 }
@@ -837,7 +839,7 @@ async function runPortal(q) {
   if (q.fresh) { fs.mkdirSync(path.join(prof, 'Default'), { recursive: true }); fs.writeFileSync(path.join(prof, 'Default', 'Preferences'), JSON.stringify({ plugins: { always_open_pdf_externally: true }, download: { prompt_for_download: false, directory_upgrade: true }, profile: { exit_type: 'Normal' } })); }
   const ctx = await pw.chromium.launchPersistentContext(prof, opts);
   if (q.fresh) ctx.close = (orig => async () => { await orig.call(ctx).catch(() => {}); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} })(ctx.close);
-  const have = portalHave(dir, want), skip = new Set(q.skip || []);
+  const have = portalHave(dir, want, fy), skip = new Set(q.skip || []);
   JOB.have = Object.values(have).filter(n => fs.existsSync(path.join(dir, n)));
   JOB.ctx = ctx;
   const seen = new Set();
@@ -1126,14 +1128,14 @@ function serve() {
           runPortal(body).catch(e => { log('portal', e.message); if (JOB) { JOB.status = 'failed'; JOB.error = e.message; } });
           await sleep(300); return send(res, 200, { started: true, job: jobView() });
         case '/quit': send(res, 200, { ok: true }); log('closing: asked to stop'); setTimeout(() => process.exit(0), 300); return;
-        case '/portal/have': { const g = String((body && body.gstin) || '').toUpperCase(), fy = (body && body.fy) || ''; return send(res, 200, { have: portalHave(clientDir((body && body.name) || g, g, fy), g) }); }
+        case '/portal/have': { const g = String((body && body.gstin) || '').toUpperCase(), fy = (body && body.fy) || ''; return send(res, 200, { have: portalHave(clientDir((body && body.name) || g, g, fy), g, fy) }); }
         case '/portal/job': return send(res, 200, { job: jobView() });
         case '/portal/login-extra': { const L = JOB && JOB.login; if (!L || !JOB.steps.some(x => x.id === 'login' && x.status === 'needs_you')) return send(res, 409, { error: 'No login is waiting' }); if (L.extra >= L.max) return send(res, 409, { error: 'No more time can be added', job: jobView() }); L.extra++; L.deadline = Math.max(L.deadline, Date.now()) + 60000; const st = JOB.steps.find(x => x.id === 'login'); st.deadline = new Date(L.deadline).toISOString(); st.extra = L.extra; st.maxExtra = L.max; return send(res, 200, { job: jobView() }); }
         case '/portal/skip': if (JOB) JOB.skip = body.step || JOB.waiting; return send(res, 200, { job: jobView() });
         case '/portal/stop': if (JOB) { JOB.cancel = true; if (JOB.ctx) JOB.ctx.close().catch(() => {}); } return send(res, 200, { job: jobView() });
         case '/portal/files': {
           if (!JOB) return send(res, 404, { error: 'no job' });
-          const files = [...new Set(JOB.files.concat(JOB.have || [], folderExtra(JOB.dir, JOB.gstin, JOB.files.concat(JOB.have || []))))].map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
+          const files = [...new Set(JOB.files.concat(JOB.have || [], folderExtra(JOB.dir, JOB.gstin, JOB.files.concat(JOB.have || []), JOB.fy)))].map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
           return send(res, 200, { files, dir: JOB.dir });
         }
         default: return send(res, 404, { error: 'unknown ' + u.pathname });
