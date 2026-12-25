@@ -10,7 +10,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '2.0.0'
+const VERSION = '2.1.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 10;
@@ -790,6 +790,17 @@ function portalHave(dir, gstin) {
   Object.entries(HAVE).forEach(([id, re]) => { const n = names.find(x => re.test(x) && (!gstin || !/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/i.test(x) || x.toUpperCase().includes(gstin))); if (n) out[id] = n; });
   return out;
 }
+// the rest of the client's year folder that the page can use: Excel files put there by you (the GSTR-9 draft, year reports, HSN) and
+// next year's GSTR-3B / 2B. Not taken: what this helper wrote, backups and exports of GSTR-9 Desk, and files of another GSTIN.
+function folderExtra(dir, gstin, have) {
+  const got = new Set(have || []); let names = []; try { names = fs.readdirSync(dir); } catch (e) { return []; }
+  const step = n => Object.keys(HAVE).find(id => HAVE[id].test(n)) || '', next = n => { const p = portalFile(n); return !!p && (p.kind === '3B' || p.kind === '2B') && p.month >= 4 && p.month <= 10; };
+  return names.filter(n => { if (got.has(n) || /^~\$|^Tally_|^GSTR-9[_ ]Desk|^GSTR-9_working|_for_offline_tool|_R9C_/i.test(n)) return false;
+    const g = n.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/); if (g && gstin && g[0] !== gstin) return false;
+    try { const st = fs.statSync(path.join(dir, n)); if (!st.isFile() || st.size > 40e6) return false; } catch (e) { return false; }
+    if (next(n)) return /\.(pdf|xlsx?)$/i.test(n);
+    return /\.xlsx?$/i.test(n) && (step(n) === '' || step(n) === 'dlhsn'); }).slice(0, 40);
+}
 // the portal's own Edge profile: kept between runs (saved logins, download settings), separate from everyday Edge,
 // so it runs while other Edge windows are open. A session left from another client is caught by the GSTIN check
 // and logged out at the end of each run.
@@ -1122,7 +1133,7 @@ function serve() {
         case '/portal/stop': if (JOB) { JOB.cancel = true; if (JOB.ctx) JOB.ctx.close().catch(() => {}); } return send(res, 200, { job: jobView() });
         case '/portal/files': {
           if (!JOB) return send(res, 404, { error: 'no job' });
-          const files = [...new Set(JOB.files.concat(JOB.have || []))].map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
+          const files = [...new Set(JOB.files.concat(JOB.have || [], folderExtra(JOB.dir, JOB.gstin, JOB.files.concat(JOB.have || []))))].map(n => ({ name: n, b64: fs.readFileSync(path.join(JOB.dir, n)).toString('base64') }));
           return send(res, 200, { files, dir: JOB.dir });
         }
         default: return send(res, 404, { error: 'unknown ' + u.pathname });
@@ -1235,4 +1246,4 @@ else if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, nu
 else if (cmd === 'serve') serve();
 else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
 else if (cmd !== 'none') console.log('Usage: node auto.cjs serve | doctor | datecheck 20250410');
-module.exports = { tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, tidyOld, oldFolders, setRoot, learnName, ownFolder };
+module.exports = { tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, folderExtra, tidyOld, oldFolders, setRoot, learnName, ownFolder };

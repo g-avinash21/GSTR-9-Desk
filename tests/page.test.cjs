@@ -50,3 +50,22 @@ test('GST software report: another client is not taken for this one', () => {
   assert.equal(Y.gswSame('S.D ENTERPRISES', { name: 'KAVERI ENTERPRISES' }), false); assert.equal(Y.gswSame('S.D ENTERPRISES', { name: 'S D Enterprises' }), true);
   assert.equal(Y.gstinOk('27AAPFU0939F1ZV'), true); assert.equal(Y.gstinOk('27AAPFU0939F1ZX'), false);
 });
+/* ---- GSTR-9 draft in the Offline Tool layout: made-up GSTIN and figures ---- */
+const R2t = v => Math.round((Number(v) || 0) * 100) / 100;
+const draftRead = new Function('R2', cut("const DR_NOTE = ", "function draftClear(") + ';return draftRead;')(R2t);
+test('GSTR-9 draft file: splits, sub rows, tax paid and the old block below it', () => {
+  const T = 'Goods and Services Tax - GST GSTR-9 Offline Tool (v2.1)', tax = ['Central Tax', 'State Tax / UT Tax', 'Integrated Tax', 'Cess'];
+  const D = draftRead([{ name: 'Home', rows: [[T], ['gstin', '', 'rety'], ['27AAPFU0939F1ZV', '', '2025-26']] },
+    { name: '4 Outward', rows: [[T], ['Nature of Supplies', '', 'Taxable Value (₹)', '(Amount in ₹)'], ['', '', '', ...tax], [4, 'Details'], ['B', 'B2B', 1000, 90, 90, 0, 0]] },
+    { name: '6 ITC availed', rows: [[T], ['', '', '', ...tax], ['6', 'Details'], ['A', 'Total', '', 50, 50, 0, 0], ['B', 'Inward', 'Inputs', 30, 30, 0, 0], ['', '', 'Capital Goods', 15, 15, 0, 0], ['', '', 'Input Services', 5, 5, 0, 0], ['F', 'Import of services', '', 0, 0, 7, 0]] },
+    { name: '7 ITC Rev', rows: [[T], ['', '', ...tax], ['7', 'Details'], ['H1', 'Other', 1, 1, 0, 0], ['H2', 'Other', 2, 2, 0, 0]] },
+    { name: '9 Tax Paid', rows: [[T], ['9', 'Details'], ['Description', '', 'Tax Payable (₹)', 'Paid through cash (₹)', 'Paid through ITC (₹)'], ['', '', '', '', ...tax], ['A', 'Integrated Tax', 100, 40, 10, 20, 30, 0], ['H', 'Other', 0, 0, 0, 0, 0, 0], [T], ['A', 'Integrated Tax', 999]] },
+    { name: '10 PY', rows: [[T], ['', '', 'Taxable Value (₹)', ...tax], ['11', 'Reduced', 200, 0, 0, 36, 0]] }, { name: '14 Differential tax', rows: [[T], ['14', 'Differential'], ['Description', '', 'Payable (₹)', 'Paid (₹)'], ['A', 'Integrated Tax', 0, 5], ['E', 'Interest', 2, 2]] }]);
+  assert.deepEqual([D.gstin, D.fy, D.rows['4B'].val, D.rows['6B_i'].cgst, D.rows['6B_c'].cgst, D.rows['6B_s'].cgst, D.rows['6F'].igst, D.rows['7H'].cgst], ['27AAPFU0939F1ZV', '2025-26', 1000, 30, 15, 5, 7, 3]);
+  assert.deepEqual(D.t9['9A'], { payable: 100, cash: 40, cgst: 10, sgst: 20, igst: 30, cess: 0 }); assert.deepEqual([D.rows['11'].val, D.rows['11'].igst, D.t14.igst.paid, D.t14.int.payable], [200, 36, 5, 2]);
+  assert.equal(draftRead([{ name: 'Sheet1', rows: [['GSTR-9C Offline'], ['A', 1]] }]), null);
+});
+test('HSN sheet kept as per cent: 0.18 is read as 18, a true 0.25% rate stays', () => {
+  const f = new Function('num', cut("function parsePortalHSN(", "/* a home-made HSN working") + ';return parsePortalHSN;')(v => +v || 0), H = ['HSN Code', 'Description', 'UQC', 'Total quantity', 'Total Taxable value', 'Rate of Tax (%)', 'Integrated Tax', 'Central Tax', 'State/UT Tax', 'Cess'];
+  assert.deepEqual(f([H, ['9987', 'a', 'NA', 0, 1000, 0.18, 180, 0, 0, 0], ['7102', 'b', 'NA', 0, 10000, 0.25, 25, 0, 0, 0]], '17').list.map(x => x.rate), [18, 0.25]);
+});
