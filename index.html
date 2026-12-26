@@ -1471,7 +1471,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 26 Dec 2026, 12:25 pm IST</span>
+        <span class="cd-date">Last updated 26 Dec 2026, 3:20 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -26941,8 +26941,8 @@ async function readOne(file, path) {
     } else if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm' || ext === 'csv') {
       const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: false });
       // HSN file in the GST software layout (its first sheet is outward HSN): the corrected Table 17
-      const cx = parseHsnCorrected(GP.sheetRows(wb.Sheets[wb.SheetNames[0]], XLSX));
-      if (cx) { cx.file = file.name; cx.time = file.lastModified || 0; rec.data = cx; rec.kind = 'HSNC'; rec.label = 'Corrected HSN for Table 17 (GST software layout), ' + cx.list.length + ' lines'; }
+      const cxs = wb.SheetNames.find(n => /outward/i.test(n)) || wb.SheetNames[0], cx = parseHsnCorrected(GP.sheetRows(wb.Sheets[cxs], XLSX));
+      if (cx) { cx.file = file.name; cx.time = file.lastModified || 0; rec.data = cx; rec.kind = 'HSNC'; rec.label = 'HSN summary of sales for Table 17 (GST software layout), ' + cx.list.length + ' lines'; Object.assign(rec, hsnFileOwner(file.name)); }
       if (!rec.kind) { const SH = wb.SheetNames.map(n => ({ name: n, rows: GP.sheetRows(wb.Sheets[n], XLSX) })), dr = draftRead(SH); if (dr) { const hs = SH.filter(x => /^17 /.test(x.name)).map(x => GP.parsePortalHSN(x.rows, x.name)).find(Boolean); if (hs) { hs.via = 'draft'; dr.hsn = hs; }
         rec.data = dr; rec.kind = 'G9OT'; rec.gstin = dr.gstin; rec.fy = dr.fy; rec.label = 'GSTR-9 draft (Offline Tool layout)' + (dr.fy ? ', FY ' + dr.fy : '') + (hs ? ', ' + hs.list.length + ' HSN lines' : ''); } }
       if (!rec.kind) { const gs = gswRead(wb.SheetNames.map(n => ({ name: n, rows: GP.sheetRows(wb.Sheets[n], XLSX) }))); if (gs) { gs.time = file.lastModified || 0; rec.data = gs; rec.kind = 'GSWB'; rec.fy = gs.fy; rec.label = 'Year report from the GST software, ' + gs.name + ', FY ' + gs.fy; } }
@@ -27068,6 +27068,7 @@ function buildClient(recs, folderName) {
   if (!folderName) folderName = (recs.filter(r => r.kind === 'GSWB').map(r => r.data.name)[0]) || '';
   const C = { key: (gstin || folderName || 'client') + '|' + fy, gstin, fy, folder: folderName || '', files: [], G1: null, G3: null, G3list: [], G1list: [], G9: null, PREV9: null, PREV9C: null, J9C: null, HSN: null, HSNIN: null, FS: null, BOOKS: null, TANN: null, TAR: null, legal: '', name: '', issues };
   { const has = recs.some(r => r.kind === 'G9OT' && r.gstin === gstin && r.fy === fy), k = has ? null : draftKept(gstin, fy); if (k) recs = recs.concat([k]); }
+  { const k = recs.some(r => r.kind === 'HSNC' && (!r.gstin || r.gstin === gstin) && (!r.fy || r.fy === fy)) ? null : hsncKept(gstin, fy); if (k) recs = recs.concat([k]); }
   const prev = FY_PREV(fy);
   const seen3 = {}, seen1 = {}, fsRecs = [], gswRecs = [], hsnRecs = [];
   recs.forEach(r => {
@@ -27103,8 +27104,9 @@ function buildClient(recs, folderName) {
         else if (+String(r.fy).slice(0, 4) < +String(fy).slice(0, 4)) { addHsnPattern(C, r.data.list, 'HSN summary of FY ' + r.fy); f.used = 'used'; f.label = 'Earlier year\'s HSN summary (FY ' + r.fy + ')'; f.note = 'Not this year\'s figures: its HSN mix is the pattern for this year\'s HSN split (Table 17)'; }
         else { f.used = 'other'; f.note = 'Period is year ' + r.fy + '. Not used.'; issue('check', 'Tally HSN summary is for FY ' + r.fy, 'Export it again for 1-Apr to 31-Mar of FY ' + fy + '.'); } break;
       case 'HSNC': {
+        if (!sameFY) { wrongYear(); break; } if (!r.kept) hsncKeep(r);
         const old = C.files.find(x => x.kind === 'HSNC' && x.used === 'used'), newer = !C.HSNC || (r.data.time || 0) >= (C.HSNC.time || 0);
-        if (newer) { if (old) { old.used = 'ref'; old.note = 'A newer corrected HSN file is used instead: ' + r.name; } C.HSNC = r.data; f.used = 'used'; f.note = 'Table 17 lines come from this file, not from GSTR-1 Table 12'; } else { f.used = 'ref'; f.note = 'A newer corrected HSN file is used instead: ' + C.HSNC.file; } break;
+        if (newer) { if (old) { old.used = 'ref'; old.note = 'A newer corrected HSN file is used instead: ' + r.name; } C.HSNC = r.data; f.used = 'used'; f.note = (r.kept ? 'Loaded earlier and kept on this PC. ' : '') + 'Table 17 lines come from this file, not from GSTR-1 Table 12'; } else { f.used = 'ref'; f.note = 'A newer corrected HSN file is used instead: ' + C.HSNC.file; } break;
       }
       case 'HSNDB': if (!r.fy || sameFY) { applyHsnDb(C, r.data); f.used = 'used'; f.note = 'Table 17 lines come from this file'; } else { f.used = 'other'; f.note = 'Period is year ' + r.fy + '. Not used.'; } break;
       case 'HSNW': {
@@ -27330,6 +27332,14 @@ async function intake(list, opts) {
         openClient(C0.key); importMsg('ok', 'Your GSTR-9 draft is added to <b>' + esc(nm) + '</b>. See the first card on the GSTR-9 tab.'); }
       else { importMsg('ok', '<b>Your GSTR-9 draft is kept for ' + esc(dr.gstin) + ', FY ' + esc(dr.fy) + '.</b> Now load this client\'s returns: press Start in Auto, or choose the GSTR-1, GSTR-3B and GSTR-9 PDFs. The draft joins them by itself.'); notify('Draft kept. Now load this client\'s returns.', 6000); }
       return; } }
+    // the HSN summary of a client not open now: joined to that client, or kept until its returns are read
+    { const hx = !useful && !many && recs.filter(r => r.kind === 'HSNC' && r.gstin && r.fy); if (hx && hx.length) { const say = [], miss = recs.filter(r => !hx.includes(r)); let last = '';
+      hx.forEach(h => { const kept = hsncKeep(h), C0 = Object.values(APP.clients).find(c => c.gstin === h.gstin && c.fy === h.fy && !c.demo);
+        if (C0 && C0._recs) { const L = C0._recs.concat([h]), C2 = buildClient(L, C0.folder); C2._recs = L; C2.key = C0.key; loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2; last = C2.key; say.push('added to <b>' + esc(C0.name || C0.gstin) + '</b>'); }
+        else if (C0) { C0.HSNC = h.data; C0.files = (C0.files || []).filter(f => f.kind !== 'HSNC').concat([{ name: h.name, path: h.path, kind: 'HSNC', label: h.label, gstin: h.gstin, fy: h.fy, used: 'used', note: 'Table 17 lines come from this file, not from GSTR-1 Table 12' }]); last = C0.key; say.push('added to <b>' + esc(C0.name || C0.gstin) + '</b>'); }
+        else say.push(kept ? '<b>kept for ' + esc(h.gstin) + ', FY ' + esc(h.fy) + '</b>. Now load this client\'s returns: press Start in Auto, or drop its folder. The HSN lines join by themselves' : 'not kept: this browser\'s storage is full. Drop it again after this client\'s returns are read'); });
+      if (last) openClient(last);
+      importMsg(miss.length ? 'warn' : 'ok', 'HSN summary (' + hx.map(h => h.data.list.length + ' lines').join(', ') + '): ' + say.join('; ') + '.' + (miss.length ? ' Not read now, open the client first: ' + miss.map(x => esc(x.name)).join(', ') + '.' : '')); notify('HSN summary read.'); return; } }
     if (!useful) { if (!many) { notify('Nothing imported: open the client first, then add this file.'); importMsg('bad', '<b>Nothing imported.</b> None of these is a GST portal summary or a Tally GST export: ' + recs.map(r => esc(r.name) + ' (' + esc(r.note) + ')').join(', ') + '. The earlier import is unchanged.'); return; } continue; }
     for (const part of splitByGstin(recs)) {
       if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC', 'GSWB']).includes(r.kind))) continue;
@@ -33585,6 +33595,7 @@ const _recomputeSTL = recompute;
 recompute = function () {
   const C = APP.clients[APP.cur];
   if (C && C.HSNC && C.HSN !== C.HSNC) { if (C.HSN && C.HSN.via !== 'corrected') C.HSN0 = C.HSN; C.HSN = C.HSNC; }
+  if (C && C.HSNC && C.HSN0) { const D = {}; (C.HSN0.list || []).forEach(x => { if (x.desc && !D[x.hsn]) D[x.hsn] = x.desc; }); C.HSNC.list.forEach(x => { if (!x.desc && D[x.hsn]) x.desc = D[x.hsn]; }); } /* the file has no descriptions: the portal's, same code */
   const R = _recomputeSTL.apply(this, arguments);
   try { const C2 = APP.clients[APP.cur]; if (R && R.checks && C2) { settleChecks(C2, R); if (R.rows) R.senior = seniorReview(R).verdict; } } catch (e) { console.error(e); }
   return R;
@@ -33631,6 +33642,16 @@ renderChecks = function () {
 const GSW_HEAD = ['HSN Code', 'UQC', 'Total Quantity', 'Taxable Value', 'GST %', 'CGST', 'SGST', 'IGST', 'Cess'];
 const UQC_FULL = 'NA|BAG-BAGS|BAL-BALE|BDL-BUNDLES|BKL-BUCKLES|BOU-BILLION OF UNITS|BOX-BOX|BTL-BOTTLES|BUN-BUNCHES|CAN-CANS|CBM-CUBIC METERS|CCM-CUBIC CENTIMETERS|CMS-CENTIMETERS|CTN-CARTONS|DOZ-DOZENS|DRM-DRUMS|GGK-GREAT GROSS|GMS-GRAMMES|GRS-GROSS|GYD-GROSS YARDS|KGS-KILOGRAMS|KLR-KILOLITRE|KME-KILOMETRE|MLT-MILILITRE|MTR-METERS|MTS-METRIC TON|NOS-NUMBERS|PAC-PACKS|PCS-PIECES|PRS-PAIRS|QTL-QUINTAL|ROL-ROLLS|SET-SETS|SQF-SQUARE FEET|SQM-SQUARE METERS|SQY-SQUARE YARDS|TBS-TABLETS|TGM-TEN GROSS|THD-THOUSANDS|TON-TONNES|TUB-TUBES|UGS-US GALLONS|UNT-UNITS|YDS-YARDS|OTH-OTHERS'.split('|');
 const uqcShort = u => String(u || '').trim().split(/[-\s]/)[0].toUpperCase();
+/* nothing inside this file says whose it is: a GSTIN with a right check digit and two years in a row in its name tell it */
+function hsnFileOwner(name) {
+  const n = String(name || '').toUpperCase(), g = (n.match(/\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]/) || [])[0], y = n.replace(g || ' ', ' ').match(/(20\d\d)[^0-9A-Z]{1,4}(20\d\d|\d\d(?!\d))/), o = {};
+  if (g && gstinOk(g)) o.gstin = g;
+  if (y && +y[2].slice(-2) === (+y[1] + 1) % 100) o.fy = y[1] + '-' + y[2].slice(-2);
+  return o;
+}
+const HSNC_KEY = (g, fy) => 'g9:hsnc:' + g + ':' + fy;
+function hsncKeep(r) { if (!r.gstin || !r.fy) return false; const o = LS.get(HSNC_KEY(r.gstin, r.fy), null); if (o && o.data && (+o.data.time || 0) > (+r.data.time || 0)) return true; return LS.set(HSNC_KEY(r.gstin, r.fy), { name: r.name, label: r.label, data: r.data }) !== false; }
+function hsncKept(g, fy) { if (!g || !fy) return null; const j = LS.get(HSNC_KEY(g, fy), null); return j && j.data && (j.data.list || []).length ? { name: j.name, path: j.name, kind: 'HSNC', kept: 1, gstin: g, fy, label: j.label, note: '', data: JSON.parse(JSON.stringify(j.data)) } : null; }
 function parseHsnCorrected(rows) {
   const i = rows.findIndex(r => GSW_HEAD.every((h, k) => String(r[k] == null ? '' : r[k]).trim().toLowerCase() === h.toLowerCase())); if (i < 0) return null;
   const n = x => typeof x === 'number' ? x : GP.num(x), list = [];

@@ -127,3 +127,17 @@ test('JSON: the same open items do not ask twice, changed ones do', () => {
   const a = { id: 'h', t: 'x', d: '100' }, b = { id: 'g', t: 'y', d: '' };
   assert.equal(JW.jsonSig([a, b]), JW.jsonSig([b, a])); assert.notEqual(JW.jsonSig([a]), JW.jsonSig([{ id: 'h', t: 'x', d: '200' }]));
 });
+/* ---- HSN summary in the GST software layout: made-up GSTIN and figures ---- */
+const HC = new Function(PADSRC + NUMSRC + 'const GP={num,padHsn};' + cut('function gstinOk(', 'function gswRead(') + cut('const GSW_HEAD = ', 'function hsnForGsw(').replace(/const HSNC_KEY[\s\S]*?(?=function parseHsnCorrected)/, '') + ';return { hsnFileOwner, parseHsnCorrected };')();
+test('HSN summary: its name tells the GSTIN and the year, and only when both are right', () => {
+  const o = HC.hsnFileOwner;
+  assert.deepEqual(o('27AAPFU0939F1ZV_HSN_Summary_2025 - 202626_12_2026_15_16_14.xlsx'), { gstin: '27AAPFU0939F1ZV', fy: '2025-26' });
+  assert.deepEqual(o('b87ceacb-27AAPFU0939F1ZV_HSN_Summary_2025_-_202626_12_2026_15_16_14.xlsx'), { gstin: '27AAPFU0939F1ZV', fy: '2025-26' });
+  assert.deepEqual(o('27AAPFU0939F1ZX_HSN_Summary_2025-26.xlsx'), { fy: '2025-26' }); assert.deepEqual(o('HSN_Table17_Made up_FY2025-26.xlsx'), { fy: '2025-26' });
+  assert.deepEqual(o('hsn 26_12_2026_15_16_14.xlsx'), {}); assert.deepEqual(o('HSN summary (1).xlsx'), {});
+});
+test('HSN summary: columns in the right heads, one line per unit', () => {
+  const H = ['HSN Code', 'UQC', 'Total Quantity', 'Taxable Value', 'GST %', 'CGST', 'SGST', 'IGST', 'Cess'], D = HC.parseHsnCorrected([H, [7308, 'NOS-NUMBERS', 3, 1000, 18, 90, 90, 0, 0], [7308, 'OTH-OTHERS', 2, 500, 18, 0, 0, 90, 5]]);
+  assert.deepEqual(D.list.map(x => [x.hsn, x.uqc, x.qty, x.val, x.rate, x.cgst, x.sgst, x.igst, x.cess]), [['7308', 'NOS', 3, 1000, 18, 90, 90, 0, 0], ['7308', 'OTH', 2, 500, 18, 0, 0, 90, 5]]);
+  assert.equal(HC.parseHsnCorrected([H]), null);
+});
