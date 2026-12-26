@@ -26305,8 +26305,8 @@ function hsnSummary(list) {
     const b = byRate[k] = byRate[k] || { rate: +r.rate || 0, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 };
     ['val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => b[h] = R2(b[h] + (+r[h] || 0)));
   });
-  const short = list.filter(r => String(r.hsn).length < 6).length;
-  return { total: t, byRate, count: list.length, short4: list.filter(r => String(r.hsn).length < 4).length, shortOf6: short };
+  const short = list.filter(r => r.hsn && String(r.hsn).length < 6).length;
+  return { total: t, byRate, count: list.length, short4: list.filter(r => r.hsn && String(r.hsn).length < 4).length, shortOf6: short };
 }
 
 /* ---------- GSTR-9C ---------- */
@@ -26724,7 +26724,7 @@ function checks(R) {
   if (hs) {
     if (S.HSN.lost && S.HSN.lost.n) add('fix', 'h-lost', S.HSN.lost.n + ' line(s) of the HSN file have a value but no readable HSN: ₹' + fmt(S.HSN.lost.val), 'They are not in Table 17. Shown as: ' + S.HSN.lost.ex.join(', ') + '.', 'Give these items their HSN in Tally or in the file, and read it again.', S.HSN.lost.val, { tg: '9', p: 101 }, 'g9');
     if ((S.HSN.left || []).length) add('check', 'h-left', 'Sheets with HSN lines not used: ' + S.HSN.left.map(x => x[0] + ' (₹' + fmt(x[1]) + ')').join(', '), 'Only the sheet "' + (S.HSN.sheet || '') + '" was taken for Table 17.', 'If these sheets are part of the same summary, put all lines on one sheet and read it again.', null, { tg: '9', p: 101 }, 'g9');
-    { const b = S.HSN.list.filter(x => !String(x.hsn || '').replace(/\D/g, '') && Math.abs(+x.val || 0) > 0.5), t = b.reduce((a, x) => a + (+x.val || 0), 0); if (b.length) add('fix', 'h-blank', 'Table 17: ₹' + fmt(t) + ' has no HSN code', b.slice(0, 6).map(x => (x.desc || 'no item name') + ' at ' + (+x.rate || 0) + '%, ₹' + fmt(x.val)).join('; ') + '. These lines are left out of the upload file.', 'HSN finder tab: type the item or the code for each line, from the invoices.', t, { tg: '9', p: 101 }, 'g9'); }
+    { const b = S.HSN.list.filter(x => !String(x.hsn || '').replace(/\D/g, '') && Math.abs(+x.val || 0) > 0.5), t = b.reduce((a, x) => a + (+x.val || 0), 0); if (b.length) add('fix', 'h-blank', 'Table 17: ₹' + fmt(t) + ' has no HSN code', b.slice(0, 6).map(x => (x.desc || 'HSN not known') + ' at ' + (+x.rate || 0) + '%: ₹' + fmt(x.val)).join('; ') + '. These lines are left out of the upload file.', 'HSN finder tab: type the item or the code for each line, from the invoices.', t, { tg: '9', p: 101 }, 'g9'); }
     { const u = [...new Set(S.HSN.list.map(x => String(x.uqc || '').trim()).filter(x => x && GPU(x) === 'OTH' && !/^oth/i.test(x)))]; if (u.length) add('check', 'h-uqc', 'Units not on the GST list: ' + u.slice(0, 8).join(', '), 'They go as OTH (others) in the upload file.', 'If a listed unit fits (KGS, NOS, PCS, BOX), correct it.', null, { tg: '9', p: 101 }, 'g9'); }
     const taxable = v(rows['4N'], 'val') - v(rows['4F'], 'val') - v(rows['4G'], 'val') - v(rows['4G1'], 'val') + v(rows['5M'], 'val');
     const d = R2(hs.total.val - taxable);
@@ -26740,6 +26740,7 @@ function checks(R) {
     if (Math.abs(d) > 100) add(Math.abs(d) > taxable * 0.001 ? 'check' : 'info', 'h-tot', 'HSN summary total differs from Tables 4 and 5 by ₹' + fmt(d), 'HSN taxable value ₹' + fmt(hs.total.val) + ' against ₹' + fmt(taxable) + '.' + (S.HSN.via === 'database' ? (hsnGapByRate(S, rows).length ? ' Not covered by any HSN line: ' + hsnGapByRate(S, rows).map(g => '₹' + fmt(g.gap) + ' at ' + g.rate + '%').join(', ') + ' (type the codes on Table 17).' : '') : ''), 'Usually credit notes, amendments, a different period, or non-GST supplies (5F) left out of the HSN summary. Correct the HSN summary before uploading Table 17.', d, { tg: '9', p: 101 }, 'g9');
     // digits by the preceding year's turnover (last year's GSTR-9 5N if in the folder, else this year's as a proxy)
     const prevT = (S.PREV9 && S.PREV9.v && S.PREV9.v['5N'] ? +S.PREV9.v['5N'].val || 0 : 0) || (S.TAR && +S.TAR.prevTurnover) || 0, basisT = prevT || R.turnover, need6 = basisT > 5e7;
+    if (S.HSN.spread) add('fix', 'h-spread', 'Table 17 still has codes spread by an older version of this tool: ₹' + fmt(S.HSN.spread), 'The older version took the HSN of a few vouchers and applied it to all sales at that rate, so rent or another service code can sit on goods.', 'HSN finder tab: press "Start again from the data", then fill the lines left blank.', S.HSN.spread, { tg: '9', p: 101 }, 'g9');
     if (S.HSN.via === 'builder') add('check', 'h-b', 'Table 17 drafted from rate-wise turnover (books without stock items)', 'The HSN codes are suggestions from item names you typed or the sales ledger names. Confirm each code and rate on the HSN finder tab before filing; the portal also pre-fills Table 17 from GSTR-1 Table 12, so file the same codes there.', 'Open the HSN finder tab and confirm each code and rate before filing.', null, { tg: '9', p: 101 }, 'g9');
     if (!need6 && hs.short4) add('check', 'h-4', hs.short4 + ' HSN lines have fewer than 4 digits', 'At least 4 digits are needed when the preceding year\'s turnover is up to ₹5 crore' + (prevT ? '' : ' (this year\'s turnover used, as last year\'s GSTR-9 is not in the folder)') + '.', 'Correct the HSN codes in Tally stock items and export again.', null, { tg: '9', p: 102 }, 'g9');
     // same HSN at two rates: expected only where the rate changed on 22-Sep-2025 (Notification 9/2025-CT(Rate))
@@ -29584,6 +29585,9 @@ function hbUqc(hsn, item) {
   if (/^(0[7-9]|1[0-2]|17|18|19|20|21)/.test(c)) return /\b(\d+\s*(ml|ltr|l)\b|drink|juice|sharbat|syrup|squash)/.test(n) && /^(21|20)/.test(c) ? 'LTR' : 'KGS';
   return 'OTH';
 }
+// a service code (chapter 99) is offered by the tool only when the sales ledger itself says it is a service
+const HB_SVC = /service|\brent|\bhir(e|ing)\b|commission|labou?r|job ?work|\bcharges?\b|\bfees?\b|consult|repair|freight|transport|contract|\bleas(e|ing)\b|licen[cs]e|maintenance|profession/i;
+const hbGoods = (code, ledger) => /^99/.test(String(code || '')) && !HB_SVC.test(String(ledger || '')) ? '' : code;
 // lines straight from the sales ledgers' totals (unscaled), used when the voucher read covers under 95% of them. null when it does not apply
 function hbLedgerLines(C, vlines, b, need6) {
   const led = hbLedgers(C).filter(x => x.amount > 0), tot = led.reduce((s, x) => s + x.amount, 0);
@@ -29593,38 +29597,24 @@ function hbLedgerLines(C, vlines, b, need6) {
   const byKey = {};
   rated.forEach(x => { const k = (+x.rate || 0) + '|' + hbClean(x.name); (byKey[k] = byKey[k] || { rate: +x.rate || 0, val: 0, item: hbClean(x.name), n: [], hsn: x.hsn || '' }); byKey[k].val += x.amount; byKey[k].n.push(x.name); });
   const out = Object.values(byKey).map(x => ({ rate: x.rate, val: R2(x.val), item: x.item, hsn: x.hsn, src: 'ledger ' + x.n.join(', '), uqc: '', qty: 0 }));
-  out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbSuggest(l.item, need6, l.rate, hbDate(l, C)); l.uqc = l.uqc || hbUqc(l.hsn); });
+  out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbGoods(hbSuggest(l.item, need6, l.rate, hbDate(l, C)), l.src); l.uqc = l.uqc || hbUqc(l.hsn); });
   return { lines: out, how: 'From your Tally sales ledgers\' own totals (₹' + fmt(R2(tot)) + '), because the sales vouchers read from Tally add up to only ₹' + fmt(R2(got)) + ' (' + Math.round(got / tot * 100) + '%): GST may be booked by journal, or the read is partial. One line per sales ledger and rate; the rate comes from the ledger. Confirm before filing.', auto: true };
 }
 // first draft, from the data on hand
 function hbSeed(C, R) {
   const b = hbBase(R), need6 = hbNeed6(R), out = [];
-  // best source: the HSN on the client's own sales vouchers (read from Tally), when most of the sales carry one
-  const V = typeof bkHsn === 'function' ? bkHsn(C) : null;
-  if (V && V.share >= 0.6) {
-    V.list.sort((a, c) => c.val - a.val).forEach(x => out.push({ rate: x.rate, val: x.val, item: x.desc || '', hsn: String(x.hsn).slice(0, need6 ? 8 : 8), src: 'Tally sales vouchers' + (x.est ? ' · approximate rate' : ''), uqc: x.uqc, qty: x.qty, t: { v: x.val, r: x.rate, igst: x.igst, cgst: x.cgst, sgst: x.sgst, cess: x.cess } }));
-    if (b.zero > 0 && !out.some(l => !l.rate)) out.push({ rate: 0, val: b.zero, item: '', hsn: '', src: b.zeroSrc, uqc: 'OTH', qty: 0 });
-    out.forEach(l => { l.uqc = l.uqc || hbUqc(l.hsn); l.qty = l.qty || 0; });
-    return { lines: out, how: 'From ' + V.vouchers + ' sales vouchers in Tally: ' + Math.round(V.share * 100) + '% of the sales value carries an HSN on the voucher. Figures are the books\' values; the tie-out below shows any gap to Table 4 / 5.', auto: true };
-  }
-  // next best: rate-wise sales worked out from the vouchers (accounting-only invoices), one line per sales ledger and rate
-  const RW = typeof bkRates === 'function' ? bkRates(C) : null;
-  if (RW) {
-    const mix = typeof bkHsnMix === 'function' ? bkHsnMix(C) : null;
-    const approx = x => Object.keys(x.how).some(k => /approx|mixed|rounded/.test(k));
-    RW.list.forEach(x => {
-      const base = 'Tally: ' + x.ledger + (x.period ? ', ' + x.period : '') + ' · ' + x.vouchers + ' vouchers' + (approx(x) ? ' · approximate' : '');
-      const m = mix && mix.by[x.rate];
-      if (m && m.total > 0 && x.val > 0) { // estimated by sampling: the HSN mix seen at this rate, applied to this line's value
-        m.items.forEach(it => out.push({ rate: x.rate, val: R2(x.val * it.val / m.total), item: it.desc || hbClean(x.ledger), hsn: it.hsn, src: base + ' · HSN share estimated from a sample of ' + mix.vouchers + ' vouchers', uqc: it.uqc, qty: 0, t: { v: x.val, r: x.rate, igst: x.igst, cgst: x.cgst, sgst: x.sgst, cess: x.cess } }));
-      } else out.push({ rate: x.rate, val: x.val, item: hbClean(x.ledger), hsn: '', src: base, uqc: '', qty: 0, t: { v: x.val, r: x.rate, igst: x.igst, cgst: x.cgst, sgst: x.sgst, cess: x.cess } });
-    });
+  // the vouchers, when Tally was read. A voucher's HSN is used for that voucher's own value and never for another's;
+  // what no voucher codes stays one line for each rate with the code blank, to be filled by the person who knows
+  const O = typeof hbOwn === 'function' ? hbOwn(C) : null;
+  if (O) {
+    const T = x => ({ v: x.val, r: x.rate, igst: x.igst, cgst: x.cgst, sgst: x.sgst, cess: x.cess });
+    O.own.sort((a, c) => c.val - a.val).forEach(x => out.push({ rate: x.rate, val: x.val, item: x.desc || '', hsn: String(x.hsn).slice(0, 8), src: (x.narr ? 'From the words in the bill\'s own narration, for ' + x.n + ' bill' + (x.n > 1 ? 's' : '') + ': confirm the code' : 'HSN on the Tally voucher, for its own value') + (x.est ? ' · approximate rate' : ''), uqc: x.uqc || hbUqc(x.hsn), qty: x.qty || 0, own: 1, t: T(x) }));
+    O.rest.forEach(x => out.push({ rate: x.rate, val: x.val, item: '', hsn: '', src: 'HSN not known · Tally: ' + x.names.slice(0, 3).join(', ') + (x.names.length > 3 ? ' and ' + (x.names.length - 3) + ' more ledgers' : '') + ' · ' + x.n + ' vouchers' + (x.est ? ' · approximate' : ''), uqc: 'OTH', qty: 0, t: T(x) }));
     if (b.zero > 0 && !out.some(l => !l.rate)) out.push({ rate: 0, val: b.zero, item: '', hsn: '', src: b.zeroSrc, uqc: 'OTH', qty: 0 });
     // the vouchers may not show every sale (GST booked by journal, a partial read): when they cover under 95% of the sales ledgers' own totals, start from the ledgers
-    const fb = hbLedgerLines(C, out, b, need6);
-    if (fb) return fb;
-    out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbSuggest(l.item, need6, l.rate, hbDate(l, C)); l.uqc = l.uqc || hbUqc(l.hsn); });
-    return { lines: out, how: 'Rate-wise from ' + RW.vouchers + ' sales vouchers in Tally (' + Math.round(RW.sureShare * 100) + '% of the value has a rate proven by its own voucher; the rest takes the rate its ledger carries elsewhere or in its name). One line per sales ledger and rate' + (C.fy === '2025-26' ? ', before and after 22 September 2025' : '') + '. Lines marked approximate or estimated are worked out, not read: confirm them before filing. Type the item each line covers; the HSN is suggested.', auto: true };
+    const fb = O.share < 0.6 ? hbLedgerLines(C, out, b, need6) : null; if (fb) return fb;
+    const nk = O.rest.reduce((a, x) => a + x.val, 0);
+    return { lines: out, how: (O.share >= 0.6 ? 'From ' + O.vouchers + ' sales vouchers in Tally: ' + Math.round(O.share * 100) + '% of the sales value carries an HSN on the voucher.' : 'From ' + O.vouchers + ' sales vouchers in Tally' + (O.share ? '; ' + Math.round(O.share * 1000) / 10 + '% of the sales value carries an HSN on the voucher' : '; none carries an HSN') + '.') + ' A voucher\'s code is used only for its own value.' + (nk > 1 ? ' For the rest, ₹' + fmt(R2(nk)) + ', the HSN is not known: type the item or the code on each blank line.' : ''), auto: true };
   }
   const led = hbLedgers(C).filter(x => x.amount > 0);
   const rated = led.filter(x => x.rate !== null && x.rate !== undefined && x.rate !== '');
@@ -29651,7 +29641,7 @@ function hbSeed(C, R) {
     }
     if (b.zero > 0) out.push({ rate: 0, val: b.zero, item: '', hsn: '', src: b.zeroSrc });
   }
-  out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbSuggest(l.item, need6, l.rate, hbDate(l, C)); l.uqc = l.uqc || hbUqc(l.hsn); l.qty = l.qty || 0; });
+  out.forEach(l => { if (!l.hsn && l.item) l.hsn = hbGoods(hbSuggest(l.item, need6, l.rate, hbDate(l, C)), l.src); l.uqc = l.uqc || hbUqc(l.hsn); l.qty = l.qty || 0; });
   return { lines: out, how, auto: true };
 }
 // the lines as an HSN list for the engine, tax worked out at each rate and split IGST / CGST+SGST as in Table 4
@@ -29671,7 +29661,7 @@ function hbApply(C, S) {
   if (C.HSN || !APP.R) return false;
   if (!C.hsnb || (C.hsnb.auto && !C.hsnb.edited)) { const s = hbSeed(C, APP.R); if (!s.lines.length) return false; C.hsnb = s; }
   const list = hbList(C, APP.R); if (!list || !list.length) return false;
-  S.HSN = { kind: 'HSN', via: 'builder', list };
+  S.HSN = { kind: 'HSN', via: 'builder', list, spread: R2(C.hsnb.lines.filter(l => /HSN share estimated/.test(l.src || '')).reduce((a, l) => a + (+l.val || 0), 0)) };
   return true;
 }
 
@@ -29763,7 +29753,7 @@ function hbFromPattern(s, C, R) {
   }
   const out = []; let used = 0;
   lines.forEach(l => {
-    if (/HSN share estimated/.test(l.src || '')) { out.push(l); return; } // codes seen on this year's own vouchers stay; name-based guesses give way to the pattern
+    if (l.own) { out.push(l); return; } // codes seen on this year's own vouchers stay; name-based guesses give way to the pattern
     const date = C.fy === '2025-26' ? hbDate(l, C) : '';
     let pool = P.filter(x => hbPatternRate(x, date) === +l.rate);
     if (!pool.length && C.fy === '2025-26' && !/21-Sep-2025|22-Sep-2025/.test(l.src || '')) pool = P.filter(x => hbPatternRate(x, '2025-09-21') === +l.rate); // 12% and 28% sales are of the months before 22 September
@@ -30054,9 +30044,9 @@ renderHsn = function () {
 /* ---------- accounts-only books: the item from each sales voucher's narration ----------
    Bills entered without stock items often say what was sold in the narration ("Being pepper 50 kg sold"). Each such
    voucher's value goes to the HSN its words point to: the office's own earlier code for those words first, else the
-   official master at the voucher's GST rate. Vouchers whose words point nowhere clear are left out of the mix,
-   so their value is spread in the same proportion. Used only when the vouchers carry no HSN of their own. */
-const NARR_NOISE = /\b(being|sold|sale|sales|to|by|for|of|the|and|amount|amt|bill|bills|invoice|inv|no|dt|dated|date|cash|credit|party|goods|items?|supply|supplied|towards|against|vide|as|per|gst|igst|cgst|sgst|tax|@|rs|inr|kgs?|kg|gms?|ltrs?|nos|pcs|bags?|qty|rate|total|net|less|discount|round|off|m\/s|ms|bottles?|packets?|pkts?|pouch(es)?|box(es)?|tins?|jars?|cartons?|cases?|sacks?|loose|packed|pack)\b|\d+([.,]\d+)?%?/gi;
+   official master at the voucher's GST rate. The code is for that voucher's own value only; a voucher whose words point
+   nowhere clear stays without a code. */
+const NARR_NOISE = /\b(being|sold|sale|sales|to|by|for|of|the|and|amount|amt|bill|bills|invoice|inv|no|dt|dated|date|cash|credit|party|goods|items?|supply|supplied|towards|against|vide|as|per|gst|igst|cgst|sgst|tax|@|rs|inr|kgs?|kg|gms?|ltrs?|nos|pcs|bags?|qty|rate|total|net|less|discount|round|off|m\/s|ms|bottles?|packets?|pkts?|pouch(es)?|box(es)?|tins?|jars?|cartons?|cases?|sacks?|loose|packed|pack|days?|daily|weeks?|weekly|months?|monthly|periods?|years?|yearly|annual|quarter(ly)?|hours?|dates?|from|till|until|upto|during|on|at|in|our|your|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b|\d+([.,]\d+)?%?/gi;
 // what was sold, from a narration: with wink-nlp (office copy) only the nouns and their adjectives are kept, so
 // "Being 50 kg black pepper sold to Ravi" gives "black pepper"; without it, a list of common filler words is removed
 let NARR_NLP = null;
@@ -30072,16 +30062,15 @@ function narrItem(text, party) {
   }
   return t.replace(NARR_NOISE, ' ').replace(/[^A-Za-z ]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 }
-function bkNarrMix(C) {
-  if (typeof bkVouchers !== 'function' || typeof hsnSearch !== 'function' || !hsnLoad()) return null;
+// { voucher: { hsn, desc } } for the vouchers without a code of their own (bare: those vouchers, or null for all)
+function bkNarrCodes(C, bare) {
+  const out = new Map(); if (typeof bkVouchers !== 'function' || typeof hsnSearch !== 'function' || !hsnLoad()) return out;
   bkSide.C = C;
-  const V = bkVouchers(C).filter(v => bkSide(v) === 'S' && bkInFY(v.d, C.fy) && v.nar && !(v.inv || []).length);
-  if (V.length < 3) return null;
+  const V = bkVouchers(C).filter(v => bkSide(v) === 'S' && bkInFY(v.d, C.fy) && v.nar && !(v.inv || []).length && (!bare || bare.has(v)));
   const cache = {};
-  const by = {}; let used = 0, all = 0;
   V.forEach(v => {
     const w = bkWork(v); if (!w.txval || !w.rateSure) return;
-    const rate = w.rate, val = Math.abs(w.txval); all += val;
+    const rate = w.rate;
     const words = narrItem(v.nar, v.party);
     if (words.length < 3) return;
     const key = words + '|' + rate;
@@ -30102,17 +30091,10 @@ function bkNarrMix(C) {
       cache[key] = code ? { hsn: code, desc: words.split(' ').slice(0, 3).join(' ') } : null;
       }
     }
-    const hit = cache[key]; if (!hit) return;
-    used += val;
-    const b = by[rate] = by[rate] || { total: 0, items: [] }; b.total += val;
-    const it = b.items.find(x => x.hsn === hit.hsn); if (it) it.val += val; else b.items.push({ hsn: hit.hsn, desc: hit.desc, val, uqc: '' });
+    const hit = cache[key]; if (!hit || !hbGoods(hit.hsn, bkSalesLines(v).map(e => e.n).join(' '))) return;
+    out.set(v, hit);
   });
-  if (!used || used < all * 0.3) return null; // too few narrations say what was sold
-  return { by, share: used / all, vouchers: V.length, how: 'narrations' };
-}
-if (typeof bkHsnMix === 'function') {
-  const _bkHsnMixAI = bkHsnMix;
-  bkHsnMix = function (C) { return _bkHsnMixAI.apply(this, arguments) || bkNarrMix(C); };
+  return out;
 }
 
 /* ---------- the HSN builder learns from earlier years done in this tool ----------
@@ -30142,7 +30124,7 @@ const _recomputePast = recompute;
 recompute = function () {
   const C = APP.clients[APP.cur];
   try {
-    if (C && !C.HSNP && !C.HSN) { const P = hsnPastFor(C); if (P && P.list.length) { addHsnPattern(C, P.list, 'your FY ' + P.fy + ' Table 17 in this tool' + (P.guess === 0 ? '' : ' (codes not confirmed)')); C.HSNP.past = P.fy; C.HSNP.guess = P.guess === 0 ? 0 : 1; } }
+    if (C && !C.HSNP && !C.HSN) { const P = hsnPastFor(C); if (P && P.list.length && P.guess === 0) { addHsnPattern(C, P.list, 'your FY ' + P.fy + ' Table 17 in this tool'); C.HSNP.past = P.fy; C.HSNP.guess = 0; } /* only codes the user confirmed; a guess is not carried forward */ }
   } catch (e) { console.error(e); }
   const R = _recomputePast.apply(this, arguments);
   try { hsnPastSave(C, R); } catch (e) { console.error(e); }
@@ -30275,7 +30257,7 @@ function books2B1(C) {
 /* ---- 2. HSN summary from sales vouchers ---- */
 function bkHsn(C) {
   bkSide.C = C; const V = bkVouchers(C).filter(v => bkSide(v) === 'S' && bkInFY(v.d, C.fy)); if (!V.length) return null;
-  const m = {}; let total = 0, covered = 0, approx = 0;
+  const m = {}, bare = new Set(), left = {}; let total = 0, covered = 0, approx = 0;
   // each item's own rate: from bills where it is the only item (a supermarket bill mixes 0% rice with 18% soap)
   const votes = {};
   V.forEach(v => { const w = bkWork(v); if (!w.rateSure || (v.inv || []).length !== 1) return; const k = v.inv[0].i + '|' + bkPer(C, v.d); (votes[k] = votes[k] || {})[w.rate] = (votes[k][w.rate] || 0) + 1; }); // learned separately before and after 22 Sept 2025
@@ -30286,7 +30268,7 @@ function bkHsn(C) {
     // every stock line shares the value; one with no HSN keeps its share and is left out of the summary
     const main = (v.inv || []).reduce((a, e) => a + (+e.a || 0), 0) < 0 ? -1 : 1, lines = (v.inv || []).map(e => ({ hsn: e.hsn, val: main * (+e.a || 0), desc: e.i, qty: (main * (+e.a || 0) < 0 ? -1 : 1) * Math.abs(+e.q || 0), uqc: e.u }));
     if (!lines.some(l => l.hsn)) { lines.length = 0; const S = bkSalesLines(v); if (S.some(e => e.hsn)) S.forEach(e => lines.push({ hsn: e.hsn, val: Math.abs(e.a), desc: e.n, qty: 0, uqc: '' })); }
-    const lv = lines.reduce((s, l) => s + l.val, 0); if (!(lv > 0)) return;
+    const lv = lines.reduce((s, l) => s + l.val, 0); if (!(lv > 0) || !lines.some(l => l.hsn)) { bare.add(v); return; } // no code on this voucher: its value stays without one
     // known item rates first; whatever tax is left decides the rate of the unknown items (nearest slab)
     const per = bkPer(C, v.d), IR = d => itemRate[d + '|' + per];
     const other = per === 'A' ? 'B' : per === 'B' ? 'A' : null, OR = d => other ? itemRate[d + '|' + other] : undefined;
@@ -30304,8 +30286,9 @@ function bkHsn(C) {
     const rateOf = l => alone ? w.rate : IR(l.desc) !== undefined ? IR(l.desc) : (useOt && OR(l.desc) !== undefined) ? OR(l.desc) : (unRate !== null && un.includes(l)) ? unRate : (kn.length || ot.length ? BK_COMMON.reduce((b2, r) => Math.abs(r - (vUn ? 0 : w.eff)) < Math.abs(b2 - (vUn ? 0 : w.eff)) ? r : b2, 0) : w.rate);
     const want = lines.reduce((a, l) => a + valOf(l) * rateOf(l) / 100, 0), est = Math.abs(want - tax) > Math.max(1, tax * 0.01); if (est) approx += Math.abs(w.txval);
     lines.forEach(l => {
-      const share = w.txval * l.val / lv; if (!l.hsn) return; covered += sg * share;
-      const rate = rateOf(l), tq = want ? valOf(l) * rate / 100 / want : 0; // the bill's own tax, head by head, shared by value and rate
+      const share = w.txval * l.val / lv, rate = rateOf(l), tq = want ? valOf(l) * rate / 100 / want : 0; // the bill's own tax, head by head, shared by value and rate
+      if (!l.hsn) { const q = left[rate] = left[rate] || { rate, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0, n: 0, names: {} }; q.val += sg * share; ['igst', 'cgst', 'sgst', 'cess'].forEach(h => { q[h] += sg * w[h] * (h === 'cess' && !want ? share / w.txval : tq); }); q.n++; q.names[l.desc || 'items without HSN'] = 1; if (est) q.est = 1; return; }
+      covered += sg * share;
       const k = l.hsn + '|' + rate + '|' + (l.uqc || '');
       const o = m[k] = m[k] || { hsn: l.hsn, rate, uqc: (l.uqc || (/^99/.test(l.hsn) ? 'NA' : 'OTH')).toUpperCase().slice(0, 3), desc: l.desc, qty: 0, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 };
       ['igst', 'cgst', 'sgst', 'cess'].forEach(h => { o[h] += sg * w[h] * (h === 'cess' && !want ? share / w.txval : tq); }); if (est) o.est = 1;
@@ -30313,7 +30296,7 @@ function bkHsn(C) {
     });
   });
   const list = Object.values(m).filter(o => Math.abs(o.val) > 0.5); list.forEach(o => ['igst', 'cgst', 'sgst', 'cess'].forEach(h => { o[h] = R2(o[h]); }));
-  return list.length ? { list, approx: R2(approx), total: R2(total), covered: R2(covered), share: total ? covered / total : 0, vouchers: V.length } : null;
+  return list.length ? { list, approx: R2(approx), total: R2(total), covered: R2(covered), share: total ? covered / total : 0, vouchers: V.length, bare, left } : null;
 }
 
 /* ---- 3. Rate-wise sales from the vouchers (books kept without stock items) ----
@@ -30352,7 +30335,8 @@ function bkSign(v) {
   if (bkSide.C && Math.abs(net) >= 0.01) return (side === 'S' ? net > 0 : net < 0) ? 1 : -1;
   return v.k === 'C' ? (side === 'S' ? -1 : 1) : v.k === 'D' ? (side === 'P' ? -1 : 1) : 1;
 }
-function bkRates(C) {
+// only: use these vouchers for the values (the rates are still learnt from all)
+function bkRates(C, only) {
   bkSide.C = C; const V = bkVouchers(C).filter(v => bkSide(v) === 'S' && bkInFY(v.d, C.fy)); if (!V.length) return null;
   const votes = {};
   V.forEach(v => { const L = bkSalesLines(v); if (L.length !== 1) return; const w = bkWork(v); if (!w.rateSure) return; const k = L[0].n + '|' + bkPer(C, v.d); (votes[k] = votes[k] || {})[w.rate] = (votes[k][w.rate] || 0) + 1; }); // per half of FY 2025-26
@@ -30366,6 +30350,7 @@ function bkRates(C) {
   const RATES = [...seen].filter(r => BK_SLABS.includes(r)).sort((a, b) => a - b);
   if (!RATES.length) BK_COMMON.forEach(r => RATES.push(r));
   V.forEach(v => {
+    if (only && !only(v)) return;
     const sg = bkSign(v), w = bkWork(v), L = bkSalesLines(v); if (!L.length || !w.txval) return;
     const per = split ? (v.d < '2025-09-22' ? 'up to 21-Sep-2025' : 'from 22-Sep-2025') : '';
     const tax = w.igst + w.cgst + w.sgst, ig = tax ? w.igst / tax : 0;
@@ -30417,11 +30402,18 @@ function bkRates(C) {
   return list.length ? { list, sureShare: total ? sure / total : 0, vouchers: V.length } : null;
 }
 
-/* HSN mix within each rate, from the vouchers that carry an HSN (a sample when only some do) */
-function bkHsnMix(C) {
-  const H = bkHsn(C); if (!H) return null;
-  const by = {}; H.list.forEach(x => { const r = x.rate; (by[r] = by[r] || { total: 0, items: [] }); by[r].total += x.val; by[r].items.push(x); });
-  return { by, share: H.share, vouchers: H.vouchers };
+/* The sales by HSN, voucher by voucher: { own: lines whose code is on (or in the narration of) the voucher they come from,
+   rest: one line for each rate whose HSN is not known }. Nothing is spread from one voucher to another. */
+function hbOwn(C) {
+  bkSide.C = C; if (!bkVouchers(C).some(v => bkSide(v) === 'S' && bkInFY(v.d, C.fy))) return null;
+  const HT = ['igst', 'cgst', 'sgst', 'cess'], H = bkHsn(C), N = typeof bkNarrCodes === 'function' ? bkNarrCodes(C, H && H.bare) : new Map(), own = H ? H.list.slice() : [], by = {}, nb = {};
+  N.forEach((c, v) => { const w = bkWork(v), sg = bkSign(v), k = c.hsn + '|' + w.rate, o = nb[k] = nb[k] || { hsn: c.hsn, desc: c.desc, rate: w.rate, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0, n: 0, narr: 1 }; o.val += sg * w.txval; HT.forEach(h => { o[h] += sg * w[h]; }); o.n++; });
+  Object.values(nb).forEach(o => own.push(o));
+  const RW = bkRates(C, v => (!H || H.bare.has(v)) && !N.has(v)), add = (x, names, n, est) => { const o = by[x.rate] = by[x.rate] || { rate: x.rate, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0, n: 0, names: [] }; ['val'].concat(HT).forEach(h => { o[h] += +x[h] || 0; }); o.n += n; names.forEach(q => { if (!o.names.includes(q)) o.names.push(q); }); if (est) o.est = 1; };
+  if (RW) RW.list.forEach(x => add(x, [x.ledger], x.vouchers, Object.keys(x.how).some(k => /approx|mixed|rounded/.test(k))));
+  if (H) Object.values(H.left).forEach(x => add(x, Object.keys(x.names), x.n, x.est));
+  const tidy = l => l.map(o => { ['val'].concat(HT).forEach(h => { o[h] = R2(o[h]); }); return o; }).filter(o => Math.abs(o.val) > 0.5), rest = tidy(Object.values(by)).sort((a, b) => b.val - a.val);
+  return own.length || rest.length ? { own: tidy(own), rest, share: H ? H.share : 0, vouchers: bkVouchers(C).filter(v => bkSide(v) === 'S' && bkInFY(v.d, C.fy)).length } : null;
 }
 
 /* ---- Excel: books vs 2B, live formulas (difference and totals) ---- */
@@ -31593,6 +31585,7 @@ function doubleCheck(R) {
       // Table 17, line by line: code, rate and unit
       const key = x => String(x.hsn || '').replace(/\D/g, '') + ' at ' + (+x.rate || 0) + '%', put = l => l.reduce((m, x) => { if (!String(x.hsn || '').replace(/\D/g, '')) return m; const o = m[key(x)] = m[key(x)] || {}; ['val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => { o[h] = (o[h] || 0) + (+x[h] || 0); }); return m; }, {});
       const sc = put((R.S.HSN && R.S.HSN.list) || []), fl = put(back.hsn || []); new Set(Object.keys(sc).concat(Object.keys(fl))).forEach(k => ['val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => { const a = R2((sc[k] || {})[h]), b = R2((fl[k] || {})[h]); if (a || b) add('GSTR-9 JSON = screen', 'Table 17, ' + k + ' ' + h, a, b, 0.06); }));
+      const nk = R2(((R.S.HSN && R.S.HSN.list) || []).filter(x => !String(x.hsn || '').replace(/\D/g, '')).reduce((a, x) => a + Math.abs(+x.val || 0), 0)); if (nk > 0.5) add('GSTR-9 JSON = screen', 'Table 17, sales whose HSN is not known (not in the file until a code is filled)', nk, 0);
     }
   } catch (e) { add('GSTR-9 JSON', 'Export and read back (' + e.message + ')', 0, 1); }
   // 2. the form's sums
@@ -33788,7 +33781,7 @@ function lateIn2B(C) { // bills of this year that reached GSTR-2B only in a mont
   // name the bills and codes behind an open point (x.tell), so nobody has to search for them
   { const B = books2B(C), tx = o => R2((+o.igst || 0) + (+o.cgst || 0) + (+o.sgst || 0) + (+o.cess || 0)), some = (l, n) => l.slice(0, n).join('; ') + (l.length > n ? '; and ' + (l.length - n) + ' more' : '');
     const o = at('bk-only'); if (o && B) o.tell = 'The bills: ' + some(B.onlyBooks.filter(q => tx(q.books) > 1).map(q => q.party + ' ' + q.doc + ', ' + nx3Date(q.date) + ', tax ₹' + fmt(tx(q.books))), 6) + '.';
-    const h6 = at('h-6') || at('h-6p'), HL = (R.S.HSN || {}).list || []; if (h6) { const m = {}; HL.filter(x => String(x.hsn).length < 6).forEach(x => { m[x.hsn] = R2((m[x.hsn] || 0) + (+x.val || 0)); }); h6.tell = 'The codes: ' + some(Object.keys(m).sort((a, b) => m[b] - m[a]).map(k => k + ' (sales ₹' + fmt(m[k]) + ')'), 8) + '.'; }
+    const h6 = at('h-6') || at('h-6p'), HL = (R.S.HSN || {}).list || []; if (h6) { const m = {}; HL.filter(x => x.hsn && String(x.hsn).length < 6).forEach(x => { m[x.hsn] = R2((m[x.hsn] || 0) + (+x.val || 0)); }); h6.tell = 'The codes: ' + some(Object.keys(m).sort((a, b) => m[b] - m[a]).map(k => k + ' (sales ₹' + fmt(m[k]) + ')'), 8) + '.'; }
     const e8 = at('b-8ef'); if (e8 && B) { const m = {}; B.only2B.forEach(x => { const k = x.party || x.gstin; m[k] = R2((m[k] || 0) + tx(x.twoB)); }); const K = Object.keys(m).sort((a, b) => m[b] - m[a]); if (K.length) e8.tell = 'Mostly bills in GSTR-2B that are not in Tally: ' + some(K.map(k => k + ' ₹' + fmt(m[k])), 6) + '.'; }
     const c = at('b-8c'), lt = c && B ? lateIn2B(C) : []; if (lt.length) { const out = new Set(B.only2B.map(x => x.gstin + '|' + GP.normDoc(x.doc))), nm = x => (x.name || x.gstin) + ' ' + x.no + ', tax ₹' + fmt(tx(x)), a = lt.filter(x => out.has(x.gstin + '|' + GP.normDoc(x.no))), y1 = +String(C.fy).slice(0, 4) + 1;
       c.tell = (a.length ? 'These bills came into GSTR-2B only next year and are not in this year\'s Tally: ' + some(a.map(nm), 8) + '. If their credit was taken in GSTR-3B of April to October ' + y1 + ', show it in 8C and 13. If not, nothing is to be shown for them.' : 'The ' + lt.length + ' bill' + (lt.length > 1 ? 's' : '') + ' that came into GSTR-2B only next year ' + (lt.length > 1 ? 'are' : 'is') + ' already in this year\'s Tally.') + ' Other bills of this year claimed next year can be seen only in next year\'s books.'; } }
