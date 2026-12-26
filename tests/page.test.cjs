@@ -141,3 +141,24 @@ test('HSN summary: columns in the right heads, one line per unit', () => {
   assert.deepEqual(D.list.map(x => [x.hsn, x.uqc, x.qty, x.val, x.rate, x.cgst, x.sgst, x.igst, x.cess]), [['7308', 'NOS', 3, 1000, 18, 90, 90, 0, 0], ['7308', 'OTH', 2, 500, 18, 0, 0, 90, 5]]);
   assert.equal(HC.parseHsnCorrected([H]), null);
 });
+/* ---- credit above Tally, and which HSN list is used: made-up figures ---- */
+const UB = new Function(cut('function unbookedMonths(', 'const mthName = ') + cut('function hsncBehind(', '/* Credit in GSTR-3B above Tally') + ';return { unbookedMonths, hsncBehind };')();
+test('credit above Tally is named only when whole months of bills agree in every head', () => {
+  const b = (date, c, i) => ({ date, doc: date, eff: { cgst: c, sgst: c, igst: i || 0, cess: 0 } }), n = (c, i) => ({ cgst: c, sgst: c, igst: i || 0, cess: 0 }), f = UB.unbookedMonths;
+  const L = [b('2025-11-08', 700), b('2025-11-20', 300.25), b('2025-12-11', 400), b('2026-02-02', 900)];
+  assert.deepEqual(f(L, n(1000.25)).months, ['2025-11']); assert.equal(f(L, n(1000.25)).list.length, 2); assert.deepEqual(f(L, n(1300)).months, ['2025-12', '2026-02']);
+  assert.equal(f(L, n(700)), null); assert.equal(f(L, n(1000.25, 50)), null); assert.equal(f(L, n(50)), null); assert.equal(f([], n(1000)), null);
+  assert.equal(f([b('2025-11-08', 500), b('2025-12-08', 500)], n(500)), null);
+});
+test('an older HSN file does not replace a fuller list in the draft', () => {
+  const C = (draft, file) => ({ G1: { s: { b2b: { val: 1000 }, cdnr: { val: 0 } } }, G9D: { hsn: { list: [{ val: draft }] } }, HSNC: { list: [{ val: file }] } });
+  assert.equal(UB.hsncBehind(C(1000, 800)), true); assert.equal(UB.hsncBehind(C(1000, 1000)), false); assert.equal(UB.hsncBehind(C(800, 1000)), false); assert.equal(UB.hsncBehind({ HSNC: {} }), false);
+});
+/* ---- DRC-03 working: made-up figures ---- */
+const DI = new Function(cut('const DRC_HN = ', 'function drcSheet(') + ';return drcItems;')();
+test('DRC-03 working: one item for each finding, bills joined only when the amounts agree', () => {
+  const ln = (what, head, amt, from) => ({ what, head, amt, from: from || 'GSTR-9 Table 7', cond: 'If wrong.' }), ub = { months: ['2025-11'], list: [{ eff: { cgst: 60, sgst: 60 } }, { eff: { cgst: 40.5, sgst: 40.5 } }] };
+  const a = DI([ln('Reversal added in Table 7, not made in GSTR-3B', 'Central', 100.5), ln('Reversal added in Table 7, not made in GSTR-3B', 'State/UT', 100.5)], ub); assert.equal(a.length, 1); assert.equal(a[0].ub, ub); assert.deepEqual([a[0].kind, a[0].t], ['itc', { cgst: 100.5, sgst: 100.5 }]);
+  const b = DI([ln('Tax payable more than tax paid', 'Integrated', 70, 'GSTR-9 Table 9'), ln('Interest on the differential tax not paid', 'Interest', 5), ln('Tax on unreconciled excess ITC', 'Central', 9, 'GSTR-9C Table 16')], ub);
+  assert.deepEqual(b.map(x => [x.kind, x.form, !!x.ub]), [['tax', '9', false], ['itc', '9C', false], ['itc', '9', true]]); assert.deepEqual(DI([], null), []);
+});

@@ -581,6 +581,7 @@ table.g9 tbody tr.g9r:hover td { background: color-mix(in srgb, var(--acc) 5%, t
 .prof { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
 .prof > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--line2); }
 .prof p { margin: 4px 0 0; font-size: 12.5px; color: var(--mut); }
+table.g9.hw-t thead th:nth-child(2) { text-align: right; }
 table.hw-t td.neg { color: var(--bad); font-weight: 650; }
 
 /* From Uiverse.io by kennyotsu - https://uiverse.io/kennyotsu/fresh-lizard-20
@@ -1471,7 +1472,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 26 Dec 2026, 3:20 pm IST</span>
+        <span class="cd-date">Last updated 26 Dec 2026, 3:43 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -26294,6 +26295,7 @@ function drcList(R) {
     bo.mode === 'combined' ? 'Cash, for reverse-charge tax (s.49(4), s.2(82)); if the gap is sales tax, cash or credit ledger' : ''));
   [['9A', 'igst'], ['9B', 'cgst'], ['9C', 'sgst'], ['9D', 'cess']].forEach(([k, h]) => t9 && t9[k] && put('Tax payable more than tax paid', 'GSTR-9 Table 9', h, t9[k].diff, 'As declared in the returns.', 'Cash or credit ledger (s.49(4)); any reverse-charge part in cash (s.2(82))'));
   if (g3 && rows['6C_s'] && rows['4G']) HS.forEach(h => put('Reverse-charge credit more than the reverse-charge tax paid', 'GSTR-9 Tables 6C, 6D and 6F against 4G', h, ['6C_i', '6C_c', '6C_s', '6D_i', '6D_c', '6D_s', '6F'].reduce((a, k) => a + v(rows[k], h), 0) - v(rows['4G'], h), 'If the credit is wrong and not the tax: pay it back with interest from the month it was used (section 50(3)).', 'Cash or credit ledger (s.49(4)); interest in cash'));
+  if (g3 && !R.overBills) HS.forEach(h => put('Reversal added in Table 7, not made in GSTR-3B', 'GSTR-9 Table 7 against GSTR-3B 4(B)', h, ['7A', '7A1', '7A2', '7B', '7C', '7D', '7E', '7F', '7G', '7H'].reduce((a, k) => a + (+(((S.adj || {})[k] || {})[h]) || 0), 0), 'If the credit is wrong and was not given back in any GSTR-3B. Interest is added only when it was also used (section 50(3)).', 'Cash or credit ledger (s.49(4)); interest in cash'));
   if (R.overBills) HS.forEach(h => put('Credit in GSTR-3B more than the purchase bills in Tally', 'GSTR-3B 4(A)(5) against the bills', h, +R.overBills[h] || 0, 'If no bill supports it: pay it back with interest from the month it was used (section 50(3)).', 'Cash or credit ledger (s.49(4)); interest in cash'));
   const a14 = (S.adj || {})['14'] || {};
   if (rows['10'] && rows['11']) HS.forEach(h => put('Differential tax on Tables 10 and 11 not paid', 'GSTR-9 Table 14', h, Math.max(0, R2(v(rows['10'], h) - v(rows['11'], h))) - (+a14[h] || 0), 'Payable less what you typed as paid.'));
@@ -28582,7 +28584,7 @@ function xlsxSheetViews(bytes, names, views) {
       else x = x.replace(/<sheetData/, '<sheetViews><sheetView workbookViewId="0" showGridLines="0"' + (i === 0 ? ' tabSelected="1"' : '') + '>' + pane + '</sheetView></sheetViews><sheetData');
       x = x.replace(/<sheetPr[^>]*\/>|<sheetPr[^>]*>[\s\S]*?<\/sheetPr>/, '');
       x = x.replace(/(<worksheet[^>]*>)/, '$1<sheetPr>' + (v.tab ? '<tabColor rgb="FF4F46E5"/>' : '') + '<pageSetUpPr fitToPage="1"/></sheetPr>');
-      const setup = '<pageSetup paperSize="9" orientation="' + (v.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>';
+      const setup = '<pageSetup paperSize="9" orientation="' + (v.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="' + (v.one ? 1 : 0) + '"/>';
       if (/<pageMargins[^>]*\/>/.test(x)) x = x.replace(/(<pageMargins[^>]*\/>)/, '$1' + setup);
       else x = x.replace(/<\/sheetData>((?:<mergeCells[\s\S]*?<\/mergeCells>)?)/, '</sheetData>$1<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + setup);
       z.FileIndex[k].content = enc.encode(x);
@@ -32292,10 +32294,71 @@ renderAll = function () { _renderAllPack.apply(this, arguments); try { renderPac
    Each line comes from one comparison. Lines from different comparisons can be the same rupee seen twice, so
    there is no grand total. Law: voluntary payment in Form GST DRC-03 (rule 142(2), section 74A(8)(i) from FY 2024-25); interest u/s 50(1). */
 const DRC_PAY = 'Tax other than reverse charge can be paid from the electronic cash or credit ledger (s.49(4): credit can be used for output tax). Reverse-charge tax is not output tax (s.2(82)), so it is paid in cash. Interest, late fee and penalty are paid in cash.';
+/* what a DRC-03 working can be made for: one item for each comparison, with the bills where they are known */
+const DRC_HN = [['Central', 'cgst', 'CGST'], ['State/UT', 'sgst', 'SGST'], ['Integrated', 'igst', 'IGST'], ['Cess', 'cess', 'Cess']];
+function drcItems(L, ub) {
+  const by = {}; L.forEach(x => { const h = DRC_HN.find(q => q[0] === x.head); if (!h) return; const o = by[x.what] = by[x.what] || { what: x.what, cond: x.cond, form: /^GSTR-9C/.test(x.from) ? '9C' : '9', kind: /^Reverse-charge credit/.test(x.what) ? 'itc' : /reverse.charge/i.test(x.what + ' ' + x.cond) ? 'rcm' : /credit|reversal|ITC/i.test(x.what) ? 'itc' : 'tax', t: {} }; o.t[h[1]] = Math.round(((o.t[h[1]] || 0) + x.amt) * 100) / 100; });
+  const out = Object.values(by);
+  if (ub) { const t = {}; DRC_HN.forEach(h => { const x = Math.round(ub.list.reduce((a, b) => a + (+b.eff[h[1]] || 0), 0) * 100) / 100; if (x > 1) t[h[1]] = x; });
+    const at = out.find(o => /^(Reversal added|Credit in GSTR-3B more)/.test(o.what) && DRC_HN.every(h => Math.abs((o.t[h[1]] || 0) - (t[h[1]] || 0)) <= 1));
+    if (at) at.ub = ub; else out.push({ what: 'Credit on bills not entered in Tally', cond: 'Only if the bills cannot be had, or the credit is not allowed (section 16(2)).', form: '9', kind: 'itc', t, ub }); }
+  return out;
+}
+function drcSheet(o, C, st) {
+  const NI = '[>=10000000]##\\,##\\,##\\,##0.00;[>=100000]##\\,##\\,##0.00;##,##0.00', mid = { alignment: { horizontal: 'center', vertical: 'top' }, numFmt: '0' }; st = Object.assign({}, st); ['inp', 'calc', 'calcB'].forEach(k => { st[k] = Object.assign({}, st[k], { numFmt: NI, alignment: { horizontal: 'right', vertical: 'top' } }); }); st.no = Object.assign({}, st.txt, mid); st.noB = Object.assign({}, st.txtB, mid);
+  const s = new Sheet(), hs = DRC_HN.filter(h => o.t[h[1]] > 0), L = i => XLSX.utils.encode_col(i), G = 6, T = L(G + hs.length), last = T, c = hs.map((h, i) => L(G + i)), all = c.concat([T]), H = []; let r;
+  const ln = (a, b) => { s.merge(a, b); }, note = Object.assign({}, st.note, { alignment: { wrapText: true, vertical: 'top' } }), ask = Object.assign({}, st.inp, { fill: { fgColor: { rgb: 'FFFFFBEB' } } }), askD = Object.assign({}, ask, { numFmt: 'dd-mm-yyyy', alignment: { horizontal: 'right', vertical: 'top' } });
+  const bar = (row, t, k) => { s.v('A' + row, t, k); for (let i = 1; i <= G + hs.length; i++) s.v(L(i) + row, '', k); ln('A' + row, last + row); };
+  const row = (n, t) => { s.v('A' + r, n, st.no); s.v('B' + r, t, st.txt); for (let i = 2; i < G; i++) s.v(L(i) + r, '', st.txt); ln('B' + r, 'F' + r); };
+  const sumR = (q, k) => s.f(T + r, 'SUM(' + c[0] + r + ':' + c[c.length - 1] + r + ')', q, k || st.calc), head = t => { s.v('A' + r, 'Sl.', st.h); s.v('B' + r, t, st.h); for (let i = 2; i < G; i++) s.v(L(i) + r, '', st.h); ln('B' + r, 'F' + r); hs.forEach((h, i) => s.v(c[i] + r, h[2], st.h)); s.v(T + r, 'Total', st.h); r++; };
+  const mm = o.ub ? o.ub.months.map(mthName) : [], ub = o.ub ? o.ub.list.slice().sort((a, b) => a.date < b.date ? -1 : 1) : [], tot = R2(hs.reduce((a, h) => a + o.t[h[1]], 0)), itc = o.kind === 'itc';
+  bar(1, C.name || C.legal || C.gstin, st.title); bar(2, 'GSTIN ' + C.gstin + '  ·  FY ' + C.fy + '  ·  Working for Form GST DRC-03 (rule 142(2))  ·  draft, not paid', st.titleSub); H[0] = 26;
+  r = 4; bar(r++, ub.length ? 'A. Bills claimed in GSTR-3B but not entered in Tally: ' + mm.join(', ') : 'A. Amount found short', st.sec);
+  let a;
+  if (ub.length) { ['Sl.', 'Supplier', 'GSTIN', 'Bill number', 'Bill date', 'Taxable value'].concat(hs.map(h => h[2]), ['Total tax']).forEach((h, i) => s.v(L(i) + r, h, st.h)); r++; const f = r;
+    ub.forEach((b, i) => { s.v('A' + r, i + 1, st.no); s.v('B' + r, b.party || '', st.txt); s.v('C' + r, b.gstin || '', st.txt); s.v('D' + r, String(b.doc || ''), st.txt); s.d('E' + r, b.date, st.txt); s.v('F' + r, b.val == null ? '' : b.val, st.inp); hs.forEach((h, k) => s.v(c[k] + r, +b.eff[h[1]] || 0, st.inp)); sumR(hs.reduce((q, h) => q + (+b.eff[h[1]] || 0), 0)); if (String(b.party || '').length > 36) H[r - 1] = 28; r++; });
+    a = r; ['A', 'B', 'C', 'D', 'E'].forEach(k => s.v(k + r, k === 'B' ? 'Total' : '', st.txtB)); s.f('F' + r, 'SUM(F' + f + ':F' + (r - 1) + ')', ub.reduce((q, b) => q + (+b.val || 0), 0), st.calcB); hs.forEach((h, k) => s.f(c[k] + r, 'SUM(' + c[k] + f + ':' + c[k] + (r - 1) + ')', ub.reduce((q, b) => q + (+b.eff[h[1]] || 0), 0), st.calcB)); sumR(tot, st.calcB); r++; }
+  else { head('From the comparison'); a = r; row(1, o.what); hs.forEach((h, k) => s.v(c[k] + r, o.t[h[1]], st.inp)); sumR(tot); r++; }
+  r++; bar(r++, itc ? 'B. Interest under section 50(3) and rule 88B(3), at 18% a year' : 'B. Interest under section 50(1) and rule 88B(2), at 18% a year', st.sec); head('Particulars');
+  const b1 = r; row(1, itc ? 'Credit to be given back (A)' : 'Tax to be paid (A)'); hs.forEach((h, k) => s.f(c[k] + r, c[k] + a, o.t[h[1]], st.calc)); sumR(tot); r++;
+  const today = localISO(), txtF = (ad, f, v, k) => s.set(ad, { t: 's', f, v, s: k }), wait = Object.assign({}, st.fix, { alignment: { horizontal: 'right', wrapText: true } }); let iR;
+  if (itc) { const lo = r; row(2, 'Lowest credit ledger balance, from the day of that GSTR-3B to the day of payment'); hs.forEach((h, k) => s.v(c[k] + r, '', ask)); s.v(T + r, '', st.txt); r++;
+    const us = r; row(3, 'Credit used: line 1 less line 2'); hs.forEach((h, k) => txtF(c[k] + r, 'IF(' + c[k] + lo + '="","",MAX(0,' + c[k] + b1 + '-' + c[k] + lo + '))', '', st.calc)); s.v(T + r, '', st.txt); r++;
+    const fr = r; row(4, 'Date the balance first fell below line 1 (if used in a return: its due date or filing date, the earlier)'); hs.forEach((h, k) => s.v(c[k] + r, '', askD)); s.v(T + r, '', st.txt); r++;
+    const pd = r; row(5, 'Date of payment (change it if different)'); hs.forEach((h, k) => s.v(c[k] + r, '', st.txt)); s.d(T + r, today, ask); r++;
+    iR = r; row(6, 'Interest: line 3 × 18% × days ÷ 365'); hs.forEach((h, k) => txtF(c[k] + r, 'IF(' + c[k] + lo + '="","fill line 2",IF(' + c[k] + us + '=0,0,IF(' + c[k] + fr + '="","fill line 4",ROUND(' + c[k] + us + '*18%*MAX(0,$' + T + '$' + pd + '-' + c[k] + fr + ')/365,2))))', 'fill line 2', wait)); s.f(T + r, 'SUM(' + c[0] + r + ':' + c[c.length - 1] + r + ')', 0, st.calc); r++; }
+  else { const fr = r; row(2, 'Due date of the GSTR-3B in which the tax was to be paid'); hs.forEach((h, k) => s.v(c[k] + r, '', askD)); s.v(T + r, '', st.txt); r++;
+    const pd = r; row(3, 'Date of payment (change it if different)'); hs.forEach((h, k) => s.v(c[k] + r, '', st.txt)); s.d(T + r, today, ask); r++;
+    iR = r; row(4, 'Interest: line 1 × 18% × days ÷ 365'); hs.forEach((h, k) => txtF(c[k] + r, 'IF(' + c[k] + fr + '="","fill line 2",ROUND(' + c[k] + b1 + '*18%*MAX(0,$' + T + '$' + pd + '-' + c[k] + fr + ')/365,2))', 'fill line 2', wait)); s.f(T + r, 'SUM(' + c[0] + r + ':' + c[c.length - 1] + r + ')', 0, st.calc); r++; }
+  r++; bar(r++, 'C. Amount payable in DRC-03', st.sec); head('Particulars'); const p1 = r;
+  row(1, itc ? 'Tax (credit given back)' : 'Tax'); hs.forEach((h, k) => s.f(c[k] + r, c[k] + a, o.t[h[1]], st.calc)); sumR(tot); r++;
+  row(2, 'Interest (in cash)'); hs.forEach((h, k) => s.f(c[k] + r, 'IF(ISNUMBER(' + c[k] + iR + '),' + c[k] + iR + ',0)', 0, st.calc)); sumR(0); r++;
+  row(3, +String(C.fy).slice(0, 4) >= 2024 ? 'Penalty (none when paid before any notice: section 74A(8)(i))' : 'Penalty (none when paid before any notice: section 73(6))'); hs.forEach((h, k) => s.v(c[k] + r, 0, ask)); sumR(0); r++;
+  s.v('A' + r, 4, st.noB); s.v('B' + r, 'Payable, each tax and interest rounded to the rupee (section 170)', st.txtB); for (let i = 2; i < G; i++) s.v(L(i) + r, '', st.txtB); ln('B' + r, 'F' + r);
+  hs.forEach((h, k) => s.f(c[k] + r, 'ROUND(' + c[k] + p1 + ',0)+ROUND(' + c[k] + (p1 + 1) + ',0)+ROUND(' + c[k] + (p1 + 2) + ',0)', Math.round(o.t[h[1]]), st.calcB)); s.f(T + r, 'SUM(' + c[0] + r + ':' + c[c.length - 1] + r + ')', hs.reduce((q, h) => q + Math.round(o.t[h[1]]), 0), st.calcB); r++;
+  txtF('A' + r, 'IF(COUNT(' + c[0] + iR + ':' + c[c.length - 1] + iR + ')<' + hs.length + ',"Interest is not in this total yet: fill the shaded cells in B.","")', 'Interest is not in this total yet: fill the shaded cells in B.', st.fix); ln('A' + r, last + r); r += 2;
+  bar(r++, 'D. For the form on the portal', st.sec); const acts = hs.map(h => h[2]).join(', '), n = ub.length;
+  [['Cause of payment', o.form === '9C' ? 'Reconciliation Statement (instructions to GSTR-9C)' : 'Annual Return (instructions to GSTR-9)'], ['Section', +String(C.fy).slice(0, 4) >= 2024 ? '74A (FY 2024-25 onwards), paid before any notice' : '73(5), paid before any notice'], ['Financial year', C.fy], ['Tax period', mm.length ? mm.join(', ') : ''], ['Act', acts], ['Place of supply', 'State code ' + String(C.gstin).slice(0, 2)],
+    ['Paid from', o.form === '9C' ? 'Electronic cash ledger only (instructions to GSTR-9C)' : o.kind === 'rcm' ? 'Electronic cash ledger, for reverse-charge tax (section 2(82), 49(4)); other tax from cash or credit' : 'Electronic credit or cash ledger; interest in cash only (section 49(3), 49(4))'],
+    ['Reason to type', n ? 'Reversal of ITC claimed in GSTR-3B of ' + mm.join(', ') + ' on ' + (n > 1 ? n + ' purchase bills' : 'one purchase bill') + ' not entered in the books, shown in Table 7H of GSTR-9 for FY ' + C.fy : o.what + ', found while preparing GSTR-' + o.form + ' for FY ' + C.fy], ['ARN and date', '']]
+    .forEach(([k, v]) => { s.v('A' + r, k, st.txtB); s.v('B' + r, '', st.txtB); ln('A' + r, 'B' + r); s.v('C' + r, v, v ? st.txt : ask); for (let i = 3; i <= G + hs.length; i++) s.v(L(i) + r, '', v ? st.txt : ask); ln('C' + r, last + r); if (v.length > 95) H[r - 1] = 30; r++; });
+  r++; ['Shaded cells are for you to fill. Blue figures are read from the files; the rest are formulas.', 'Pay only if: ' + o.cond.replace(/^Only if /, '').replace(/^If /, '')].concat(itc ? ['Interest is due only on credit that was also used, that is, when the credit ledger balance fell below the amount in A (rule 88B(3)). See the credit ledger up to the day of payment.'] : [], n ? ['The bills are from Table 8A (GSTR-2B). If the client gives them and the credit is allowed (section 16(2)), enter them in Tally: nothing is paid, and 7H stays empty.'] : [])
+    .forEach((t, i) => { s.v('A' + r, (i + 1) + '. ' + t, note); ln('A' + r, last + r); H[r - 1] = t.length > 150 ? 26 : 14; r++; });
+  const ws = s.done([5, 34, 18, 20, 11, 15].concat(hs.map(() => 14), [14])); ws['!rows'] = Array.from({ length: s.maxR + 1 }, (x, i) => H[i] ? { hpt: H[i] } : {}); return ws;
+}
+function drcWork() {
+  const C = APP.clients[APP.cur], R = APP.R; if (!C || !R) return; if (typeof guardExport === 'function' && !guardExport('The DRC-03 working')) return;
+  const I = drcItems(GE2.drcList(R), R.ubm); if (!I.length) { notify('No tax to pay was found.'); return; }
+  const X = window.XLSXS || XLSX, st = xlStyles(), wb = X.utils.book_new(), names = I.map((o, i) => I.length > 1 ? 'DRC-03 (' + (i + 1) + ')' : 'DRC-03'), v = {};
+  I.forEach((o, i) => { X.utils.book_append_sheet(wb, drcSheet(o, C, st), names[i]); v[names[i]] = { one: 1, tab: i === 0 }; });
+  download('DRC-03_Working_' + safeName(C.name || C.gstin) + '_FY' + C.fy + '.xlsx', new Blob([xlsxSheetViews(X.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true }), names, v)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  notify('DRC-03 working saved' + (I.length > 1 ? ', one sheet for each of ' + I.length + ' findings. They can overlap: pay only what is right.' : '. Fill the shaded cells.'), 6000);
+}
 function drcHtml(R) {
-  const L = (R && GE2.drcList(R)) || [];
-  let h = '<div class="card" id="drcCard"><div class="card-title">DRC-03: pay before filing <span class="badge">' + (L.length ? L.length + ' line' + (L.length > 1 ? 's' : '') + ' · no grand total' : 'nothing found') + '</span></div>' +
+  const L = (R && GE2.drcList(R)) || [], I = R ? drcItems(L, R.ubm) : [], opt = I.find(o => /^Credit on bills not entered/.test(o.what));
+  let h = '<div class="card" id="drcCard"><div class="card-title">DRC-03: pay before filing <span class="badge">' + (L.length ? L.length + ' line' + (L.length > 1 ? 's' : '') + ' · no grand total' : opt ? 'only if the bills cannot be had' : 'nothing found') + '</span>' + (I.length ? '<button class="sm" id="drcXl" style="margin-left:auto">DRC-03 working (Excel, A4)</button>' : '') + '</div>' +
     '<p class="drc-why">Tax found short is paid on your own in Form GST DRC-03, before GSTR-9 is filed. GSTR-9 itself pays no tax or interest; only its late fee is paid at filing (rule 142(2); section 74A(8)(i); interest under section 50(1); late fee section 47(2)).</p>';
+  if (opt) h += '<p class="hint">' + esc((R.ubm.list.length > 1 ? R.ubm.list.length + ' bills' : 'One bill') + ' of ' + R.ubm.months.map(mthName).join(', ') + ' in GSTR-3B but not in Tally, tax ₹' + fmt(R2(Object.values(opt.t).reduce((a, x) => a + x, 0))) + ': the working can be made for them. If the bills are with the client and the credit is allowed (section 16(2)), enter them in Tally and pay nothing.') + '</p>';
   if (!L.length) return h + '<p class="hint">No comparison shows tax to pay. Checks still lists anything to confirm.</p></div>';
   h += '<div class="scroll"><table class="drc-t"><thead><tr><th>What</th><th>Head</th><th class="r">Amount (₹)</th><th>Pay only if</th><th>Pay from</th></tr></thead><tbody>';
   let last = '';
@@ -32303,7 +32366,7 @@ function drcHtml(R) {
     h += '<tr><td>' + (first ? esc(x.what) + '<small>' + esc(x.from) + '</small>' : '') + '</td><td>' + esc(x.head) + '</td><td class="r">' + fmt(x.amt) + '</td><td>' + (first ? esc(x.cond) : '') + '</td><td>' + (first ? esc(x.pay || '') : '') + '</td></tr>'; });
   return h + '</tbody></table></div><p class="hint">Do not add lines from different comparisons: they can be the same shortfall seen twice. ' + esc(DRC_PAY) + ' The Excel working has the same list on its DRC-03 sheet.</p></div>';
 }
-function renderDrc() { const b = $('drcBox'); if (!b) return; b.innerHTML = APP.R ? drcHtml(APP.R) : ''; }
+function renderDrc() { const b = $('drcBox'); if (!b) return; b.innerHTML = APP.R ? drcHtml(APP.R) : ''; if ($('drcXl')) $('drcXl').onclick = drcWork; }
 function drcGo() { showTab(5); setTimeout(() => { const c = $('drcCard'); if (c) c.scrollIntoView({ block: 'start', behavior: SMOOTH() }); }, 60); }
 const _renderAllDrc = renderAll;
 renderAll = function () { _renderAllDrc.apply(this, arguments); try { renderDrc(); } catch (e) { console.error(e); } };
@@ -33591,13 +33654,42 @@ function confirmChecks(C, L, R) {
   L.forEach(x => { const k = K[x.id]; if (x.sev !== 'check') return; delete x.was; x.fp = stlPrint(x); if (!k) return; if (k.fp === x.fp) { x.sev = 'info'; x.conf = k; x.detail = (x.detail || '') + ' Confirmed on ' + k.at + ': "' + k.note + '".'; } else x.was = k; });
   const o = { fix: 0, check: 1, info: 2 }; L.sort((a, b) => o[a.sev] - o[b.sev] || (a.conf ? 0 : 1) - (b.conf ? 0 : 1));
 }
+// an HSN file loaded earlier never replaces a fuller list in the GSTR-9 draft
+function hsncBehind(C) {
+  const D = C && C.G9D && C.G9D.hsn, S1 = C && C.G1 && C.G1.s; if (!D || !C.HSNC || !S1) return false;
+  const sale = ['b2b', 'b2brc', 'b2cl', 'b2cs', 'exp', 'sez', 'de', 'nil', 'exempt', 'cdnr', 'cdnur'].reduce((a, k) => a + (+((S1[k] || {}).val) || 0), 0), off = L => Math.abs(L.list.reduce((a, x) => a + (+x.val || 0), 0) - sale);
+  return off(D) + 1 < off(C.HSNC);
+}
+/* Credit in GSTR-3B above Tally: is it the bills of whole months that are in GSTR-2B but not entered in Tally? Only whole months are tried, every head must agree to a rupee */
+function unbookedMonths(bills, need) {
+  const H = ['igst', 'cgst', 'sgst', 'cess'], by = {}; bills.forEach(b => { const m = String(b.date || '').slice(0, 7); if (!/^\d{4}-\d\d$/.test(m)) return; const o = by[m] = by[m] || { m, list: [], t: { igst: 0, cgst: 0, sgst: 0, cess: 0 } }; o.list.push(b); H.forEach(h => { o.t[h] += +b.eff[h] || 0; }); });
+  const M = Object.values(by).sort((a, b) => a.m < b.m ? -1 : 1), n = M.length; if (!n || n > 12 || !H.some(h => need[h] > 100)) return null; let best = null, same = 0;
+  for (let i = 1; i < 1 << n; i++) { const P = M.filter((x, k) => i >> k & 1); if (best && P.length > best.length) continue; if (!H.every(h => Math.abs(P.reduce((a, x) => a + x.t[h], 0) - need[h]) <= 1)) continue; if (best && P.length === best.length) same++; else { best = P; same = 0; } }
+  return best && !same ? { months: best.map(x => x.m), list: best.flatMap(x => x.list) } : null; // two answers that fit equally well are no answer
+}
+const mthName = m => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+function unbookedCheck(C, R) {
+  const H = ['cgst', 'sgst', 'igst', 'cess'], ks = ['7A', '7A1', '7A2', '7B', '7C', '7D', '7E', '7F', '7G', '7H'], dr = {}, D = C.G9D; let any = false;
+  if (D) ks.forEach(k => H.forEach(h => { const x = R2((+((D.rows[k] || {})[h]) || 0) - (+((R.rows[k] || {})[h]) || 0)); if (x > 1) { dr[h] = R2((dr[h] || 0) + x); any = true; } }));
+  const W = why8D(C, R); let hit = null, need = null;
+  if (W && !W.need) { const g = id => (W.lines.find(l => l.id === id) || { eff: {}, list: [] }), g3 = g('g3').eff, had = new Set(g('tally').list.map(x => docParts(x.doc))); need = {}; H.forEach(h => { need[h] = R2(-(+g3[h] || 0)); }); if (H.every(h => need[h] > -1)) hit = unbookedMonths(g('a8').list.filter(x => !had.has(docParts(x.doc))), need); }
+  const sm = o => R2(H.reduce((a, h) => a + (+o[h] || 0), 0)), heads = o => H.filter(h => +o[h] > 1).map(h => h.toUpperCase() + ' ₹' + fmt(o[h])).join(', ');
+  R.ubm = hit ? { months: hit.months, list: hit.list.map(x => { const b = (C.B2B || []).find(q => q.gstin === x.gstin && docParts(q.no) === docParts(x.doc)); return { party: x.party, gstin: x.gstin, doc: x.doc, date: x.date, val: b ? R2(b.txval) : null, eff: x.eff }; }) } : null;
+  if (hit) { const mm = hit.months.map(mthName).join(', '), n = hit.list.length, t = {}; H.forEach(h => { t[h] = R2(hit.list.reduce((a, x) => a + (+x.eff[h] || 0), 0)); });
+    const isDr = any && H.every(h => Math.abs((dr[h] || 0) - t[h]) <= 1), b = R.checks.find(x => x.id === 'b-itc');
+    R.checks.push({ tab: 'chk', sev: 'check', id: 'ub-m', title: 'GSTR-3B credit is ₹' + fmt(sm(t)) + ' more than Tally: it equals the ' + (n > 1 ? n + ' bills' : 'one bill') + ' of ' + mm + ' not entered in Tally', detail: heads(t) + '. In GSTR-2B, not in Tally: ' + hit.list.slice(0, 10).map(x => x.party + ' ' + x.doc + ' (' + dmy(x.date) + ', ₹' + fmt(sm(x.eff)) + ')').join('; ') + (n > 10 ? ' and ' + (n - 10) + ' more' : '') + '.' + (isDr ? ' Your GSTR-9 draft shows this same amount as a reversal in 7H. It is not carried here.' : ''), action: 'If the goods or services were received (section 16(2)), enter these bills in Tally: the credit stands and nothing is reversed' + (isDr ? ', so take 7H out of the draft' : '') + '. If not, reverse it in 7H and pay it by DRC-03 with interest before filing (rule 142(2), section 50(3)): Output > DRC-03 makes the working.', amt: sm(t), ref: null });
+    if (b) b.detail += ' ₹' + fmt(sm(t)) + ' of it is the ' + mm + ' bills not entered in Tally.'; if (isDr) return; }
+  if (any) R.checks.push({ tab: 2, sev: 'check', id: 'dr-7', title: 'Your draft reverses ₹' + fmt(sm(dr)) + ' in Table 7 that is not in GSTR-3B 4(B)', detail: heads(dr) + '. GSTR-3B of the year shows no such reversal, so the credit is still in the ledger. It is not carried here.', action: 'If the credit is wrong: press Use the draft\'s on the GSTR-9 tab and pay it by DRC-03 with interest before filing (rule 142(2), section 50(3)). If it was reversed in a GSTR-3B of next year filed by 30 November, it goes in Table 12, not Table 7. If the credit is good, take it out of the draft.', amt: sm(dr), ref: null });
+}
 const _recomputeSTL = recompute;
 recompute = function () {
   const C = APP.clients[APP.cur];
-  if (C && C.HSNC && C.HSN !== C.HSNC) { if (C.HSN && C.HSN.via !== 'corrected') C.HSN0 = C.HSN; C.HSN = C.HSNC; }
+  const behind = hsncBehind(C); if (C) (C.files || []).forEach(f => { if (f.kind === 'HSNC' && (f.used === 'used' || f.behind)) { f.behind = behind; f.used = behind ? 'ref' : 'used'; if (behind) f.note = 'Your GSTR-9 draft file has a fuller HSN list (nearer to the sales in GSTR-1), so that one is used'; else if (/fuller HSN list/.test(f.note || '')) f.note = 'Table 17 lines come from this file, not from GSTR-1 Table 12'; } });
+  if (behind) { if (C.HSN === C.HSNC || !C.HSN) C.HSN = C.G9D.hsn; }
+  else if (C && C.HSNC && C.HSN !== C.HSNC) { if (C.HSN && C.HSN.via !== 'corrected') C.HSN0 = C.HSN; C.HSN = C.HSNC; }
   if (C && C.HSNC && C.HSN0) { const D = {}; (C.HSN0.list || []).forEach(x => { if (x.desc && !D[x.hsn]) D[x.hsn] = x.desc; }); C.HSNC.list.forEach(x => { if (!x.desc && D[x.hsn]) x.desc = D[x.hsn]; }); } /* the file has no descriptions: the portal's, same code */
   const R = _recomputeSTL.apply(this, arguments);
-  try { const C2 = APP.clients[APP.cur]; if (R && R.checks && C2) { settleChecks(C2, R); if (R.rows) R.senior = seniorReview(R).verdict; } } catch (e) { console.error(e); }
+  try { const C2 = APP.clients[APP.cur]; if (R && R.checks && C2) { try { if (R.rows) unbookedCheck(C2, R); } catch (e) { console.error(e); } settleChecks(C2, R); if (R.rows) R.senior = seniorReview(R).verdict; } } catch (e) { console.error(e); }
   return R;
 };
 
@@ -34054,7 +34146,7 @@ const DR_W = { val: 'Value', cgst: 'CGST', sgst: 'SGST', igst: 'IGST', cess: 'Ce
 function draftHtml(C, R) {
   const D = C && C.G9D; if (!D) return ''; const g = (C.choices || {}).g9d || {}, L = draftDiff(C, R), f = [...new Set(g.rows || [])];
   let h = '<div class="card" id="drCard"><div class="card-title">Your GSTR-9 draft file <span class="badge">' + (L.length ? L.length + ' row' + (L.length > 1 ? 's' : '') + ' differ' + (L.length > 1 ? '' : 's') : 'agrees with this working') + '</span>' + (g.off ? '<button class="sm p" id="drOn" style="margin-left:auto">Use the draft\'s entries</button>' : f.length ? '<button class="sm" id="drOff" style="margin-left:auto">Take the draft\'s entries out</button>' : '') + '</div>' +
-    '<p class="hint">' + (g.off ? 'The draft is only compared; nothing from it is used.' : f.length ? 'Carried from the draft: ' + esc(f.map(k => /^\d+$/.test(k) ? 'Table ' + k : drK(k)).join(', ')) + '.' : 'Nothing had to be carried from the draft.') + ' Rows that come from the portal\'s returns are never changed by it.' + (D.extra15 ? ' Interest, penalty or late fee in the draft\'s Table 15 is not carried.' : '') + '</p>';
+    '<p class="hint">' + (g.off ? 'The draft is only compared; nothing from it is used.' : f.length || (D.hsn && C.HSN === D.hsn) ? 'Carried from the draft: ' + esc(f.map(k => /^\d+$/.test(k) ? 'Table ' + k : drK(k)).concat(D.hsn && C.HSN === D.hsn ? ['Table 17 (' + D.hsn.list.length + ' HSN lines)'] : []).join(', ')) + '.' : 'Nothing had to be carried from the draft.') + ' Rows that come from the portal\'s returns are never changed by it.' + (D.extra15 ? ' Interest, penalty or late fee in the draft\'s Table 15 is not carried.' : '') + '</p>';
   if (L.length) h += '<div class="scroll"><table class="nx-t"><thead><tr><th class="l">Row</th><th class="l">Head</th><th>In the draft</th><th>Here</th><th>Difference</th><th></th></tr></thead><tbody>' + L.map(x => Object.keys(x.o).map((c, i) => '<tr><td class="l">' + (i ? '' : '<b>' + esc(drK(x.k)) + '</b><small>' + esc(x.label) + '</small>') + '</td><td class="l">' + DR_W[c] + '</td>' + x.o[c].map(v => '<td>' + fmt(v) + '</td>').join('') + '<td>' + (!i && x.take ? '<button class="sm" data-drtake="' + esc(x.k) + '">Use the draft\'s</button>' : '') + '</td></tr>').join('')).join('') + '</tbody></table></div><p class="hint">Before you use a figure, find out which one is right. The form filed on the portal must match the correct one.</p>';
   return h + '</div>';
 }
@@ -34063,7 +34155,7 @@ function draftHtml(C, R) {
   const on = (i, f) => { const b = $(i); if (b) b.onclick = () => { f(); changed('g9'); }; };
   on('drOff', () => { draftClear(C); C.choices.g9d = { id: C.G9D.id, off: 1, rows: [], ch: {} }; }); on('drOn', () => draftFill(C));
   box.querySelectorAll('[data-drtake]').forEach(b => b.onclick = () => { const k = b.dataset.drtake, a = C.adj[k] = C.adj[k] || {}; GE.ROWMAP[k].heads.forEach(h => { const v = (C.G9D.rows[k] || {})[h]; if (v == null) return; const x = R2(v - (+((APP.R.rows[k] || {})[h]) || 0)); if (x) a[h] = R2((+a[h] || 0) + x); }); a.note = a.note || DR_NOTE + ', chosen by you'; changed('g9'); }); } catch (e) { console.error(e); } }; }
-{ const rc = recompute; recompute = function () { const R = rc.apply(this, arguments); try { const C = APP.clients[APP.cur], L = C && C.G9D && R && R.checks ? draftDiff(C, R) : []; if (L.length) R.checks.push({ tab: 2, sev: 'check', id: 'g9d', title: 'Your GSTR-9 draft and this working differ in ' + L.map(x => drK(x.k)).slice(0, 8).join(', ') + (L.length > 8 ? ' and ' + (L.length - 8) + ' more' : ''), detail: L.slice(0, 6).map(x => drK(x.k) + ': ' + Object.keys(x.o).map(h => DR_W[h] + ' ₹' + fmt(x.o[h][0]) + ' in the draft, ₹' + fmt(x.o[h][1]) + ' here').join(', ')).join('; ') + '.', action: 'GSTR-9 tab, first card: see each row and correct the wrong side.', amt: null, ref: null }); } catch (e) { console.error(e); } return R; }; }
+{ const rc = recompute; recompute = function () { const R = rc.apply(this, arguments); try { const C = APP.clients[APP.cur], L = C && C.G9D && R && R.checks ? draftDiff(C, R).filter(x => !(/^7/.test(x.k) && R.checks.some(c => /^(ub-m|dr-7)$/.test(c.id)))) : []; if (L.length) R.checks.push({ tab: 2, sev: 'check', id: 'g9d', title: 'Your GSTR-9 draft and this working differ in ' + L.map(x => drK(x.k)).slice(0, 8).join(', ') + (L.length > 8 ? ' and ' + (L.length - 8) + ' more' : ''), detail: L.slice(0, 6).map(x => drK(x.k) + ': ' + Object.keys(x.o).map(h => DR_W[h] + ' ₹' + fmt(x.o[h][0]) + ' in the draft, ₹' + fmt(x.o[h][1]) + ' here').join(', ')).join('; ') + '.', action: 'GSTR-9 tab, first card: see each row and correct the wrong side.', amt: null, ref: null }); } catch (e) { console.error(e); } return R; }; }
 
 /* ---------- Next year's GSTR-3B: only the returns that can hold something of this year ----------
    Credit of the year can be taken, and its sales corrected, only in returns filed by 30 November after the year
