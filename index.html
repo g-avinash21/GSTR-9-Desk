@@ -25847,6 +25847,10 @@ function parse9Json(j) {
     const o = T9[n] || {}; const r = { payable: N(o.txpyble), cash: N(o.txpaid_cash), cgst: N(o.tax_paid_itc_camt), sgst: N(o.tax_paid_itc_samt), igst: N(o.tax_paid_itc_iamt), cess: N(o.tax_paid_itc_csamt) };
     r.paid = N(r.cash + r.cgst + r.sgst + r.igst + r.cess); r.diff = N(r.payable - r.paid); v[k] = r;
   });
+  // Tables 10 to 13 and 16: names as in the GSTN save schema for GSTR-9 (table10: dbn_amd, cdn_amd, itc_rvsl, itc_availd; table16: comp_supp, deemed_supp, not_returned)
+  const TX = j.table10 || {}, TS = j.table16 || {};
+  v['10'] = t5(TX.dbn_amd); v['11'] = t5(TX.cdn_amd); v['12'] = t4(TX.itc_rvsl); v['13'] = t4(TX.itc_availd);
+  v['16A'] = { val: N(TS.comp_supp && TS.comp_supp.txval) }; v['16B'] = t5(TS.deemed_supp); v['16C'] = t5(TS.not_returned);
   const hsn = ((j.table17 || {}).items || []).map(x => ({ hsn: String(x.hsn_sc || ''), uqc: x.uqc || '', qty: N(x.qty), rt: N(x.rt), rate: N(x.rt), val: N(x.txval), igst: N(x.iamt), cgst: N(x.camt), sgst: N(x.samt), cess: N(x.csamt) }));
   // a GSTR-1-like split for when the GSTR-1 summary PDF is not in the folder
   const z = t5(null);
