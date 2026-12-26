@@ -27228,7 +27228,7 @@ function buildClient(recs, folderName) {
 /* user state, kept per GSTIN and year in this browser */
 // today as YYYY-MM-DD in the computer's own time zone (India: IST), not UTC
 function localISO(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-const USER_KEYS = ['hsnMine', 'hsnBiz', 'adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6', 'itcyr', 'amdnx', 'reconDone'];
+const USER_KEYS = ['why8', 'hsnMine', 'hsnBiz', 'adj', 'choices', 't9adj', 'c9', 'filingDate', 'notes', 'hsnb', 'hsn6', 'itcyr', 'amdnx', 'reconDone'];
 function userKey(C) { return 'g9desk:' + (C.gstin || C.folder) + ':' + C.fy; }
 const HSNDB_KEY = C => 'g9:hsndb:' + userKey(C);
 function hsnDbFileNote(C) { if (!C.files || C.files.some(f => f.kind === 'HSNDB' && f.kept)) return; C.files.push({ name: 'HSN database (loaded earlier)', kind: 'HSNDB', label: 'HSN database', used: 'used', kept: 1, note: 'Kept for this GSTIN and year, and put back after Read again. Table 17 lines come from it.' }); }
@@ -28307,6 +28307,8 @@ function Sheet() { this.ws = {}; this.maxR = 0; this.maxC = 0; this.merges = [];
 Sheet.prototype.set = function (addr, cell) { const d = XLSX.utils.decode_cell(addr); this.maxR = Math.max(this.maxR, d.r); this.maxC = Math.max(this.maxC, d.c); this.ws[addr] = cell; return cell; };
 Sheet.prototype.v = function (addr, v, s) { return this.set(addr, typeof v === 'number' ? { t: 'n', v: R2(v), s } : { t: 's', v: String(v == null ? '' : v), s }); };
 Sheet.prototype.f = function (addr, f, val, s) { return this.set(addr, { t: 'n', f, v: R2(val), s }); };
+// a real date, shown day first
+Sheet.prototype.d = function (addr, iso, s) { const n = xlDay(iso); return n === null ? this.v(addr, iso || '', s) : this.set(addr, { t: 'n', v: n, z: 'dd-mm-yyyy', s: Object.assign({}, s, { numFmt: 'dd-mm-yyyy' }) }); };
 Sheet.prototype.merge = function (a, b) { this.merges.push(XLSX.utils.decode_range(a + ':' + b)); };
 Sheet.prototype.done = function (cols) { this.ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: this.maxR, c: this.maxC } }); this.ws['!cols'] = cols.map(w => ({ wch: w })); if (this.merges.length) this.ws['!merges'] = this.merges; return this.ws; };
 
@@ -28517,6 +28519,7 @@ function exportExcel(mode) {
      ['To share', 'For a client, partner or reviewer use Export Excel > To share: same formulas, without these notes and the internal checks.']].forEach(([a, b], i) => { rm.v('A' + (4 + i), a, st.txtB); rm.v('B' + (4 + i), b, st.txt); });
   }
   const sheets = [['Summary', s.done([34, 44, 22, 14, 14, 14, 14, 14, 14])], ['GSTR-9', g.done([7, 9, 58, 17, 15, 15, 15, 12, 44].concat(share ? [15, 15] : [70, 15]))], ['GSTR-9C', c.done([16, 52, 18, share ? 16 : 60, 16, 16, 12])]];
+  { const W = C && why8D(C, R); if (W && !W.need && W.any) sheets.push(['Why 8D', why8Sheet(W, C, st)]); }
   if (hs) sheets.push(['HSN', hs.done([11, 30, 12, 12, 8, 17, 15, 15, 15, 12])]);
   if (!share) sheets.push(['Checks', k.done([8, 44, 52, 56, 16, 18])]);
   if (dr) sheets.push(['DRC-03', dr.done([44, 40, 12, 16, 50, 50, 40])]);
@@ -30248,9 +30251,9 @@ function books2B1(C) {
   L.filter(o => o.i === undefined && t(o.w) >= 1).forEach(o => { const c = []; twoB.forEach((x, j) => { if (!used.has(j) && x.gstin === o.v.gstin && Math.abs((+x.txval || 0) - o.w.txval) <= 1 && same(x, o.w)) c.push(j); });
     const day = o.v.rdt || o.v.d; c.sort((a, b) => dd(twoB[a].date, day) - dd(twoB[b].date, day)); if (c.length === 1 || (c.length && dd(twoB[c[0]].date, day) <= 60)) take(o, c[0], 'supplier and amount (invoice number differs)'); });
   L.forEach(({ v, w, doc, i, how }) => {
-    const row = { party: v.party, gstin: v.gstin, doc, date: v.rdt || v.d, vno: v.no, vtype: v.type, books: { txval: w.txval, igst: w.igst, cgst: w.cgst, sgst: w.sgst, cess: w.cess } };
+    const row = { party: v.party, gstin: v.gstin, doc, date: v.rdt || v.d, vno: v.no, vtype: v.type, books: { txval: w.txval, igst: w.igst, cgst: w.cgst, sgst: w.sgst, cess: w.cess }, src: v };
     if (i === undefined) { if (t(w) < 1) return; if (v.rdt && v.rdt < y0) out.lastYear.push(row); else out.onlyBooks.push(row); return; } // a bill of last year booked this year is 6A1, not credit at risk
-    const x = twoB[i]; row.twoB = { no: x.no, date: x.date, txval: +x.txval || 0, igst: +x.igst || 0, cgst: +x.cgst || 0, sgst: +x.sgst || 0, cess: +x.cess || 0 }; row.how = how;
+    const x = twoB[i]; row.line = x; row.twoB = { no: x.no, date: x.date, txval: +x.txval || 0, igst: +x.igst || 0, cgst: +x.cgst || 0, sgst: +x.sgst || 0, cess: +x.cess || 0 }; row.how = how;
     (same(row.twoB, row.books) ? out.matched : out.diff).push(row);
   });
   // the same bill reported twice by the supplier: GSTIN, date, value, every tax head and the number (zeros apart) are the same. It is only
@@ -30258,10 +30261,67 @@ function books2B1(C) {
   const real = new Set((a8Lines(C.B2B, C.B2Bm, 1) || []).map(l => l.x)), grpB = {}, twin = {}; // not a bill and its own amendment
   twoB.forEach((x, j) => { if (!real.has(x) || !docParts(x.no)) return; const q = [x.gstin, x.date, docParts(x.no)].concat(['txval'].concat(HD).map(h => R2(x[h]))).join('~'); (grpB[q] = grpB[q] || []).push(j); });
   Object.values(grpB).forEach(g => { if (g.length < 2) return; const main = g.find(j => used.has(j)), keep = main === undefined ? g[0] : main; g.forEach(j => { if (j !== keep && !used.has(j)) twin[j] = twoB[keep].no; }); });
-  if (out.has2B) twoB.forEach((x, j) => { if (!used.has(j)) (twin[j] !== undefined ? out.twice : out.only2B).push({ same: twin[j], party: x.name, gstin: x.gstin, doc: x.no, date: x.date, twoB: { txval: +x.txval || 0, igst: +x.igst || 0, cgst: +x.cgst || 0, sgst: +x.sgst || 0, cess: +x.cess || 0 } }); });
+  if (out.has2B) twoB.forEach((x, j) => { if (!used.has(j)) (twin[j] !== undefined ? out.twice : out.only2B).push({ same: twin[j], line: x, party: x.name, gstin: x.gstin, doc: x.no, date: x.date, twoB: { txval: +x.txval || 0, igst: +x.igst || 0, cgst: +x.cgst || 0, sgst: +x.sgst || 0, cess: +x.cess || 0 } }); });
   const sum = (L, side) => R2(L.reduce((s, r) => s + t(r[side] || {}), 0));
   out.tax = { onlyBooks: sum(out.onlyBooks, 'books'), only2B: sum(out.only2B, 'twoB'), twice: sum(out.twice, 'twoB'), diffBooks: sum(out.diff, 'books'), diff2B: sum(out.diff, 'twoB') };
   return out;
+}
+
+/* ---- Why is there a balance in 8D? ----
+   8D = 8A − 8B − 8C. Table 8A is a list of the suppliers' bills and notes, 8B is what was claimed in GSTR-3B. Between them stand the
+   books, bill by bill. Every bill is in one line only, each tax head is kept apart, and what the lines do not explain is shown. */
+const dmy = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 10).split('-').reverse().join('-') : String(d || '');
+const xlDay = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) + 25569 : null; };
+const W8_H = ['cgst', 'sgst', 'igst', 'cess'];
+const W8_L = [['a8', 'Bills in 8A, not in Tally'], ['twice', 'Bills reported twice by the supplier'], ['less', 'Matched bills where Tally has less tax than 8A'], ['more', 'Matched bills where Tally has more tax than 8A'], ['dn', 'Our debit notes in Tally, not in 8A'], ['cn', 'Supplier credit notes in 8A, not in Tally'], ['tally', 'Bills in Tally, not in 8A'], ['g3', 'Difference between GSTR-3B and Tally']];
+function why8D(C, R) { return typeof DASHM !== 'undefined' ? dashOnce('w8d', () => why8D1(C, R)) : why8D1(C, R); }
+function why8D1(C, R) {
+  const B = books2B(C), A = a8Lines(C.B2B, C.B2Bm), rows = (R && R.rows) || {}, H = W8_H; if (!B) return null; // no Tally vouchers: nothing to compare
+  if (!A || !A.length) return { need: 'The bills behind Table 8A are not here. Drop the Table 8A Excel from the GSTR-9 page (or GSTR-2B of all twelve months) on Files.' };
+  const g = (k, h) => +((rows[k] || {})[h]) || 0, zero = () => ({ cgst: 0, sgst: 0, igst: 0, cess: 0 }), any = o => H.some(h => Math.abs(o[h]) >= 0.005), eff8 = new Map(A.map(l => [l.x, l.v]));
+  const LM = typeof bkLedgers === 'function' ? bkLedgers(C) : {}, isRc = v => bkSalesLines(v).some(e => (LM[e.n] || {}).rcm); // reverse charge is not in 8A and has its own rows (6C, 6D)
+  const L = {}; W8_L.forEach(([id]) => { L[id] = []; }); const tally = zero();
+  const pick = o => { const q = zero(); H.forEach(h => { q[h] = R2((o || {})[h]); }); return q; }, neg = o => { const q = zero(); H.forEach(h => { q[h] = R2(-o[h]); }); return q; };
+  const put = (id, x) => { x.eff = zero(); H.forEach(h => { x.eff[h] = R2((x.a8 ? x.a8[h] : 0) - (x.tally ? x.tally[h] : 0)); }); if (any(x.eff)) L[id].push(x); };
+  const rate = o => { const v = Math.abs(+o.txval || 0), t = Math.abs(+o.igst || 0) + Math.abs(+o.cgst || 0) + Math.abs(+o.sgst || 0); if (!v) return null; const r = t / v * 100, n = [0, 0.1, 0.25, 1, 1.5, 3, 5, 6, 12, 18, 28, 40].find(x => Math.abs(x - r) < 0.06); return n === undefined ? Math.round(r * 100) / 100 : n; };
+  const said = (t, a, up) => { if (H.every(h => Math.abs(Math.abs(+t[h] || 0) - Math.abs(+a[h] || 0)) <= 1)) return 'Rounding, ₹1 or less'; const p = rate(t), q = rate(a), w = up ? 'higher' : 'lower'; return (p === null || q === null ? 'The rate cannot be worked out: no taxable value' : p !== q ? 'Tally ' + p + '%, 8A ' + w + ' (' + q + '%)' : 'Both at ' + p + '%, value in Tally ₹' + fmt(t.txval) + ', in 8A ₹' + fmt(a.txval)) + '. Check the paper bill.'; };
+  // a pair whose tax differs: a head with less tax in Tally goes to "less", a head with more to "more"
+  const pair = (base, a8, tl, t, a, note) => [['less', 1], ['more', -1]].forEach(([id, sg]) => { const x = zero(), y = zero(); let on = 0; H.forEach(h => { if ((a8[h] - tl[h]) * sg >= 0.005) { x[h] = a8[h]; y[h] = tl[h]; on = 1; } }); if (on) put(id, Object.assign({}, base, { a8: x, tally: y, say: note || said(t, a, sg > 0) })); });
+  const addT = o => H.forEach(h => { tally[h] = R2(tally[h] + o[h]); }), seen = new Set();
+  const next = new Set(((C.TANN.vchNext && C.TANN.vchNext.list) || []).filter(v => v.gstin && v.rdt && bkInFY(v.rdt, C.fy) && !bkInFY(v.d, C.fy)).map(v => v.gstin + '|' + docParts(v.ref || v.no)));
+  // bills on both sides
+  B.matched.concat(B.diff).forEach(r => { if (r.src && isRc(r.src)) { seen.add(r.line); return; } const t = pick(r.books), a = eff8.get(r.line); seen.add(r.line); addT(t);
+    const base = { party: r.party, gstin: r.gstin, doc: r.doc, date: r.date };
+    if (!a) put('tally', Object.assign(base, { a8: null, tally: t, say: 'In the portal file, but not counted in 8A' + (r.line.rc ? ' (reverse charge)' : ' (credit not available)') })); else pair(base, pick(a), t, r.books, r.line); });
+  // supplier debit notes add to 8A like a bill: one entered in Tally as a purchase with the same number is a pair
+  const dnA = A.filter(l => l.x.note && l.x.ntype === 'D'), usedD = new Set();
+  B.onlyBooks.forEach(r => { if (r.src && isRc(r.src)) return; const t = pick(r.books); addT(t); const d = dnA.find(l => !usedD.has(l) && l.x.gstin === r.gstin && docParts(l.x.no) === docParts(r.doc)), base = { party: r.party, gstin: r.gstin, doc: r.doc, date: r.date };
+    if (d) { usedD.add(d); seen.add(d.x); pair(base, pick(d.v), t, r.books, d.x); } else put('tally', Object.assign(base, { a8: null, tally: t, say: '' })); });
+  bkSide.C = C; bkVouchers(C).forEach(v => { if (!(v.k === 'P' || v.k === 'S') || bkSide(v) !== 'P' || !bkInFY(v.d, C.fy) || bkSign(v) < 0 || isRc(v) || /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(v.gstin || '')) return;
+    if (v.rdt && v.rdt < String(C.fy).slice(0, 4) + '-04-01') return; const w = bkWork(v); if (w.setoff) return; const t = pick(w); if (!any(t)) return; addT(t); put('tally', { party: v.party, gstin: '', doc: v.ref || v.no, date: v.rdt || v.d, a8: null, tally: t, say: 'No supplier GSTIN in Tally (or an import), so it cannot be matched' }); });
+  // bills only in 8A
+  const c8 = zero(); let n8 = 0;
+  B.twice.concat(B.only2B).forEach(r => { const a = eff8.get(r.line); seen.add(r.line); if (!a) return; const base = { party: r.party, gstin: r.gstin, doc: r.doc, date: r.date, a8: pick(a), tally: null };
+    if (r.same) put('twice', Object.assign(base, { say: 'Same bill as ' + r.same })); else if (next.has(r.gstin + '|' + docParts(r.doc))) { H.forEach(h => { c8[h] = R2(c8[h] + a[h]); }); n8++; } else put('a8', Object.assign(base, { say: '' })); });
+  A.forEach(l => { if (seen.has(l.x) || (l.x.note && l.x.ntype !== 'D')) return; put('a8', { party: l.x.name, gstin: l.x.gstin, doc: l.x.no, date: l.x.date, a8: pick(l.v), tally: null, say: l.x.note ? 'Supplier\'s debit note' : '' }); });
+  // notes: the same number and tax is one note; only the same tax within 60 days is a guess for the person to confirm
+  const near = (a, b) => H.every(h => Math.abs(a[h] - b[h]) <= 1), days = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+  const nA = A.filter(l => l.x.note && l.x.ntype !== 'D').map(l => ({ party: l.x.name, gstin: l.x.gstin, doc: l.x.no, date: l.x.date, v: pick(l.v), raw: l.x }));
+  const nT = []; bkVouchers(C).forEach(v => { if (!/^[PSCD]$/.test(v.k) || bkSide(v) !== 'P' || !bkInFY(v.d, C.fy) || bkSign(v) > 0 || isRc(v)) return; const w = bkWork(v); if (w.setoff) return; const t = pick(w); if (!any(t)) return; nT.push({ party: v.party, gstin: v.gstin || '', doc: v.ref || v.no, vno: v.no, date: v.rdt && bkInFY(v.rdt, C.fy) ? v.rdt : v.d, v: neg(t), raw: w }); });
+  nT.forEach(t => addT(t.v));
+  const freeA = new Set(nA), freeT = new Set(nT), pairs = [], join = (t, a, note) => { freeT.delete(t); freeA.delete(a); pair({ party: t.party || a.party, gstin: a.gstin, doc: t.doc + ' / ' + a.doc, date: a.date }, a.v, t.v, t.raw, a.raw, note); };
+  nT.forEach(t => { const a = [...freeA].find(q => q.gstin === t.gstin && (docParts(q.doc) === docParts(t.doc) || docParts(q.doc) === docParts(t.vno)) && near(q.v, t.v)); if (a) join(t, a, 'The same note, a small difference in tax'); });
+  const ans = C.why8 || {}, takenA = new Set();
+  [...freeT].forEach(t => { if (!t.gstin) return; const c = [...freeA].filter(q => !takenA.has(q) && q.gstin === t.gstin && near(q.v, t.v) && days(q.date, t.date) <= 60).sort((p, q) => days(p.date, t.date) - days(q.date, t.date))[0]; if (!c) return; takenA.add(c); const key = [t.gstin, t.doc, t.vno, c.doc].join('|'); pairs.push({ key, tally: t, a8: c, ans: ans[key] || '' }); if (ans[key] === 'same') join(t, c, 'Confirmed by you as the same note'); });
+  const ask = q => { const p = pairs.find(z => !z.ans && (z.tally === q || z.a8 === q)); return p ? 'Likely the same as ' + (p.tally === q ? 'the supplier\'s credit note ' + p.a8.doc + ' of ' + dmy(p.a8.date) : 'our debit note ' + p.tally.doc + ' of ' + dmy(p.tally.date)) + ', please confirm' : ''; };
+  freeT.forEach(t => put('dn', { party: t.party, gstin: t.gstin, doc: t.doc, date: t.date, a8: null, tally: t.v, say: ask(t) })); freeA.forEach(a => put('cn', { party: a.party, gstin: a.gstin, doc: a.doc, date: a.date, a8: a.v, tally: null, say: ask(a) }));
+  // GSTR-3B against Tally: the first figure is Tally's credit, the second is Table 8B
+  put('g3', { party: 'Credit in Tally, less credit claimed in GSTR-3B (8B)', gstin: '', doc: '', date: '', a8: pick(tally), tally: pick(rows['8B']), say: 'Here the first figures are Tally\'s credit of the year and the second are 8B' + (B.lastYear.length ? '. ' + B.lastYear.length + ' bill' + (B.lastYear.length > 1 ? 's' : '') + ' of last year in Tally (Table 6A1) left out' : '') });
+  const names = W8_L.slice(); const e8 = zero(); H.forEach(h => { e8[h] = R2(c8[h] - g('8C', h)); });
+  if (any(e8)) { names.push(['c8', n8 ? 'Bills claimed next year, less the figure in 8C' : 'Claimed next year (8C), bills not found here']); L.c8 = []; put('c8', { party: n8 ? n8 + ' bills of 8A booked in Tally next year, less 8C' : '8C as given in the return', gstin: '', doc: '', date: '', a8: c8, tally: pick(rows['8C']), say: 'Here the second figures are 8C' }); }
+  const lines = names.map(([id, label]) => { const eff = zero(); L[id].forEach(x => H.forEach(h => { eff[h] = R2(eff[h] + x.eff[h]); })); return { id, label, eff, list: L[id].sort((p, q) => H.reduce((a, h) => a + Math.abs(q.eff[h]) - Math.abs(p.eff[h]), 0)) }; });
+  const total = zero(), gap = zero(), a8gap = zero(), d = pick(rows['8D']); H.forEach(h => { total[h] = R2(lines.reduce((a, l) => a + l.eff[h], 0)); gap[h] = R2(d[h] - total[h]); a8gap[h] = R2(g('8A', h) - A.reduce((a, l) => a + l.v[h], 0)); });
+  return { lines, total, d, gap, a8gap, pairs, twice: B.twice.length, any: any(d) || lines.some(l => l.list.length) };
 }
 
 /* ---- 2. HSN summary from sales vouchers ---- */
@@ -30437,7 +30497,7 @@ function books2BExcel(C, B) {
   let r = 5;
   const put = (status, L) => L.forEach(x => {
     const b = x.books || {}, t = x.twoB || {};
-    s.v('A' + r, status, st.txt); s.v('B' + r, x.party || '', st.txt); s.v('C' + r, x.gstin || '', st.txt); s.v('D' + r, String(x.doc || ''), st.txt); s.v('E' + r, x.date || '', st.txt);
+    s.v('A' + r, status, st.txt); s.v('B' + r, x.party || '', st.txt); s.v('C' + r, x.gstin || '', st.txt); s.v('D' + r, String(x.doc || ''), st.txt); s.d('E' + r, x.date || '', st.txt);
     [['F', b.txval, 'books'], ['G', b.igst, 'books'], ['H', b.cgst, 'books'], ['I', b.sgst, 'books'], ['J', b.cess, 'books'], ['K', t.txval, 'twoB'], ['L', t.igst, 'twoB'], ['M', t.cgst, 'twoB'], ['N', t.sgst, 'twoB'], ['O', t.cess, 'twoB']].forEach(([c, v, side]) => s.v(c + r, x[side] ? (+v || 0) : 0, st.inp));
     s.v('P' + r, x.how || '', st.mut);
     s.f('Q' + r, 'SUM(G' + r + ':J' + r + ')-SUM(L' + r + ':O' + r + ')', diffOf(x), st.calc);
@@ -30459,6 +30519,47 @@ function books2BExcel(C, B) {
   download('Books_vs_GSTR-2B_' + safeName(C.name) + '_FY' + C.fy + '.xlsx', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 }
 
+/* ---- Why 8D has a balance: the sheet, the card and the lines for the papers ---- */
+const W8_N = { cgst: 'CGST', sgst: 'SGST', igst: 'IGST', cess: 'Cess' }, W8_G3 = 'What is left between Tally and the returns is a difference to be found: compare the credit month by month.';
+const w8Rows = W => W.lines.map(l => [l.label].concat(W8_H.map(h => l.eff[h])));
+function why8Sheet(W, C, st) {
+  const s = new Sheet(); s.v('A1', 'Why is there a balance in 8D? · ' + (C.name || '') + ' · FY ' + C.fy, st.title); for (let i = 1; i < 17; i++) s.v(XLSX.utils.encode_col(i) + '1', '', st.title);
+  s.v('A2', '8D = 8A − 8B − 8C, for each tax head by itself. Plus = adds to the balance, minus = reduces it. The bills of every line are below; the effect is the first tax figure less the second.', st.note);
+  ['Line', 'CGST', 'SGST', 'IGST', 'Cess', 'Bills'].forEach((h, i) => s.v('ABCDEF'[i] + 4, h, st.h));
+  const top = 5, n = W.lines.length, first = top + n + 8, all = [].concat(...W.lines.map(l => l.list.map(x => [l, x]))), last = Math.max(first, first + all.length - 1), E = { cgst: 'N', sgst: 'O', igst: 'P', cess: 'Q' };
+  W.lines.forEach((l, i) => { const r = top + i; s.v('A' + r, l.label, st.txt); W8_H.forEach((h, k) => s.f('BCDE'[k] + r, 'SUMIF($A$' + first + ':$A$' + last + ',$A' + r + ',' + E[h] + '$' + first + ':' + E[h] + '$' + last + ')', l.eff[h], st.calc)); s.v('F' + r, l.list.length, Object.assign({}, st.calc, { numFmt: '0' })); });
+  let r = top + n; s.v('A' + r, 'Total of the lines', st.txtB); W8_H.forEach((h, k) => s.f('BCDE'[k] + r, 'SUM(' + 'BCDE'[k] + top + ':' + 'BCDE'[k] + (r - 1) + ')', W.total[h], st.calcB)); r++;
+  s.v('A' + r, '8D in GSTR-9', st.txt); W8_H.forEach((h, k) => s.v('BCDE'[k] + r, W.d[h], st.inp)); r++;
+  s.v('A' + r, 'Not explained', st.txtB); W8_H.forEach((h, k) => s.f('BCDE'[k] + r, 'ROUND(' + 'BCDE'[k] + (r - 1) + '-' + 'BCDE'[k] + (r - 2) + ',2)', W.gap[h], st.calcB)); r++;
+  if (W8_H.some(h => Math.abs(W.a8gap[h]) >= 0.005)) s.v('A' + r, 'The 8A figure in the return is not the total of its bills: ' + W8_H.filter(h => Math.abs(W.a8gap[h]) >= 0.005).map(h => W8_N[h] + ' ₹' + fmt(W.a8gap[h])).join(', ') + ' apart.', st.note);
+  r++; s.v('A' + r, '8E (allowed, not taken) and 8F (not allowed) are for you to decide.' + (W.twice ? ' Bills reported twice look like 8F.' : '') + ' ' + W8_G3, st.note);
+  ['Line', 'Supplier', 'GSTIN', 'Number', 'Date', 'CGST in 8A', 'SGST in 8A', 'IGST in 8A', 'Cess in 8A', 'CGST in Tally', 'SGST in Tally', 'IGST in Tally', 'Cess in Tally', 'CGST effect', 'SGST effect', 'IGST effect', 'Cess effect', 'Note'].forEach((h, i) => s.v(XLSX.utils.encode_col(i) + (first - 1), h, st.h));
+  all.forEach(([l, x], i) => { const q = first + i; s.v('A' + q, l.label, st.mut); s.v('B' + q, x.party || '', st.txt); s.v('C' + q, x.gstin || '', st.txt); s.v('D' + q, String(x.doc || ''), st.txt); s.d('E' + q, x.date, st.txt);
+    W8_H.forEach((h, k) => { s.v('FGHI'[k] + q, x.a8 ? x.a8[h] : 0, st.inp); s.v('JKLM'[k] + q, x.tally ? x.tally[h] : 0, st.inp); s.f('NOPQ'[k] + q, 'FGHI'[k] + q + '-' + 'JKLM'[k] + q, x.eff[h], st.calc); }); s.v('R' + q, x.say || '', st.mut); });
+  return s.done([46, 30, 18, 20, 13].concat(Array(12).fill(13), [60]));
+}
+function renderWhy8() {
+  const C = APP.clients[APP.cur], R = APP.R; let box = $('w8Box'); if (!box) { const a = $('bkBox'); if (!a) return; box = document.createElement('div'); box.id = 'w8Box'; a.after(box); }
+  const W = C && R ? why8D(C, R) : null; if (!W || (!W.need && !W.any)) { box.innerHTML = ''; return; }
+  const head = '<div class="card" id="w8Card"><div class="card-title">Why is there a balance in 8D? <span class="badge">8A − 8B − 8C, bill by bill</span></div>';
+  if (W.need) { box.innerHTML = head + '<p class="hint">' + esc(W.need) + '</p></div>'; return; }
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.w8)), n = v => v == null ? '–' : fmt(v), four = o => W8_H.map(h => '<td class="num">' + (o ? n(o[h]) : '–') + '</td>').join(''), g = (k, h) => +((R.rows[k] || {})[h]) || 0;
+  const bills = l => '<details class="match" data-w8="' + l.id + '"' + (open.has(l.id) ? ' open' : '') + '><summary>' + esc(l.label) + ' (' + l.list.length + ')</summary><div class="scroll" style="max-height:340px"><table class="dup-t"><thead><tr><th style="text-align:left">Supplier</th><th>Number</th><th>Date</th><th>Tax in 8A</th><th>Tax in Tally</th><th>Effect on 8D</th><th style="text-align:left">Note</th></tr></thead><tbody>' +
+    l.list.slice(0, 300).map(x => { const f = o => o ? W8_H.filter(h => Math.abs(o[h]) >= 0.005).map(h => W8_N[h] + ' ' + fmt(o[h])).join('<br>') || '–' : '–'; return '<tr><td class="nm">' + esc(x.party || '') + '<small>' + esc(x.gstin || '') + '</small></td><td>' + esc(String(x.doc || '')) + '</td><td>' + esc(dmy(x.date)) + '</td><td>' + f(x.a8) + '</td><td>' + f(x.tally) + '</td><td>' + f(x.eff) + '</td><td style="text-align:left;white-space:normal">' + esc(x.say || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' + (l.list.length > 300 ? '<p class="hint">The first 300 are shown; the Excel has all ' + l.list.length + '.</p>' : '') + '</details>';
+  const bad = W8_H.some(h => Math.abs(W.gap[h]) >= 0.005), left = W8_H.filter(h => W.d[h] > 0.005 && Math.abs(R2(W.d[h] - g('8E', h) - g('8F', h))) >= 0.005);
+  box.innerHTML = head + '<p class="hint">Plus adds to the balance, minus reduces it. Each tax head stands by itself: one is never set against another. Last year\'s bills (6A1), next year\'s claims (8C) and reverse charge are kept out.</p>' +
+    '<div class="scroll"><table class="tbl" id="w8T"><thead><tr><th>Line</th>' + W8_H.map(h => '<th class="num">' + W8_N[h] + '</th>').join('') + '</tr></thead><tbody>' + W.lines.map(l => '<tr><td>' + esc(l.label) + '</td>' + four(l.eff) + '</tr>').join('') +
+    '<tr><td><b>Total of the lines</b></td>' + four(W.total) + '</tr><tr><td><b>8D in GSTR-9</b></td>' + four(W.d) + '</tr></tbody></table></div>' +
+    (bad ? '<div class="alert bad"><b>Not explained: ' + W8_H.filter(h => Math.abs(W.gap[h]) >= 0.005).map(h => W8_N[h] + ' ₹' + fmt(W.gap[h])).join(', ') + '</b>' + (W8_H.some(h => Math.abs(W.a8gap[h]) >= 0.005) ? '<small>The 8A figure in the return is not the total of its bills. Take the GSTR-9 summary and the Table 8A Excel from the portal on the same day.</small>' : '') + '</div>' : '<div class="alert ok">The lines add up to 8D to the paisa, in every tax head.</div>') +
+    '<p class="hint">' + W8_G3 + '</p>' +
+    (W.pairs.length ? '<h5>Likely the same note, please confirm</h5><p class="hint">Same supplier, tax within ₹1, dates within 60 days, but different numbers. Look at both papers. Until you answer they stay in their own lines.</p><div class="scroll" style="max-height:340px"><table class="dup-t"><thead><tr><th style="text-align:left">Supplier</th><th>Our debit note</th><th>Supplier\'s credit note</th><th>Tax</th><th></th></tr></thead><tbody>' + W.pairs.map((p, i) => '<tr><td class="nm">' + esc(p.a8.party || p.tally.party || '') + '<small>' + esc(p.a8.gstin) + '</small></td><td>' + esc(p.tally.doc) + '<small>' + esc(dmy(p.tally.date)) + '</small></td><td>' + esc(p.a8.doc) + '<small>' + esc(dmy(p.a8.date)) + '</small></td><td>' + W8_H.filter(h => Math.abs(p.a8.v[h]) >= 0.005).map(h => W8_N[h] + ' ' + fmt(-p.a8.v[h])).join('<br>') + '</td><td style="white-space:nowrap"><button class="sm' + (p.ans === 'same' ? ' p' : '') + '" data-w8a="' + i + '" data-v="same">Same note</button> <button class="sm' + (p.ans === 'no' ? ' p' : '') + '" data-w8a="' + i + '" data-v="no">Not the same</button></td></tr>').join('') + '</tbody></table></div>' : '') +
+    W.lines.filter(l => l.list.length).map(bills).join('') +
+    '<h5>8E and 8F are your choice</h5><p class="hint">8E is credit that was allowed but not taken; 8F is credit that was not allowed (section 17(5) and the like). ' + (left.length ? 'Still to be placed: ' + left.map(h => W8_N[h] + ' ₹' + fmt(R2(W.d[h] - g('8E', h) - g('8F', h)))).join(', ') + '. Type them in Table 8 on the GSTR-9 tab.' : 'Nothing is left to place.') + (W.twice ? ' Bills reported twice look like 8F, because there is no second purchase; nothing is moved for you.' : '') + '</p>' +
+    '<div class="row"><button class="sec" id="w8Xl">Download this (Excel)</button></div></div>';
+  box.querySelectorAll('[data-w8a]').forEach(b => b.onclick = () => { const k = W.pairs[+b.dataset.w8a].key; C.why8 = Object.assign({}, C.why8); if (C.why8[k] === b.dataset.v) delete C.why8[k]; else C.why8[k] = b.dataset.v; changed('why8'); });
+  $('w8Xl').onclick = () => busyRun('Building', ['8A', 'Tally', 'notes', 'the total'], () => { const X = window.XLSXS || XLSX, wb = X.utils.book_new(); X.utils.book_append_sheet(wb, why8Sheet(W, C, xlStyles()), 'Why 8D'); download('Why_8D_' + safeName(C.name) + '_FY' + C.fy + '.xlsx', new Blob([X.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); });
+}
+
 /* ---- card on the Checks tab ---- */
 function renderBooks2B() {
   const C = APP.clients[APP.cur]; let box = $('bkBox');
@@ -30467,7 +30568,7 @@ function renderBooks2B() {
   const B = books2B(C); if (!B) { box.innerHTML = ''; return; }
   const kp = (n, l, cls) => '<div><b' + (cls ? ' class="' + cls + '"' : '') + '>' + n + '</b><span>' + l + '</span></div>';
   const row = x => { const b = x.books || {}, t = x.twoB || {}, tb = R2((+b.igst || 0) + (+b.cgst || 0) + (+b.sgst || 0) + (+b.cess || 0)), t2 = R2((+t.igst || 0) + (+t.cgst || 0) + (+t.sgst || 0) + (+t.cess || 0));
-    return '<tr><td class="nm">' + esc(x.party || '') + '<small>' + esc(x.gstin || '') + '</small></td><td>' + esc(String(x.doc || '')) + (x.same ? '<small>same as ' + esc(x.same) + '</small>' : '') + '</td><td>' + esc(x.date || '') + '</td><td>' + (x.books ? fmt(tb) : '–') + '</td><td>' + (x.twoB ? fmt(t2) : '–') + '</td><td>' + fmt(tb - t2) + '</td></tr>'; };
+    return '<tr><td class="nm">' + esc(x.party || '') + '<small>' + esc(x.gstin || '') + '</small></td><td>' + esc(String(x.doc || '')) + (x.same ? '<small>same as ' + esc(x.same) + '</small>' : '') + '</td><td>' + esc(dmy(x.date)) + '</td><td>' + (x.books ? fmt(tb) : '–') + '</td><td>' + (x.twoB ? fmt(t2) : '–') + '</td><td>' + fmt(tb - t2) + '</td></tr>'; };
   const tbl = (L, title, open) => L.length ? '<details class="match"' + (open ? ' open' : '') + '><summary>' + title + ' (' + L.length + ')</summary><div class="scroll" style="max-height:340px"><table class="dup-t"><thead><tr><th style="text-align:left">Supplier</th><th>Invoice</th><th>Date</th><th>Books tax (incl. cess)</th><th>2B tax (incl. cess)</th><th>Difference</th></tr></thead><tbody>' + L.slice(0, 400).map(row).join('') + '</tbody></table></div></details>' : '';
   box.innerHTML = '<div class="card"><div class="card-title">Purchases in the books vs GSTR-2B <span class="badge">' + B.purchases + ' purchase bills from Tally · invoice by invoice</span></div>' +
     (B.has2B ? '' : '<div class="alert warn"><b>No GSTR-2B / Table 8A Excel in the folder</b><small>The Auto run downloads it from the GSTR-9 page; or add the GSTR-2B Excel. Until then nothing can be matched.</small></div>') +
@@ -30516,6 +30617,9 @@ function bkChecks(C, R) {
   bkReadChecks(C, R);
   bkTieChecks(C, R);
   const B = books2B(C); if (!B || !B.has2B) return;
+  try { const W = why8D(C, R), q = W && !W.need ? W.pairs.filter(p => !p.ans) : [];
+    if (q.length) R.checks.push({ tab: 3, sev: 'check', id: 'w8-note', title: q.length + ' debit note' + (q.length > 1 ? 's' : '') + ' in Tally look' + (q.length > 1 ? '' : 's') + ' the same as a supplier\'s credit note', detail: q.slice(0, 5).map(p => (p.a8.party || p.a8.gstin) + ': ours ' + p.tally.doc + ', theirs ' + p.a8.doc).join('; ') + (q.length > 5 ? ' …' : '') + '. The tax agrees within ₹1 and the dates within 60 days, but the numbers differ.', action: 'See "Why is there a balance in 8D?" below and say whether each pair is the same note.', amt: null, ref: { tg: '9', p: 83 } });
+  } catch (e) { console.error(e); }
   if (B.tax.onlyBooks > 1) R.checks.push({ tab: 3, sev: 'check', id: 'bk-only', title: B.onlyBooks.length + ' purchase bills in the books are not in GSTR-2B: ₹' + fmt(B.tax.onlyBooks) + ' of tax', detail: 'Matched invoice by invoice from the Tally vouchers. Credit on these is not supported by 8A. See "Purchases in the books vs GSTR-2B" below.', action: 'Ask the suppliers to file, or reverse the credit (Table 7) if it was claimed.', amt: B.tax.onlyBooks, ref: { tg: '9', p: 83 } });
   const dT = o => R2((+o.igst || 0) + (+o.cgst || 0) + (+o.sgst || 0) + (+o.cess || 0));
   if (B.diff.length && B.diff.every(q => dT(q.books) - dT(q.twoB) <= 2)) R.checks.push({ tab: 3, sev: 'info', id: 'bk-diff', settled: 1, title: B.diff.length + ' bills carry less tax in the books than in GSTR-2B', detail: 'Books ₹' + fmt(B.tax.diffBooks) + ', GSTR-2B ₹' + fmt(B.tax.diff2B) + '. No credit was taken above GSTR-2B on them.', action: 'Nothing to do.', amt: R2(B.tax.diffBooks - B.tax.diff2B) });
@@ -30525,7 +30629,7 @@ function bkChecks(C, R) {
 const _recomputeBK = recompute;
 recompute = function () { const R = _recomputeBK.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (R && C) bkChecks(C, R); } catch (e) { console.error(e); } return R; };
 const _renderAllBK = renderAll;
-renderAll = function () { _renderAllBK.apply(this, arguments); try { renderBooks2B(); if (typeof a11yPass === 'function') a11yPass($('bkBox') || document); } catch (e) { console.error(e); } };
+renderAll = function () { _renderAllBK.apply(this, arguments); try { renderBooks2B(); renderWhy8(); if (typeof a11yPass === 'function') a11yPass($('bkBox') || document); } catch (e) { console.error(e); } };
 
 /* ---- The five zero checks (identities the returns must satisfy), live with this client's figures ---- */
 function renderZeroChecks() {
@@ -33068,6 +33172,7 @@ function paperDoc(R, C) {
     c.push(sec(T.title, [22, '*'].concat(T.heads.map(h => h === 'cess' ? 44 : 64)), [[H('Sr', 1), H('Nature', 1)].concat(T.heads.map(h => H(HD[h])))].concat(rows.map(k => { const b = SUBTOT.has(k);
       return [{ text: S(SR(k)), bold: b }, { text: TYPE(k) ? (/_i$/.test(k) ? '' : k.slice(0, 2) + ' · ') + GE.ROWMAP[k.slice(0, 2) + '_i'].label.replace(/[:,]?\s*Inputs$/, '') + ': ' + TYPE(k) : GE.ROWMAP[k].label, bold: b }].concat(T.heads.map(h => ({ text: GE.ROWMAP[k].heads.includes(h) ? n(R.rows[k][h]) : '', alignment: 'right', bold: b }))); })), 1));
   });
+  { const W = why8D(C, R); if (W && !W.need && W.any) c.push(sec('Why is there a balance in 8D?', ['*', 74, 74, 74, 60], [[H('Line', 1)].concat(W8_H.map(h => H(W8_N[h])))].concat(w8Rows(W).concat([['Total of the lines'].concat(W8_H.map(h => W.total[h])), ['8D in GSTR-9'].concat(W8_H.map(h => W.d[h])), ['Not explained'].concat(W8_H.map(h => W.gap[h]))]).map((q, i) => q.map((v, k) => k ? { text: n(v), alignment: 'right', bold: i >= W.lines.length } : { text: v, bold: i >= W.lines.length }))), 1)); }
   c.push(sec('Table 9 · Tax paid', ['*', 54, 50, 54, 54, 46, 46, 54, 46], [[H('Description', 1)].concat(['Payable', 'Cash', 'CGST credit', 'SGST credit', 'IGST credit', 'Cess credit', 'Paid', 'Difference'].map(x => H(x)))].concat([['9A', 'Integrated tax'], ['9B', 'Central tax'], ['9C', 'State/UT tax'], ['9D', 'Cess'], ['9E', 'Interest'], ['9F', 'Late fee'], ['9G', 'Penalty'], ['9H', 'Other']].filter(([k]) => R.t9[k] && (k < '9G' || R.t9[k].payable || R.t9[k].paid)).map(([k, l]) => { const o = R.t9[k]; return [l].concat(['payable', 'cash', 'cgst', 'sgst', 'igst', 'cess', 'paid', 'diff'].map(x => ({ text: n(o[x]), alignment: 'right', fontSize: 7.6 }))); })), 1));
   if (R.need9c) { const x = R.c9;
     c.push(sec('GSTR-9C summary', ['*', 110], [['5A Turnover as per audited accounts', x.t5.A], ['5P After adjustments', x.t5.P], ['5Q As per GSTR-9', x.t5.Q], ['5R Unreconciled', x.t5.R], ['7E Taxable turnover as per adjustments', x.t7.E], ['7F Taxable turnover as per GSTR-9', x.t7.F], ['7G Unreconciled', x.t7.G], ['12D ITC as per books', x.t12.D], ['12E ITC as per GSTR-9', x.t12.E], ['12F Unreconciled', x.t12.F]].concat(addLiab(R)).map(([l, v]) => [l, { text: l.startsWith('5A') && x.t5.Asource === 'missing' ? 'not given' : n(v), alignment: 'right' }]))); }
@@ -33792,7 +33897,7 @@ function lateIn2B(C) { // bills of this year that reached GSTR-2B only in a mont
   { const B = books2B(C), tx = o => R2((+o.igst || 0) + (+o.cgst || 0) + (+o.sgst || 0) + (+o.cess || 0)), some = (l, n) => l.slice(0, n).join('; ') + (l.length > n ? '; and ' + (l.length - n) + ' more' : '');
     const o = at('bk-only'); if (o && B) o.tell = 'The bills: ' + some(B.onlyBooks.filter(q => tx(q.books) > 1).map(q => q.party + ' ' + q.doc + ', ' + nx3Date(q.date) + ', tax ₹' + fmt(tx(q.books))), 6) + '.';
     const h6 = at('h-6') || at('h-6p'), HL = (R.S.HSN || {}).list || []; if (h6) { const m = {}; HL.filter(x => x.hsn && String(x.hsn).length < 6).forEach(x => { m[x.hsn] = R2((m[x.hsn] || 0) + (+x.val || 0)); }); h6.tell = 'The codes: ' + some(Object.keys(m).sort((a, b) => m[b] - m[a]).map(k => k + ' (sales ₹' + fmt(m[k]) + ')'), 8) + '.'; }
-    const e8 = at('b-8ef'); if (e8 && B) { const m = {}; B.only2B.forEach(x => { const k = x.party || x.gstin; m[k] = R2((m[k] || 0) + tx(x.twoB)); }); const K = Object.keys(m).sort((a, b) => m[b] - m[a]); if (K.length) e8.tell = 'Mostly bills in GSTR-2B that are not in Tally: ' + some(K.map(k => k + ' ₹' + fmt(m[k])), 6) + '.'; if (B.twice.length) e8.tell = (e8.tell ? e8.tell + ' ' : '') + 'Reported twice by the supplier, so not credit that was missed: ' + some(B.twice.map(x => (x.party || x.gstin) + ' ' + x.doc + ' (same as ' + x.same + '), tax ₹' + fmt(tx(x.twoB))), 6) + '.'; }
+    const e8 = at('b-8ef'); if (e8 && B) { if (B.has2B) e8.action = (e8.action ? e8.action + ' ' : '') + 'The card "Why is there a balance in 8D?" on Checks shows the bills behind it.'; const m = {}; B.only2B.forEach(x => { const k = x.party || x.gstin; m[k] = R2((m[k] || 0) + tx(x.twoB)); }); const K = Object.keys(m).sort((a, b) => m[b] - m[a]); if (K.length) e8.tell = 'Mostly bills in GSTR-2B that are not in Tally: ' + some(K.map(k => k + ' ₹' + fmt(m[k])), 6) + '.'; if (B.twice.length) e8.tell = (e8.tell ? e8.tell + ' ' : '') + 'Reported twice by the supplier, so not credit that was missed: ' + some(B.twice.map(x => (x.party || x.gstin) + ' ' + x.doc + ' (same as ' + x.same + '), tax ₹' + fmt(tx(x.twoB))), 6) + '.'; }
     const c = at('b-8c'), lt = c && B ? lateIn2B(C) : []; if (lt.length) { const out = new Set(B.only2B.map(x => x.gstin + '|' + GP.normDoc(x.doc))), nm = x => (x.name || x.gstin) + ' ' + x.no + ', tax ₹' + fmt(tx(x)), a = lt.filter(x => out.has(x.gstin + '|' + GP.normDoc(x.no))), y1 = +String(C.fy).slice(0, 4) + 1;
       c.tell = (a.length ? 'These bills came into GSTR-2B only next year and are not in this year\'s Tally: ' + some(a.map(nm), 8) + '. If their credit was taken in GSTR-3B of April to October ' + y1 + ', show it in 8C and 13. If not, nothing is to be shown for them.' : 'The ' + lt.length + ' bill' + (lt.length > 1 ? 's' : '') + ' that came into GSTR-2B only next year ' + (lt.length > 1 ? 'are' : 'is') + ' already in this year\'s Tally.') + ' Other bills of this year claimed next year can be seen only in next year\'s books.'; } }
   { const hb = at('h-b'); if (hb && C.hsnb && C.hsnb.lines) { const w = [...new Set(C.hsnb.lines.filter(l => l.item && l.hsn && !l.conf && +l.val && hbWeak(l.item)).map(l => l.item + ' (' + l.hsn + ')'))]; if (w.length) hb.tell = 'The tool is not sure of: ' + w.slice(0, 8).join(', ') + (w.length > 8 ? ' and ' + (w.length - 8) + ' more' : '') + '.';
@@ -34027,6 +34132,10 @@ function swModel(R, C) {
     if (!avail && taken) out.push({ h: '3. Credit on purchases', p: 'Credit taken in the year is ₹' + fmt(taken) + '. The list of credit that suppliers reported (Table 8A) is not loaded, so the two cannot be compared yet.' });
     else if (H.length) out.push({ h: '3. Credit on purchases', cols: ['Step'].concat(H.map(h => h[1]), ['Total']), w: [44].concat(H.map(() => 16), [17]), b: [3], rows: [row('Credit that suppliers reported (GSTR-2B)', n8.a), row('Less: taken during the year', n8.b), row('Less: taken in the next year', n8.c), ['Not taken'].concat(H.map(([h]) => ({ n: R2(n8.d[h]), up })), [{ n: swSum(n8.d), up }])].concat(swSum(e) || swSum(f) ? [row('  of which allowed, but not taken', e), row('  of which not allowed', f)] : [], SW_H.some(([h]) => Math.abs(rest[h]) > 1) ? [row('  not explained yet', rest)] : []),
       f: 'Form: Table 8 of GSTR-9. Credit not taken by 30 November ' + y1 + ' is lost (section 16(4)); it is not a tax to pay. Credit on reverse charge, ₹' + fmt(swSum(all(['6C_i', '6C_c', '6C_s', '6D_i', '6D_c', '6D_s']))) + ', is separate.' }); }
+  // why 8D has a balance, line by line; the bills are in the Excel
+  { const Y = why8D(C, R); if (Y && !Y.need && Y.any) { const H = W8_H.filter(h => h !== 'cess' || Y.lines.some(l => l.eff.cess) || Y.d.cess), n = Y.lines.length, rw = (l, o) => [l].concat(H.map(h => R2(o[h]))), up = k => Array.from({ length: k }, (x, i) => i - k);
+    out.push({ h: 'D. Why some credit is not taken (8D)', p: 'Table 8D is what suppliers reported less what was claimed. Plus adds to it, minus reduces it. Each tax head stands by itself.', cols: ['Reason'].concat(H.map(h => W8_N[h])), w: [58].concat(H.map(() => 18)), b: [n, n + 2], rows: Y.lines.map(l => rw(l.label, l.eff)).concat([['Total'].concat(H.map(h => ({ n: Y.total[h], up: up(n) }))), rw('8D in the form', Y.d), ['Not explained'].concat(H.map(h => ({ n: Y.gap[h], up: [-1, '-2'] })))]),
+      f: (Y.twice ? 'Bills reported twice by a supplier are not credit that was missed. ' : '') + (Y.pairs.some(p => !p.ans) ? Y.pairs.filter(p => !p.ans).length + ' note(s) on both sides are likely the same and wait for an answer. ' : '') + 'The bills of every line are in the Excel, sheet "Why 8D".' }); } }
   // 4
   const W = R.where || { rc: [], bill: [] }, told = (k, rc) => W[k].length ? W[k].map(g => gapSay(g, rc)).join(' ') : 'The month is not known, because the yearly GSTR-3B shows only totals. Add the monthly GSTR-3B PDFs on Files, and this paper will name it.', kOf = o => /^Reverse-charge credit more/.test(o.x.what) ? 'rc' : /^Credit in GSTR-3B more/.test(o.x.what) ? 'bill' : '', iOf = o => kOf(o) ? gapInt(W[kOf(o)]) : null;
   const SAY = [[/^Reverse-charge credit more/, 'Credit on reverse charge is more than the tax paid on it', '' + told('rc', 1) + ' Tax and credit on reverse charge must be equal. If the credit was typed wrong, pay the extra back with interest (section 50(3)).'], [/^Credit in GSTR-3B more/, 'Credit in the returns that no purchase bill in Tally supports', '' + told('bill') + ' If there is no other bill for it, pay it back with interest (section 50(3)).'], [/^Tax in the books/, 'Tax in Tally that is not in the returns', 'Tally shows more tax than the returns. Usually rent or another bill on which we pay the GST for the supplier (reverse charge), or a sale entered after GSTR-1 was filed. Payable if Tally is right. Reverse-charge tax is paid only in cash (sections 49(4) and 2(82)); tax on sales can also be paid from credit.'], [/^Tax in GSTR-1 more/, 'Tax in the sales return (GSTR-1) that was not paid in GSTR-3B', 'Payable if GSTR-1 is right. Cash or credit (section 49(4)).']], say = x => SAY.find(q => q[0].test(x.what)) || [0, x.what, x.cond + ' Pay from: ' + x.pay + '.'];
@@ -34062,7 +34171,7 @@ function swDoc(R, C) {
       st.push({ table: { headerRows: 1, dontBreakRows: true, keepWithHeaderRows: 1, widths: s.w.map(x => Math.floor((W - s.w.length * 7) * x / tot)), body: [s.cols.map((t, i) => ({ text: t, bold: true, alignment: num[i] ? 'right' : 'left' }))].concat(s.rows.map((q, k) => sec.has(k) ? [{ text: q[0], bold: true, colSpan: s.cols.length, margin: [0, 4, 0, 0] }].concat(Array(s.cols.length - 1).fill({})) : s.cols.map((x, i) => { const v = swN(q[i]); return { text: v != null ? fmt(v, s.k === '1' && !v ? false : undefined) : String(q[i] == null ? '' : q[i]), alignment: num[i] && (v != null || !q[i]) ? 'right' : num[i] ? 'right' : 'left', bold: b.has(k) || (s.k === '1' && i === 0) }; }))) }, layout: line, fontSize: s.fs || 9.4 }); }
     if (s.f) st.push({ text: s.f, fontSize: 8, color: '#444', margin: [0, 3, 0, 0] });
     if (s.k === '7') st.push({ margin: [0, 26, 0, 0], columns: ['Prepared by: ____________________', 'Decided by: ____________________', { text: 'Date: ____________', width: 'auto' }] });
-    c.push(/[1237S]/.test(s.k || '') || s.sub || (s.k === '4' && (s.rows || []).length < 6) ? { stack: st, unbreakable: true } : { stack: st });
+    c.push(/[1237SD]/.test(s.k || '') || s.sub || (s.k === '4' && (s.rows || []).length < 6) ? { stack: st, unbreakable: true } : { stack: st });
   });
   return { info: { title: 'GST in simple words, ' + (C.name || C.gstin) + ', FY ' + C.fy, creator: 'GSTR-9 Desk' }, pageSize: 'A4', pageMargins: [34, 34, 34, 40], content: c, defaultStyle: { font: 'Geist', fontSize: 9.4, lineHeight: 1.18 }, footer: (p, t) => ({ margin: [34, 10, 34, 0], fontSize: 7.6, color: '#333', columns: [[C.name, C.gstin, 'FY ' + C.fy, 'draft, not filed'].filter(Boolean).join(' · '), { text: 'Page ' + p + ' of ' + t, alignment: 'right', width: 'auto' }] }) };
 }
@@ -34088,6 +34197,7 @@ function swExcel() {
   sheet('In one look', 'GST for the year ' + C.fy + ', in simple words', pick(s => /[17]/.test(s.k || '')));
   sheet('All tables', 'All tables of the form in one look', pick(s => s.k === 'S' || s.sub));
   sheet('Tax and credit', 'How the tax was paid, and the credit', pick(s => /[23]/.test(s.k || '')));
+  if (pick(s => s.k === 'D').length) { sheet('Credit not taken', 'Why some credit is not taken', pick(s => s.k === 'D')); const W = why8D(C, R); X.utils.book_append_sheet(wb, why8Sheet(W, C, st), 'Why 8D'); names.push('Why 8D'); }
   sheet('To decide', 'What may have to be paid', pick(s => s.k === '4'));
   if (pick(s => s.k === '5').length) sheet('Accounts and return', 'Do the accounts and the return agree?', pick(s => s.k === '5'));
   sheet('Open points', 'Points still open', pick(s => s.k === '6'));
