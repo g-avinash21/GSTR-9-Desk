@@ -113,3 +113,18 @@ test('nothing in the page writes into Tally, and no client is named', () => {
   const own = S.slice(S.indexOf('/* ---------- Auto mode: GSTR-9 Desk Auto')); assert.ok(!/\/tally\/import|ACTION="Cancel"|Cancel in Tally now/.test(S)); assert.ok(own.length > 1000);
   assert.ok(!/<TALLYREQUEST>\s*(Import|Execute)/i.test(fs.readFileSync(path.join(__dirname, '..', 'auto', 'auto.cjs'), 'utf8')));
 });
+
+/* ---- JSON stopped while something is open ---- */
+const JW = new Function(cut('function jsonOpen(R, form)', 'function jsonGate(') + ';return { jsonOpen, jsonSig, jsonWhyOk };')();
+test('JSON: an open Fix, a missing return or a failed Double-check is listed', () => {
+  const R = (checks, o) => Object.assign({ checks, S: { G1: {}, G3: {} }, dc: { n: 5, bad: 0 } }, o), ids = (r, f) => JW.jsonOpen(r, f || '9').map(x => x.id);
+  assert.deepEqual(ids(R([{ sev: 'check', id: 'a', title: 'A' }, { sev: 'info', id: 'b', title: 'B' }])), []);
+  const mix = R([{ sev: 'fix', id: 'h-blank', title: 'No HSN' }, { sev: 'fix', id: 'c-5a', title: '5A' }]);
+  assert.deepEqual(ids(mix), ['h-blank']); assert.deepEqual(ids(mix, '9C'), ['h-blank', 'c-5a']);
+  assert.deepEqual(ids(R([], { S: {}, dc: null })), ['f-g1', 'f-g3', 'dc-x']);
+});
+test('JSON: the reason must be words, and is asked again when the open items change', () => {
+  assert.equal(JW.jsonWhyOk('  ... 123456789 '), false); assert.equal(JW.jsonWhyOk('ok'), false); assert.equal(JW.jsonWhyOk('Dad asked for a trial file'), true);
+  const a = { id: 'h', t: 'x', d: '100' }, b = { id: 'g', t: 'y', d: '' };
+  assert.equal(JW.jsonSig([a, b]), JW.jsonSig([b, a])); assert.notEqual(JW.jsonSig([a]), JW.jsonSig([{ id: 'h', t: 'x', d: '200' }]));
+});

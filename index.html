@@ -1305,6 +1305,15 @@ body.sr-wide #p5 > #srBox, body.sr-wide #p5 > #dcBox { grid-column: 1 / -1; }
 .sr-sum { display: flex; gap: 26px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; flex-wrap: wrap; }
 .sr-sum small { display: block; font-size: 12px; font-weight: 600; color: var(--mut); } .sr-sum b { font-family: var(--font-head); font-size: 20px; } .sr-sum b.ok { color: var(--ok); } .sr-sum b.warn { color: var(--warn); } .sr-sum b.bad { color: var(--bad); } .sr-sum button { margin-left: auto; }
 .out-i { background: var(--low) !important; border: 1px solid var(--line); box-shadow: none !important; translate: none !important; transform: none !important; }
+#jwDlg { width: min(680px, 92vw); max-height: 84vh; overflow: auto; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); color: var(--ink); font: 13.5px/1.5 var(--font); }
+#jwDlg::backdrop { background: rgba(15, 23, 42, .45); }
+#jwDlg h3 { margin: 0 0 6px; font-size: 16px; }
+#jwDlg ul { margin: 8px 0 14px; padding-left: 18px; max-height: 36vh; overflow: auto; }
+#jwDlg li { margin: 0 0 7px; }
+#jwDlg li span { display: block; color: var(--mut); font-size: 12.5px; }
+#jwDlg label { display: block; margin-bottom: 6px; }
+#jwDlg textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--inp-line); border-radius: var(--radius); background: var(--inp); color: var(--ink); }
+#jwDlg .jw-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 #btnJson9 { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 /* hsn */
 .hres { font-size: 18px; font-weight: 600; margin: 22px 0 12px; display: flex; justify-content: space-between; align-items: baseline; } .hres .badge { font-family: var(--font); }
@@ -1462,7 +1471,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 26 Dec 2026, 11:37 am IST</span>
+        <span class="cd-date">Last updated 26 Dec 2026, 12:23 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -28590,11 +28599,12 @@ function downloadJson9c() {
   if (!R) { notify('Load a client first.'); return; }
   if (!C.gstin || !C.fy) { notify('GSTIN or year is missing.'); return; }
   if (R.c9.t5.Asource === 'missing') { notify('Type GSTR-9C 5A (turnover as per audited accounts) first.'); showTab(4); return; }
+  if (!jsonGate('9C')) return;
   const j = GE2.json9c(R.S, R.c9);
   const d = new Date(), dd = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
   download(C.gstin + '_' + dd + '_R9C_Output_JSON.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
-  const open = R.checks.filter(x => x.sev === 'fix' && /^c-/.test(x.id)).length;
-  notify(open ? 'JSON downloaded. ' + open + ' GSTR-9C item(s) still to fix: see Checks.' : 'GSTR-9C JSON downloaded.', 5000);
+  const open = jsonOpen(R, '9C').length;
+  notify(open ? 'JSON downloaded with ' + open + ' open item(s). Your reason is on Checks and in the working papers.' : 'GSTR-9C JSON downloaded.', 5000);
 }
 
 function downloadJson9() {
@@ -28602,10 +28612,11 @@ function downloadJson9() {
   const R = APP.R, C = APP.clients[APP.cur];
   if (!R) { notify('Load a client first.'); return; }
   if (!C.gstin || !C.fy) { notify('GSTIN or year is missing.'); return; }
+  if (!jsonGate('9')) return;
   const j = GE2.json9(R);
   download(C.gstin + '_GSTR9_FY' + C.fy + '_for_offline_tool.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
-  const open = R.checks.filter(x => x.sev === 'fix').length;
-  notify(open ? 'GSTR-9 JSON downloaded. ' + open + ' item(s) are still marked Fix: settle them first.' : 'GSTR-9 JSON downloaded. Open it in the GSTN GSTR-9 Offline Tool.', 6000);
+  const open = jsonOpen(R, '9').length;
+  notify(open ? 'GSTR-9 JSON downloaded with ' + open + ' open item(s). Your reason is on Checks and in the working papers.' : 'GSTR-9 JSON downloaded. Open it in the GSTN GSTR-9 Offline Tool.', 6000);
   return true;
 }
 
@@ -28776,7 +28787,7 @@ function sealTotals(R, C, v) {
 const canon = o => JSON.stringify(o, Object.keys(flatKeys(o)).sort());
 function flatKeys(o, acc) { acc = acc || {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { acc[k] = 1; flatKeys(o[k], acc); }); return acc; }
 
-USER_KEYS.push('seal', 'sealLog');
+USER_KEYS.push('seal', 'sealLog', 'jsonWhy');
 const isSealed = C => !!(C && C.seal && C.seal.hash);
 
 async function sealClient() {
@@ -28805,7 +28816,7 @@ changed = function (what) {
   if (C._last === undefined) C._last = JSON.stringify(LS.get(userKey(C), {}));
   if (isSealed(C)) {
     // put back what the input changed, and say why
-    const back = JSON.parse(C._last || '{}'); USER_KEYS.forEach(k => { if (k === 'seal' || k === 'sealLog') return; if (back[k] !== undefined) C[k] = back[k]; else delete C[k]; });
+    const back = JSON.parse(C._last || '{}'); USER_KEYS.forEach(k => { if (k === 'seal' || k === 'sealLog' || k === 'jsonWhy') return; if (back[k] !== undefined) C[k] = back[k]; else delete C[k]; });
     loadUser(C); recompute(); renderAll(what); notify('This client is sealed. Reopen it (Output tab) to change figures.'); return;
   }
   C._undo = (C._undo || []).concat(C._last).slice(-40);
@@ -28817,7 +28828,7 @@ function undoLast() {
   const C = APP.clients[APP.cur]; if (!C || !(C._undo && C._undo.length)) { notify('Nothing to undo.'); return; }
   if (isSealed(C)) { notify('Sealed. Reopen first.'); return; }
   const prev = JSON.parse(C._undo.pop() || '{}');
-  USER_KEYS.forEach(k => { if (k === 'seal' || k === 'sealLog') return; if (prev[k] !== undefined) C[k] = prev[k]; else delete C[k]; });
+  USER_KEYS.forEach(k => { if (k === 'seal' || k === 'sealLog' || k === 'jsonWhy') return; if (prev[k] !== undefined) C[k] = prev[k]; else delete C[k]; });
   C.adj = C.adj || {}; C.choices = C.choices || {}; C.t9adj = C.t9adj || {}; C.c9 = C.c9 || {};
   saveUser(C); C._last = userSnap(C); recompute(); renderAll(); undoButton(); notify('Last change undone.');
 }
@@ -28838,6 +28849,44 @@ function guardExport(what) {
   alert(what + ' is blocked until these are settled:\n\n- ' + L.join('\n- ') + '\n\nCorrect the folder (Files tab) and read it again.');
   return false;
 }
+
+/* -- no JSON while something is open, unless a reason is typed. The reason holds only for the same open items: a new one asks again -- */
+function jsonOpen(R, form) {
+  const L = R.checks.filter(x => x.sev === 'fix' && (form === '9C' || !/^c-/.test(x.id || ''))).map(x => ({ id: x.id || '', t: x.title, d: x.detail || '' })), has = id => L.some(x => x.id === id);
+  if (!R.S.G1 && !has('f-g1')) L.push({ id: 'f-g1', t: 'GSTR-1 for the year is missing', d: 'Tables 4 and 5 are built from it.' });
+  if (!R.S.G3 && !has('f-g3')) L.push({ id: 'f-g3', t: 'GSTR-3B for the year is missing', d: 'Tables 6, 7 and 9 are built from it.' });
+  if (!(R.dc && R.dc.n) && !has('dc-x')) L.push({ id: 'dc-x', t: 'Double-check could not run', d: 'The file was not compared with the screen.' });
+  return L;
+}
+const jsonSig = L => L.map(x => x.id + '|' + x.t + '|' + x.d).sort().join('\n');
+const jsonWhyOk = t => (String(t || '').match(/\p{L}/gu) || []).length >= 8;
+function jsonGate(form) {
+  const C = APP.clients[APP.cur], L = jsonOpen(APP.R, form), w = (C.jsonWhy || {})[form];
+  if (!L.length || (w && w.sig === jsonSig(L) && jsonWhyOk(w.why))) return true;
+  jsonAsk(form, L); return false;
+}
+function jsonAsk(form, L) {
+  const old = $('jwDlg'); if (old) old.remove();
+  const C = APP.clients[APP.cur], sig = jsonSig(L), d = document.createElement('dialog'); d.id = 'jwDlg'; d.setAttribute('aria-labelledby', 'jwT');
+  d.innerHTML = '<h3 id="jwT">GSTR-' + form + ' JSON is not saved yet: ' + L.length + (L.length === 1 ? ' item is' : ' items are') + ' open</h3><p>A file saved now can be incomplete or wrong. Settle these first:</p><ul>' + L.map(x => '<li><b>' + esc(x.t) + '</b>' + (x.d ? '<span>' + esc(x.d.length > 220 ? x.d.slice(0, 220) + '...' : x.d) + '</span>' : '') + '</li>').join('') + '</ul><label for="jwR">Or type why the file is needed anyway. The reason is kept with this client and printed with the checks.</label><textarea id="jwR" rows="2" maxlength="400"></textarea><div class="jw-b"><button type="button" class="ghost" id="jwNo">Close</button><button type="button" class="ghost" id="jwSee">Open Checks</button><button type="button" id="jwOk" disabled>Save with this reason</button></div>';
+  document.body.appendChild(d);
+  const t = $('jwR'), ok = $('jwOk'); t.oninput = () => { ok.disabled = !jsonWhyOk(t.value); };
+  d.onclose = () => d.remove(); $('jwNo').onclick = () => d.close(); $('jwSee').onclick = () => { d.close(); showTab(3); };
+  ok.onclick = () => {
+    if (!jsonWhyOk(t.value)) return;
+    const why = t.value.trim(); d.close();
+    if (APP.clients[APP.cur] !== C || jsonSig(jsonOpen(APP.R, form)) !== sig) { notify('The open items changed meanwhile. Press the button again.', 5000); return; }
+    C.jsonWhy = Object.assign({}, C.jsonWhy, { [form]: { why, sig, at: new Date().toISOString(), items: L.map(x => x.t) } }); saveUser(C); recompute(); renderAll();
+    (form === '9C' ? downloadJson9c : downloadJson9)();
+  };
+  d.showModal(); t.focus();
+}
+const _recomputeJW = recompute;
+recompute = function () {
+  const R = _recomputeJW.apply(this, arguments);
+  try { const C = APP.clients[APP.cur]; if (R && R.checks && C && C.jsonWhy) ['9', '9C'].forEach(f => { const w = C.jsonWhy[f]; if (w && w.items) R.checks.push({ sev: 'info', conf: true, id: 'jw-' + f, title: 'GSTR-' + f + ' JSON was saved with ' + w.items.length + ' open item(s) on ' + new Date(w.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }), detail: 'Reason: ' + w.why, tell: 'Reason: ' + w.why, action: 'Open then: ' + w.items.join('; '), amt: null, ref: null, tab: 'out' }); }); } catch (e) { console.error(e); }
+  return R;
+};
 
 /* -- Notification 05/2026-CT (26-10-2026): reporting relaxations of FY 2023-24 and 2024-25 continue for FY 2025-26 --
    GSTR-9 Tables 5D-5E (5F stays mandatory: ICAI Technical Guide), 5H-5K, 6B-6D, 15, 16, 18 (17 is mandatory); GSTR-9C Tables 5B-5N and 14 (see the instructions to the forms). */
