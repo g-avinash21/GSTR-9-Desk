@@ -162,3 +162,22 @@ test('DRC-03 working: one item for each finding, bills joined only when the amou
   const b = DI([ln('Tax payable more than tax paid', 'Integrated', 70, 'GSTR-9 Table 9'), ln('Interest on the differential tax not paid', 'Interest', 5), ln('Tax on unreconciled excess ITC', 'Central', 9, 'GSTR-9C Table 16')], ub);
   assert.deepEqual(b.map(x => [x.kind, x.form, !!x.ub]), [['tax', '9', false], ['itc', '9C', false], ['itc', '9', true]]); assert.deepEqual(DI([], null), []);
 });
+/* ---- files added later join the client: made-up names ---- */
+const JR = new Function('const CORE=["G1","G1M","G3Y","G3M","G9","G9C"],FY_PREV=f=>(+f.slice(0,4)-1)+"-"+String(+f.slice(2,4)).padStart(2,"0");' + cut('function joinRecs(', 'function splitByGstin(') + ';return { joinRecs, joinTo };')();
+test('files added from another folder keep the ones already read', () => {
+  const f = (kind, name, home, v) => ({ kind, name, path: home ? home + '/' + name : name, _home: home || '', _batch: home ? 'b1' : 'b0', v }), n = L => L.map(x => x.name + (x.v || '')), j = JR.joinRecs;
+  const old = [f('TANN', 't.json', 'A'), f('G3Y', '3b.pdf', 'A', 1), f('B2B', '8a.zip')];
+  assert.deepEqual(n(j(old, [f('G1', '1.pdf', 'B')])), ['1.pdf', 't.json', '3b.pdf1', '8a.zip']);
+  assert.deepEqual(n(j(old, [f('G3Y', '3B.PDF', '', 2)])), ['3B.PDF2', 't.json', '8a.zip']);
+  assert.deepEqual(n(j(old, [f('G3Y', '3b.pdf', 'A', 3)])), ['3b.pdf3', '8a.zip']); // the folder read again
+  const two = j(old, [Object.assign(f('G1', '1.pdf', 'A'), { _batch: 'b2' })]); assert.equal(two.length, 4); // another folder with the same name
+  assert.deepEqual(n(j(two, [Object.assign(f('G3Y', '3b.pdf', 'A', 9), { _batch: 'b3' })])), ['3b.pdf9', '1.pdf', '8a.zip']); // the first read again: the second stays
+});
+test('added files go to the right client only', () => {
+  const open = { key: 'X|2025-26', gstin: 'X', fy: '2025-26' }, cl = { 'X|2025-26': open }, to = (C, part) => JR.joinTo(C, part, open, cl);
+  assert.equal(to({ key: 'X|2025-26', gstin: 'X', fy: '2025-26' }, []), open);
+  assert.equal(to({ key: 'Y|2025-26', gstin: 'Y', fy: '2025-26' }, [{ kind: 'G1', gstin: 'Y', fy: '2025-26' }]), null);
+  assert.equal(to({ key: 'X|2024-25', gstin: 'X', fy: '2024-25' }, [{ kind: 'G9', gstin: 'X', fy: '2024-25' }]), open);
+  assert.equal(to({ key: 'X|2024-25', gstin: 'X', fy: '2024-25' }, [{ kind: 'G1', gstin: 'X', fy: '2024-25' }]), null);
+  assert.equal(to({ key: 'client|2025-26', gstin: '', fy: '2025-26' }, [{ kind: 'TANN', fy: '2025-26' }]), open);
+});

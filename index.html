@@ -1472,7 +1472,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 26 Dec 2026, 3:43 pm IST</span>
+        <span class="cd-date">Last updated 26 Dec 2026, 5:47 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -27029,6 +27029,20 @@ const KIND_NAME = { G9OT: 'GSTR-9 draft file', GSWB: 'GST software year report',
 const MONTHS = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
 /* One folder can hold returns of more than one GSTIN (a wrong file pasted in). Split them so that
    no figure of one client is ever mixed into another; files with no GSTIN stay with the main one. */
+/* Files added to a client that is already open join it. An earlier file goes only when the same file comes again (same name and kind),
+   or when its whole folder is read again (same folder name and a file in common: a file deleted from that folder then goes too). New files come first: the newer copy is used. */
+function joinRecs(old, neu) {
+  const id = r => [r.kind, String(r.name || '').toLowerCase()].join('|'), at = r => r._home + '|' + r.path, here = new Set(neu.filter(r => r._home).map(at)), again = new Set(old.filter(r => r._home && here.has(at(r))).map(r => r._batch)), now = new Set(neu.map(id)); // two folders can have one name: only the lot that shares a file is the same folder
+  const L = neu.concat(old.filter(r => !(r._home && again.has(r._batch)) && !now.has(id(r)))); if (neu._mixed) L._mixed = neu._mixed; return L;
+}
+// the client that added files belong to: same GSTIN and year; or the open one when they carry no GSTIN, or are only last year's GSTR-9 / 9C
+function joinTo(C, part, open, clients) {
+  const C0 = clients[C.key]; if (C0) return C0.demo ? null : C0; if (!open || open.demo) return null;
+  if (part.some(r => r.gstin && open.gstin && r.gstin !== open.gstin)) return null;
+  const core = part.filter(r => CORE.includes(r.kind)), y = FY_PREV(open.fy);
+  if (core.length && core.every(r => /^G9C?$/.test(r.kind) && r.fy === y) && part.every(r => !r.fy || r.fy === y || r.fy === open.fy)) return open;
+  return (!C.gstin || !open.gstin) && (!C.fy || !open.fy || C.fy === open.fy) ? open : null;
+}
 function splitByGstin(recs) {
   const by = {};
   recs.forEach(r => { if (CORE.includes(r.kind) && r.gstin) (by[r.gstin] = by[r.gstin] || []).push(r); });
@@ -27299,13 +27313,13 @@ async function intake(list, opts) {
   } else groups = { [(parts[0].length > 1 ? parts[0][0] : '')]: list };
   const names = Object.keys(groups);
   const many = names.length > 1;
-  let done = 0, total = list.length;
+  let done = 0, total = list.length; const batch = Date.now();
   const busy = n => { const el = $('importMsg').querySelector('.wl-note'); if (el) { el.textContent = n; return; } $('importMsg').innerHTML = wordLoader('Reading', ['GSTR-1', 'GSTR-3B', 'GSTR-9', 'Tally exports'], { note: n }); };
   busy(total + ' file' + (total > 1 ? 's' : ''));
   const built = [];
   for (const g of names) {
     const recs = [];
-    for (const x of groups[g]) { if (total <= 3) busy('Reading ' + x.file.name + (/\.pdf$/i.test(x.file.name) ? ' (a scanned PDF takes a few seconds)' : '') + '…'); recs.push(await readOne(x.file, x.path)); done++; if (done % 3 === 0) busy(done + ' of ' + total + (many ? ' · ' + g : '')); }
+    for (const x of groups[g]) { if (total <= 3) busy('Reading ' + x.file.name + (/\.pdf$/i.test(x.file.name) ? ' (a scanned PDF takes a few seconds)' : '') + '…'); { const q = await readOne(x.file, x.path); q._home = x.path.includes('/') ? g || x.path.split('/')[0] : ''; q._batch = batch + '|' + g; recs.push(q); } done++; if (done % 3 === 0) busy(done + ' of ' + total + (many ? ' · ' + g : '')); }
     const gsNew = recs.some(r => r.kind === 'GSWB' && !(APP.cur && APP.clients[APP.cur] && !APP.clients[APP.cur].demo && APP.clients[APP.cur]._recs && gswSame(r.data.name, APP.clients[APP.cur])));
     const useful = gsNew || recs.some(r => ['G1', 'G1M', 'G3Y', 'G3M', 'G9', 'BACKUP', 'TANN', 'TUNC'].includes(r.kind));
     // only side files (P&L, 8A, HSN, last year's return …) while a client is open: they belong to that client
@@ -27315,7 +27329,7 @@ async function intake(list, opts) {
     if ((!useful || nxOnly) && !many && open && open._recs) {
       const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
       if (!other.length) {
-        const C2 = buildClient(open._recs.concat(recs), open.folder); C2._recs = open._recs.concat(recs);
+        const L = joinRecs(open._recs, recs), C2 = buildClient(L, open.folder); C2._recs = L;
         if (C2.fy === open.fy) C2.key = open.key; else { delete APP.clients[open.key]; APP.order = APP.order.map(k => k === open.key ? C2.key : k); }
         loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2;
         { const db = recs.find(r => r.kind === 'HSNDB' && (!r.fy || r.fy === C2.fy)); if (db && !C2.demo) { try { LS.set(HSNDB_KEY(C2), db.data); } catch (e) {} } }
@@ -27345,7 +27359,13 @@ async function intake(list, opts) {
     if (!useful) { if (!many) { notify('Nothing imported: open the client first, then add this file.'); importMsg('bad', '<b>Nothing imported.</b> None of these is a GST portal summary or a Tally GST export: ' + recs.map(r => esc(r.name) + ' (' + esc(r.note) + ')').join(', ') + '. The earlier import is unchanged.'); return; } continue; }
     for (const part of splitByGstin(recs)) {
       if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC', 'GSWB']).includes(r.kind))) continue;
-      const C = buildClient(part, g); C._recs = part;
+      let C = buildClient(part, g); C._recs = part;
+      const C0 = built.some(b => b.key === C.key) ? null : joinTo(C, part, many ? null : open, APP.clients);
+      if (C0) { const n0 = (C0.files || []).length;
+        if (C0._recs) { const L = joinRecs(C0._recs, part); C = buildClient(L, C0.folder || g); C._recs = L; }
+        else { const L = part.concat([{ kind: 'BASE', name: '', path: '', data: C0 }]); if (part._mixed) L._mixed = part._mixed; C = buildClient(L, C0.folder || g); C._recs = L; }
+        if (C.key !== C0.key) { delete APP.clients[C0.key]; APP.order = APP.order.map(k => k === C0.key ? C.key : k); APP.year = (APP.year || []).map(k => k === C0.key ? C.key : k); }
+        C._joined = { n: part.length, was: n0 }; }
       loadUser(C); hsnDbRestore(C); nxRestore(C); nxSave(C);
       if (C.backup) { // work already on this PC is never replaced without asking
         const was = LS.get(userKey(C), null), nrm = o => JSON.stringify(USER_KEYS.map(k => { const x = (o || {})[k]; return x === undefined || x === null || (typeof x === 'object' && !Object.keys(x).length) ? null : x; }));
@@ -27366,7 +27386,7 @@ async function intake(list, opts) {
   const split = built.length > 1 && !many;
   if (!built.length) { importMsg('bad', '<b>Nothing imported.</b> No GST reports were found in these folders.'); return; }
   if (many || split) { built.sort((a, b) => String(a.name || a.folder).localeCompare(String(b.name || b.folder))); APP.year = built.map(c => c.key); renderYear(); importMsg(split ? 'bad' : 'ok', split ? '<b>These files belong to ' + built.length + ' different GSTINs.</b> They were kept apart as ' + built.length + ' clients (listed below) so that no figure is mixed. Move each file to its own client folder.' : 'Read ' + built.length + ' clients. Click a client to open it.'); if (!APP.cur) openClient(built[0].key, true); }
-  else { APP.year = []; renderYear(); openClient(built[0].key); const C = built[0]; const sk = C.files.filter(f => f.used !== 'used'); importMsg(C.G1 || C.G3 ? 'ok' : 'warn', 'Read ' + C.files.length + ' file' + (C.files.length > 1 ? 's' : '') + ' for <b>' + esc(C.name || C.gstin) + '</b>, FY ' + esc(C.fy || '?') + '.' + (sk.length ? ' ' + sk.length + ' not used (see the list below).' : '')); }
+  else { if (!built[0]._joined) APP.year = []; openClient(built[0].key); renderYear(); const C = built[0], J = C._joined; delete C._joined; const sk = C.files.filter(f => f.used !== 'used'); importMsg(C.G1 || C.G3 ? 'ok' : 'warn', J ? 'Added ' + J.n + ' file' + (J.n > 1 ? 's' : '') + ' to <b>' + esc(C.name || C.gstin) + '</b>, FY ' + esc(C.fy || '?') + '. The files read earlier are kept: ' + C.files.length + ' in all.' + (sk.length ? ' ' + sk.length + ' not used (see the list below).' : '') : 'Read ' + C.files.length + ' file' + (C.files.length > 1 ? 's' : '') + ' for <b>' + esc(C.name || C.gstin) + '</b>, FY ' + esc(C.fy || '?') + '.' + (sk.length ? ' ' + sk.length + ' not used (see the list below).' : '')); }
 }
 /* HSN pattern: HSN + rate + share of value, from an earlier year's HSN summary or the office's own HSN working */
 /* HSN database file (JSON made from the billing system's item-wise reports): replaces the lines of the months it holds;
@@ -27646,6 +27666,15 @@ function renderNeed() {
     [...bad, ...warn].map(x => '<div class="alert ' + (x.sev === 'fix' ? 'bad' : 'warn') + '"><b>' + esc(x.title) + '</b><small>' + esc(x.detail) + '</small></div>').join('') +
     '<details class="match"' + (okAll ? '' : ' open') + '><summary>Whose return is each file (' + id.length + ')</summary><div class="scroll"><table class="match-t"><thead><tr><th>Return</th><th>GSTIN</th><th>Name on it</th><th>Year</th><th></th></tr></thead><tbody>' + used.concat(out).map(row).join('') + '</tbody></table></div></details>';
 }
+// a client opened from a backup has no files behind it: what the backup held stays under the files added later
+{ const bc = buildClient; buildClient = function (recs, folder) { const b = recs.find(r => r.kind === 'BASE'); if (!b) return bc.apply(this, arguments); const L = recs.filter(r => r !== b), B = b.data; if (recs._mixed) L._mixed = recs._mixed;
+  const C = bc.call(this, L, folder); if (applyBackup(C, { gstin: B.gstin, fy: B.fy, name: B.name, legal: B.legal, src: B }, true) === false) return C; C.files = C.files.concat((B.files || []).filter(f => !C.files.some(x => x.name === f.name && x.kind === f.kind))); return C; }; }
+const recOf = (C, f) => f && (C._recs || []).find(r => r.path === f.path && r.name === f.name && r.kind === f.kind);
+function dropFile(C, f) {
+  const x = recOf(C, f); if (!x) return; const L = C._recs.filter(r => r !== x); if (!L.length) { notify('This is the only file of the client.'); return; }
+  const C2 = buildClient(L, C.folder); C2._recs = L; if (C2.gstin !== C.gstin || C2.fy !== C.fy) { notify('The client is known by this file. Add its other returns first.', 5000); return; }
+  C2.key = C.key; loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2; openClient(C2.key); renderYear(); notify('Removed ' + f.name + '. The file on the PC is not touched.', 5000);
+}
 function renderFiles() {
   const C = APP.clients[APP.cur];
   if (!C) { $('filesCard').classList.add('hide'); return; }
@@ -27656,8 +27685,9 @@ function renderFiles() {
   box.innerHTML = ''; void iss.map(x => '<div class="alert ' + (x.sev === 'fix' ? 'bad' : 'warn') + '"><b>' + esc(x.title) + '</b><small>' + esc(x.detail) + '</small></div>').join('');
   const st = { used: '<span class="pill ok">Used</span>', skipped: '<span class="pill mut">Skipped</span>', other: '<span class="pill bad">Not used</span>', dup: '<span class="pill mut">Duplicate</span>', ref: '<span class="pill mut">Reference</span>' };
   $('filesTable').className = 'files';
-  $('filesTable').innerHTML = '<thead><tr><th>Status</th><th>File</th><th>What it is</th><th>GSTIN</th><th>Year</th></tr></thead><tbody>' +
-    C.files.map(f => '<tr><td>' + (st[f.used] || '') + '</td><td>' + esc(f.path || f.name) + '</td><td>' + esc(f.label || '') + (f.note ? '<div class="mini">' + esc(f.note) + '</div>' : '') + '</td><td>' + esc(f.gstin || '') + '</td><td>' + esc(f.fy || '') + '</td></tr>').join('') + '</tbody>';
+  $('filesTable').innerHTML = '<thead><tr><th>Status</th><th>File</th><th>What it is</th><th>GSTIN</th><th>Year</th>' + (C._recs ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    C.files.map((f, i) => '<tr><td>' + (st[f.used] || '') + '</td><td>' + esc(f.path || f.name) + '</td><td>' + esc(f.label || '') + (f.note ? '<div class="mini">' + esc(f.note) + '</div>' : '') + '</td><td>' + esc(f.gstin || '') + '</td><td>' + esc(f.fy || '') + '</td>' + (C._recs ? '<td>' + (recOf(C, f) ? '<button class="sm" data-frm="' + i + '" title="Take this file out of the working. The file on the PC is not touched.">Remove</button>' : '') + '</td>' : '') + '</tr>').join('') + '</tbody>';
+  $('filesTable').querySelectorAll('[data-frm]').forEach(b => b.onclick = () => dropFile(C, C.files[+b.dataset.frm]));
   if (C.G3 && C.G3.months && C.G3.months.length) $('filesTable').insertAdjacentHTML('beforeend', '<tfoot><tr><td></td><td colspan="4" style="text-align:left" class="hint">GSTR-3B added up from ' + C.G3.months.length + ' returns: ' + esc(C.G3.months.join(', ')) + '</td></tr></tfoot>');
 }
 function renderYear() {
