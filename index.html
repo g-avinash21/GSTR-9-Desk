@@ -1462,7 +1462,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 25 Dec 2026, 1:16 pm IST</span>
+        <span class="cd-date">Last updated 26 Dec 2026, 11:37 am IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -28472,7 +28472,7 @@ function exportExcel(mode) {
   if (hsList && hsList.length) {
     hs = new Sheet(); head(hs, 1, 'Table 17 · HSN summary of outward supplies' + (C.HSN ? (C.HSN.via === 'database' ? ' (HSN database file)' : C.HSN.via === 'corrected' ? ' (corrected HSN file)' : C.HSN.via === 'draft' ? ' (GSTR-9 draft file)' : C.HSN.via === 'gsw' ? ' (GST software, GSTR-1 Table 12)' : C.HSN.via === 'portal' ? ' (portal, GSTR-1 Table 12)' : ' (Tally)') : ' (drafted from rate-wise turnover)'));
     hdr(hs, 4, ['HSN', 'Description', 'UQC', 'Quantity', 'Rate %', 'Taxable value', 'Central tax', 'State/UT tax', 'Integrated tax', 'Cess']); r = 5;
-    hsList.forEach(x => { hs.v('A' + r, x.hsn, st.txt); hs.v('B' + r, x.desc, st.txt); hs.v('C' + r, x.uqc, st.txt); hs.v('D' + r, x.qty || 0, st.inp); hs.v('E' + r, x.rate || 0, st.inp); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.v(cc + r, +x[['val', 'cgst', 'sgst', 'igst', 'cess'][i]] || 0, st.inp)); r++; });
+    hsList.forEach(x => { hs.v('A' + r, x.hsn || 'Not known', x.hsn ? st.txt : st.diff); hs.v('B' + r, x.desc || (x.hsn ? hsnName(String(x.hsn)) : 'HSN not known: to be filled'), st.txt); hs.v('C' + r, x.uqc, st.txt); hs.v('D' + r, x.qty || 0, st.inp); hs.v('E' + r, x.rate || 0, st.inp); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.v(cc + r, +x[['val', 'cgst', 'sgst', 'igst', 'cess'][i]] || 0, st.inp)); r++; });
     hs.v('A' + r, 'Total', st.txtB); ['B', 'C', 'D', 'E'].forEach(cc => hs.v(cc + r, '', st.txtB)); ['F', 'G', 'H', 'I', 'J'].forEach((cc, i) => hs.f(cc + r, 'SUM(' + cc + '5:' + cc + (r - 1) + ')', R.hs.total[['val', 'cgst', 'sgst', 'igst', 'cess'][i]], st.calcB));
   }
 
@@ -33155,6 +33155,13 @@ function pdfmk() {
 }
 // GSTR-9C Tables 11 and 16 for the papers
 function addLiab(R) { const c = R.c9 || {}, t = c.t16 || {}, L = (c.t11 || []).filter(x => ['val', 'cgst', 'sgst', 'igst', 'cess'].some(h => +x[h])).map(x => ['Table 11, ' + x.desc + '%', x]); if (['cgst', 'sgst', 'igst', 'cess', 'inter', 'pen'].some(h => +t[h])) L.push(['Table 16, unreconciled ITC', t]); return R.need9c ? L.map(([l, x]) => [l, R2((+x.igst || 0) + (+x.cgst || 0) + (+x.sgst || 0) + (+x.cess || 0) + (+x.inter || 0) + (+x.pen || 0))]) : []; }
+// the HSN breakup for every paper: one line for each code, unit and rate; a line without a code says so. The name comes from the
+// file, else (marked) from the official HSN list
+function hsnName(code) { try { if (!code || !hsnLoad()) return ''; const c = [code, code.slice(0, 6), code.slice(0, 4)].find(x => HSN.by[x]); if (!c) return ''; const cut = (t, n) => t.length <= n ? t : t.slice(0, n).replace(/[\s,;:(]+\S*$/, ''), t = hsnTitle(HSN.by[c].d), up = HSN.by[c.slice(0, 4)]; return c.length > 4 && up && (t.length < 12 || /^(other|parts|without|with)\b/i.test(t)) ? cut(hsnTitle(up.d), 34) + ': ' + cut(t, 16) : cut(t, 52); } catch (e) { return ''; } }
+function hsnBreak(R) {
+  const by = {}; (((R.S || {}).HSN || {}).list || []).forEach(x => { const code = String(x.hsn || '').replace(/\D/g, ''), k = [code, x.uqc, +x.rate || 0].join('|'), o = by[k] = by[k] || { hsn: code, uqc: String(x.uqc || '').split('-')[0], rate: +x.rate || 0, desc: x.desc || '', qty: 0, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 }; ['qty', 'val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => { o[h] = R2(o[h] + (+x[h] || 0)); }); });
+  const L = Object.values(by).sort((a, b) => !a.hsn - !b.hsn || (a.hsn < b.hsn ? -1 : a.hsn > b.hsn ? 1 : a.rate - b.rate)); L.forEach(o => { o.name = o.desc || hsnName(o.hsn); if (!o.hsn) { o.code = 'Not known'; o.name = o.desc || 'HSN not known: to be filled'; } else o.code = o.hsn; }); return L;
+}
 function paperDoc(R, C) {
   const nf = R.checks.filter(x => x.sev === 'fix').length, S = String, n = v => fmt(v), H = (t, l) => ({ text: t, style: 'th', alignment: l ? 'left' : 'right' });
   const line = { hLineWidth: (i, t) => i === t.table.headerRows ? .8 : .4, vLineWidth: () => 0, hLineColor: (i, t) => i === t.table.headerRows ? '#000' : '#aaa', paddingLeft: () => 3, paddingRight: () => 3, paddingTop: () => 2.4, paddingBottom: () => 2.4 };
@@ -33176,9 +33183,8 @@ function paperDoc(R, C) {
   c.push(sec('Table 9 · Tax paid', ['*', 54, 50, 54, 54, 46, 46, 54, 46], [[H('Description', 1)].concat(['Payable', 'Cash', 'CGST credit', 'SGST credit', 'IGST credit', 'Cess credit', 'Paid', 'Difference'].map(x => H(x)))].concat([['9A', 'Integrated tax'], ['9B', 'Central tax'], ['9C', 'State/UT tax'], ['9D', 'Cess'], ['9E', 'Interest'], ['9F', 'Late fee'], ['9G', 'Penalty'], ['9H', 'Other']].filter(([k]) => R.t9[k] && (k < '9G' || R.t9[k].payable || R.t9[k].paid)).map(([k, l]) => { const o = R.t9[k]; return [l].concat(['payable', 'cash', 'cgst', 'sgst', 'igst', 'cess', 'paid', 'diff'].map(x => ({ text: n(o[x]), alignment: 'right', fontSize: 7.6 }))); })), 1));
   if (R.need9c) { const x = R.c9;
     c.push(sec('GSTR-9C summary', ['*', 110], [['5A Turnover as per audited accounts', x.t5.A], ['5P After adjustments', x.t5.P], ['5Q As per GSTR-9', x.t5.Q], ['5R Unreconciled', x.t5.R], ['7E Taxable turnover as per adjustments', x.t7.E], ['7F Taxable turnover as per GSTR-9', x.t7.F], ['7G Unreconciled', x.t7.G], ['12D ITC as per books', x.t12.D], ['12E ITC as per GSTR-9', x.t12.E], ['12F Unreconciled', x.t12.F]].concat(addLiab(R)).map(([l, v]) => [l, { text: l.startsWith('5A') && x.t5.Asource === 'missing' ? 'not given' : n(v), alignment: 'right' }]))); }
-  { const by = {}; ((R.S.HSN || {}).list || []).forEach(x => { const k = [x.hsn, x.uqc, +x.rate || 0].join('|'), o = by[k] = by[k] || { hsn: String(x.hsn), uqc: x.uqc || '', rate: +x.rate || 0, desc: x.desc || '', qty: 0, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 }; ['qty', 'val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => { o[h] = R2(o[h] + (+x[h] || 0)); }); });
-    const L = Object.values(by).sort((a, b) => a.hsn < b.hsn ? -1 : a.hsn > b.hsn ? 1 : a.rate - b.rate), t = h => R2(L.reduce((a, x) => a + x[h], 0)), cs = L.some(x => x.cess), r = (x, b) => ['val', 'igst', 'cgst', 'sgst'].concat(cs ? ['cess'] : []).map(h => ({ text: n(b ? t(h) : x[h]), alignment: 'right', bold: !!b }));
-    if (L.length) c.push(sec('Table 17 · HSN summary of outward supplies', [48, '*', 34, 40, 28, 70, 58, 54, 54].concat(cs ? [44] : []), [[H('HSN', 1), H('Description', 1), H('Unit', 1), H('Quantity'), H('Rate %'), H('Taxable value'), H('IGST'), H('CGST'), H('SGST')].concat(cs ? [H('Cess')] : [])].concat(L.map(x => [x.hsn, { text: x.desc.slice(0, 60), fontSize: 7.4 }, x.uqc.split('-')[0], { text: n(x.qty), alignment: 'right' }, { text: String(x.rate), alignment: 'right' }].concat(r(x))), [[{ text: 'Total', bold: true }, '', '', '', ''].concat(r(null, 1))]), 1)); }
+  { const L = hsnBreak(R), t = h => R2(L.reduce((a, x) => a + x[h], 0)), cs = L.some(x => x.cess), r = (x, b) => ['val', 'igst', 'cgst', 'sgst'].concat(cs ? ['cess'] : []).map(h => ({ text: n(b ? t(h) : x[h]), alignment: 'right', bold: !!b }));
+    if (L.length) c.push(sec('Table 17 · HSN summary of outward supplies', [48, '*', 34, 40, 28, 70, 58, 54, 54].concat(cs ? [44] : []), [[H('HSN', 1), H('Description', 1), H('Unit', 1), H('Quantity'), H('Rate %'), H('Taxable value'), H('IGST'), H('CGST'), H('SGST')].concat(cs ? [H('Cess')] : [])].concat(L.map(x => [{ text: x.code, bold: !x.hsn }, { text: x.name.slice(0, 60), fontSize: 7.4 }, x.uqc, { text: n(x.qty), alignment: 'right' }, { text: String(x.rate), alignment: 'right' }].concat(r(x))), [[{ text: 'Total', bold: true }, '', '', '', ''].concat(r(null, 1))]), 1)); }
   c.push({ unbreakable: true, margin: [0, 26, 0, 0], stack: [{ columns: ['Prepared by: ______________________', 'Reviewed by: ______________________', { text: 'Date: ______________', width: 'auto' }] }] });
   const neg = t => String(t || '').replace(/₹-(?=\d)/g, '−₹');
   const PC = paperChecks(R); if (PC.length) c.push(Object.assign({ pageBreak: 'before' }, sec('Checks', [34, '*', 74], [[H('Type', 1), H('Finding and what to do', 1), H('Amount (₹)')]].concat(PC.map(x => [{ text: { fix: 'Fix', check: 'Check', info: 'Info' }[x.sev] || '', bold: true }, { stack: [{ text: neg(x.title), bold: true }].concat(x.tell ? [neg(x.tell)] : []).concat(x.action ? [neg(x.action)] : []) }, { text: x.amt != null ? n(Math.abs(x.amt)) : '', alignment: 'right' }])), 1)));
@@ -34157,6 +34163,9 @@ function swModel(R, C) {
     const a14 = (C.adj || {})['14'] || {}; if (swSum(a14)) rows.splice(sec[sec.length - 1] || rows.length, 0, ['14', 'Tax paid on the sales of Table 10', ''].concat(cols.map(([h]) => a14[h] ? R2(a14[h]) : '')));
     if (swSum(a14)) { const at = sec[sec.length - 1]; sec[sec.length - 1]++; b.forEach((v, i) => { if (v >= at) b[i]++; }); }
     out.push({ h: 'Every figure in the form', all: 1, p: 'All rows of GSTR-9 that carry a figure, exactly as they will be filed. Rows not listed are nil.', cols: ['Table', 'What it is', 'Value / tax due'].concat(cols.map(h => h[1])), w: [7, 42, 21].concat(cols.map(([h]) => h === 'cess' ? 14 : h === 'igst' ? 19 : 18)), rows, sec, b }); }
+  { const L = hsnBreak(R), H = SW_H.filter(([h]) => h !== 'cess' || L.some(x => x.cess)), N = L.length, t = h => ({ n: R2(L.reduce((a, x) => a + x[h], 0)), sum: N });
+    if (N) out.push({ h: 'HSN of sales, code by code', all: 1, fs: 8.4, p: 'Table 17 of the form. A code sold at two rates in the year has a line for each rate.' + (L.some(x => !x.hsn) ? ' Lines marked "Not known" have no code yet and are not in the upload file.' : ''), cols: ['HSN', 'What it is', 'Unit', 'Quantity', 'Rate', 'Taxable value'].concat(H.map(h => h[1])), w: [14, 32, 8, 13, 8, 20].concat(H.map(([h]) => h === 'igst' ? 20 : 17)), b: [N],
+      rows: L.map(x => [x.code, x.name.slice(0, 90), x.uqc, x.qty, x.rate + '%', x.val].concat(H.map(([h]) => x[h]))).concat([['Total', '', '', '', '', t('val')].concat(H.map(([h]) => t(h)))]) }); }
   { const I = R.checks.filter(x => x.sev === 'info' && x.conf); if (I.length) out.push({ h: 'Also noted', all: 1, p: 'Points confirmed by the person who prepared this paper.', cols: ['Note', 'Detail'], w: [46, 78], rows: I.map(x => [x.title.replace(/₹-(?=\d)/g, '−₹'), String(x.detail || '').replace(/₹-(?=\d)/g, '−₹')]) }); }
   out.push({ h: 'Meaning of the words', all: 1, cols: ['Word', 'Meaning'], w: [22, 102], rows: SW_WORDS.filter(q => q[0] !== 'GSTR-9C' || big) });
   return swNumber(out);
@@ -34187,7 +34196,7 @@ function swExcel() {
     if (!s.rows || !s.rows.length) return r + 1; s.cols.forEach((t, i) => sh.v(L(i) + r, t, st.h)); r++; const sec = new Set(s.sec || []), b = new Set(s.b || []);
     s.rows.forEach((q, k) => { if (sec.has(k)) { sh.v('A' + r, q[0], st.txtB); for (let i = 1; i < n; i++) sh.v(L(i) + r, '', st.txtB); r++; return; }
       q.forEach((c, i) => { const a = L(i) + r, v = swN(c), sN = b.has(k) ? wrapB : wrapN; if (v == null) sh.v(a, c == null ? '' : c, b.has(k) || (s.k === '1' && i === 0) ? st.txtB : /₹/.test(s.cols[i]) ? Object.assign({}, st.txt, { alignment: { horizontal: 'right', vertical: 'top', wrapText: true } }) : st.txt);
-        else if (c && c.up) sh.f(a, c.up.map(u => (String(u)[0] === '-' && typeof u === 'string' ? '-' : '+') + L(i) + (r - Math.abs(+u))).join('').replace(/^\+/, ''), v, sN); else if (c && c.across) sh.f(a, L(i - 1) + r + '-' + L(i - 2) + r, v, sN); else sh.v(a, v, sN); });
+        else if (c && c.sum) sh.f(a, 'SUM(' + L(i) + (r - c.sum) + ':' + L(i) + (r - 1) + ')', v, sN); else if (c && c.up) sh.f(a, c.up.map(u => (String(u)[0] === '-' && typeof u === 'string' ? '-' : '+') + L(i) + (r - Math.abs(+u))).join('').replace(/^\+/, ''), v, sN); else if (c && c.across) sh.f(a, L(i - 1) + r + '-' + L(i - 2) + r, v, sN); else sh.v(a, v, sN); });
       const need = Math.max(1, ...q.map((c, i) => swN(c) != null ? 1 : Math.ceil(String(c || '').length / Math.max(6, (sh.w || s.w)[i] * 1.02)))); sh.hts[r - 1] = 14.5 * need + 3; r++; });
     if (s.f) { sh.v('A' + r, s.f, Object.assign({}, st.note, { alignment: { wrapText: true, vertical: 'top' } })); sh.merge('A' + r, L(n - 1) + r); sh.hts[r - 1] = 15 * Math.ceil(s.f.length / 105) + 3; r++; } return r + 1; };
   const title = (sh, t, n) => { sh.hts = []; sh.v('A1', C.name || C.legal || C.gstin || '', st.title); sh.v('A2', [t, C.gstin, 'FY ' + C.fy, 'made ' + new Date().toLocaleDateString('en-IN'), 'draft, not filed'].filter(Boolean).join('  ·  '), st.titleSub); for (let i = 1; i < n; i++) { sh.v(L(i) + 1, '', st.title); sh.v(L(i) + 2, '', st.titleSub); } sh.hts[0] = 26; };
@@ -34202,6 +34211,7 @@ function swExcel() {
   if (pick(s => s.k === '5').length) sheet('Accounts and return', 'Do the accounts and the return agree?', pick(s => s.k === '5'));
   sheet('Open points', 'Points still open', pick(s => s.k === '6'));
   sheet('Every figure', 'Every figure in the form', pick(s => s.h === 'Every figure in the form'));
+  if (pick(s => /^HSN of sales/.test(s.h)).length) sheet('HSN', 'HSN of sales, code by code', pick(s => /^HSN of sales/.test(s.h)));
   sheet('Notes and words', 'Also noted, and the meaning of the words', pick(s => /^(Also|Meaning)/.test(s.h)));
   const v = {}; names.forEach((n, i) => { v[n] = { landscape: 1, tab: i === 0 }; });
   const o = xlsxSheetViews(X.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true }), names, v);

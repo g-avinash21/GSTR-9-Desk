@@ -33,3 +33,8 @@ test('a narration that names goods codes that voucher alone; days, month, period
   const C = client([bill(1000, { nar: 'Being pepper 50 kg sold' }), bill(1000), bill(1000), bill(1000, { nar: 'sundry articles' }), rent(9000)]), s = F.hbSeed(C, ret(13000));
   assert.deepEqual(s.lines.map(l => [l.hsn, l.val]).sort((a, b) => a[1] - b[1]), [['090411', 1000], ['', 3000], ['997212', 9000]]);
 });
+test('the HSN breakup for the papers: joined by code, unit and rate; a line without a code says so and comes last; nothing is lost', () => {
+  const G = new Function('const R2 = n => Math.round((+n || 0) * 100) / 100, hsnLoad = () => true, HSN = { by: { "0904": { d: "Pepper" } } }, hsnTitle = x => x;' + cut('function hsnName(code) {', 'function paperDoc(R, C) {') + 'return hsnBreak;')();
+  const x = (hsn, rate, val, o) => Object.assign({ hsn, rate, uqc: 'KGS-KILOGRAMS', qty: 1, val, igst: 0, cgst: val * rate / 200, sgst: val * rate / 200, cess: 0 }, o), L = G({ S: { HSN: { list: [x('', 18, 50), x('090411', 5, 100), x('090411', 5, 200), x('090411', 12, 10), x('1006', 0, 7, { desc: 'Rice' })] } } });
+  assert.deepEqual(L.map(o => [o.code, o.name, o.uqc, o.rate, o.val, o.qty]), [['090411', 'Pepper', 'KGS', 5, 300, 2], ['090411', 'Pepper', 'KGS', 12, 10, 1], ['1006', 'Rice', 'KGS', 0, 7, 1], ['Not known', 'HSN not known: to be filled', 'KGS', 18, 50, 1]]);
+});
