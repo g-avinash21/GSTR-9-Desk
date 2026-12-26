@@ -114,17 +114,16 @@ test('nothing in the page writes into Tally, and no client is named', () => {
   assert.ok(!/<TALLYREQUEST>\s*(Import|Execute)/i.test(fs.readFileSync(path.join(__dirname, '..', 'auto', 'auto.cjs'), 'utf8')));
 });
 
-/* ---- JSON stopped while something is open ---- */
-const JW = new Function(cut('function jsonOpen(R, form)', 'function jsonGate(') + ';return { jsonOpen, jsonSig, jsonWhyOk };')();
-test('JSON: an open Fix, a missing return or a failed Double-check is listed', () => {
-  const R = (checks, o) => Object.assign({ checks, S: { G1: {}, G3: {} }, dc: { n: 5, bad: 0 } }, o), ids = (r, f) => JW.jsonOpen(r, f || '9').map(x => x.id);
-  assert.deepEqual(ids(R([{ sev: 'check', id: 'a', title: 'A' }, { sev: 'info', id: 'b', title: 'B' }])), []);
-  const mix = R([{ sev: 'fix', id: 'h-blank', title: 'No HSN' }, { sev: 'fix', id: 'c-5a', title: '5A' }]);
-  assert.deepEqual(ids(mix), ['h-blank']); assert.deepEqual(ids(mix, '9C'), ['h-blank', 'c-5a']);
+/* ---- JSON stopped only when the file itself would be wrong ---- */
+const JW = new Function(cut('function jsonOpen(R, form)', 'function jsonGate(') + ';return { jsonOpen, jsonSig };')();
+test('JSON stops for a missing return, sales without HSN or a failed Double-check only', () => {
+  const R = (checks, o) => Object.assign({ checks, S: { G1: {}, G3: {} }, dc: { n: 5, bad: 0 } }, o), ids = (r, f) => JW.jsonOpen(r, f || '9').map(x => x.id), fix = (id, detail) => ({ sev: 'fix', id, title: id, detail });
+  assert.deepEqual(ids(R([fix('f-tann'), fix('c-5a'), { sev: 'check', id: 'h-blank', title: 'A' }])), []);
+  assert.deepEqual(ids(R([fix('h-blank'), fix('f-g3m')])), ['h-blank', 'f-g3m']); assert.deepEqual(ids(R([fix('h-blank')]), '9C'), []);
   assert.deepEqual(ids(R([], { S: {}, dc: null })), ['f-g1', 'f-g3', 'dc-x']);
+  const h = fix('dc-x', 'Table 17, sales whose HSN is not known'); assert.deepEqual(ids(R([h, fix('h-blank')], { dc: { n: 5, bad: 1 } })), ['h-blank']); assert.deepEqual(ids(R([h], { dc: { n: 5, bad: 2 } })), ['dc-x']);
 });
-test('JSON: the reason must be words, and is asked again when the open items change', () => {
-  assert.equal(JW.jsonWhyOk('  ... 123456789 '), false); assert.equal(JW.jsonWhyOk('ok'), false); assert.equal(JW.jsonWhyOk('Dad asked for a trial file'), true);
+test('JSON: the same open items do not ask twice, changed ones do', () => {
   const a = { id: 'h', t: 'x', d: '100' }, b = { id: 'g', t: 'y', d: '' };
   assert.equal(JW.jsonSig([a, b]), JW.jsonSig([b, a])); assert.notEqual(JW.jsonSig([a]), JW.jsonSig([{ id: 'h', t: 'x', d: '200' }]));
 });

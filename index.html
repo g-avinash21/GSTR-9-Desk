@@ -1312,7 +1312,7 @@ body.sr-wide #p5 > #srBox, body.sr-wide #p5 > #dcBox { grid-column: 1 / -1; }
 #jwDlg li { margin: 0 0 7px; }
 #jwDlg li span { display: block; color: var(--mut); font-size: 12.5px; }
 #jwDlg label { display: block; margin-bottom: 6px; }
-#jwDlg textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--inp-line); border-radius: var(--radius); background: var(--inp); color: var(--ink); }
+#jwDlg input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--inp-line); border-radius: var(--radius); background: var(--inp); color: var(--ink); }
 #jwDlg .jw-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 #btnJson9 { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 /* hsn */
@@ -1471,7 +1471,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 26 Dec 2026, 12:23 pm IST</span>
+        <span class="cd-date">Last updated 26 Dec 2026, 12:25 pm IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -28603,8 +28603,8 @@ function downloadJson9c() {
   const j = GE2.json9c(R.S, R.c9);
   const d = new Date(), dd = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
   download(C.gstin + '_' + dd + '_R9C_Output_JSON.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
-  const open = jsonOpen(R, '9C').length;
-  notify(open ? 'JSON downloaded with ' + open + ' open item(s). Your reason is on Checks and in the working papers.' : 'GSTR-9C JSON downloaded.', 5000);
+  const open = R.checks.filter(x => x.sev === 'fix' && /^c-/.test(x.id || '')).length;
+  notify(open ? 'JSON downloaded with ' + open + ' item(s) still marked Fix: see Checks before filing.' : 'GSTR-9C JSON downloaded.', 5000);
 }
 
 function downloadJson9() {
@@ -28615,8 +28615,8 @@ function downloadJson9() {
   if (!jsonGate('9')) return;
   const j = GE2.json9(R);
   download(C.gstin + '_GSTR9_FY' + C.fy + '_for_offline_tool.json', new Blob([JSON.stringify(j)], { type: 'application/json' }));
-  const open = jsonOpen(R, '9').length;
-  notify(open ? 'GSTR-9 JSON downloaded with ' + open + ' open item(s). Your reason is on Checks and in the working papers.' : 'GSTR-9 JSON downloaded. Open it in the GSTN GSTR-9 Offline Tool.', 6000);
+  const open = R.checks.filter(x => x.sev === 'fix' && !/^c-/.test(x.id || '')).length;
+  notify(open ? 'GSTR-9 JSON downloaded with ' + open + ' item(s) still marked Fix: see Checks before filing.' : 'GSTR-9 JSON downloaded. Open it in the GSTN GSTR-9 Offline Tool.', 6000);
   return true;
 }
 
@@ -28850,30 +28850,30 @@ function guardExport(what) {
   return false;
 }
 
-/* -- no JSON while something is open, unless a reason is typed. The reason holds only for the same open items: a new one asks again -- */
+/* -- the JSON stops only for what makes the file itself wrong: a return missing, sales left out of Table 17, or a failed Double-check.
+   One press saves it anyway; a reason is optional. The same items do not ask twice. Other Fix items are only counted in the message -- */
 function jsonOpen(R, form) {
-  const L = R.checks.filter(x => x.sev === 'fix' && (form === '9C' || !/^c-/.test(x.id || ''))).map(x => ({ id: x.id || '', t: x.title, d: x.detail || '' })), has = id => L.some(x => x.id === id);
+  const hsnOnly = x => x.id === 'dc-x' && R.dc && R.dc.bad === 1 && /^Table 17, sales whose HSN/.test(x.detail || ''); /* the same point as h-blank */
+  const L = R.checks.filter(x => x.sev === 'fix' && (/^(f-g1|f-g3|f-g3m|dc-x)$/.test(x.id || '') || (form === '9' && x.id === 'h-blank')) && !hsnOnly(x)).map(x => ({ id: x.id, t: x.title, d: x.detail || '' })), has = id => L.some(x => x.id === id);
   if (!R.S.G1 && !has('f-g1')) L.push({ id: 'f-g1', t: 'GSTR-1 for the year is missing', d: 'Tables 4 and 5 are built from it.' });
   if (!R.S.G3 && !has('f-g3')) L.push({ id: 'f-g3', t: 'GSTR-3B for the year is missing', d: 'Tables 6, 7 and 9 are built from it.' });
-  if (!(R.dc && R.dc.n) && !has('dc-x')) L.push({ id: 'dc-x', t: 'Double-check could not run', d: 'The file was not compared with the screen.' });
+  if (!(R.dc && R.dc.n)) L.push({ id: 'dc-x', t: 'Double-check could not run', d: 'The file was not compared with the screen.' });
   return L;
 }
 const jsonSig = L => L.map(x => x.id + '|' + x.t + '|' + x.d).sort().join('\n');
-const jsonWhyOk = t => (String(t || '').match(/\p{L}/gu) || []).length >= 8;
 function jsonGate(form) {
   const C = APP.clients[APP.cur], L = jsonOpen(APP.R, form), w = (C.jsonWhy || {})[form];
-  if (!L.length || (w && w.sig === jsonSig(L) && jsonWhyOk(w.why))) return true;
+  if (!L.length || (w && w.sig === jsonSig(L))) return true;
   jsonAsk(form, L); return false;
 }
 function jsonAsk(form, L) {
   const old = $('jwDlg'); if (old) old.remove();
   const C = APP.clients[APP.cur], sig = jsonSig(L), d = document.createElement('dialog'); d.id = 'jwDlg'; d.setAttribute('aria-labelledby', 'jwT');
-  d.innerHTML = '<h3 id="jwT">GSTR-' + form + ' JSON is not saved yet: ' + L.length + (L.length === 1 ? ' item is' : ' items are') + ' open</h3><p>A file saved now can be incomplete or wrong. Settle these first:</p><ul>' + L.map(x => '<li><b>' + esc(x.t) + '</b>' + (x.d ? '<span>' + esc(x.d.length > 220 ? x.d.slice(0, 220) + '...' : x.d) + '</span>' : '') + '</li>').join('') + '</ul><label for="jwR">Or type why the file is needed anyway. The reason is kept with this client and printed with the checks.</label><textarea id="jwR" rows="2" maxlength="400"></textarea><div class="jw-b"><button type="button" class="ghost" id="jwNo">Close</button><button type="button" class="ghost" id="jwSee">Open Checks</button><button type="button" id="jwOk" disabled>Save with this reason</button></div>';
+  d.innerHTML = '<h3 id="jwT">GSTR-' + form + ' JSON is not saved yet: ' + L.length + (L.length === 1 ? ' item is' : ' items are') + ' open</h3><p>The file would be incomplete or wrong because of this:</p><ul>' + L.map(x => '<li><b>' + esc(x.t) + '</b>' + (x.d ? '<span>' + esc(x.d.length > 220 ? x.d.slice(0, 220) + '...' : x.d) + '</span>' : '') + '</li>').join('') + '</ul><label for="jwR">Reason (optional)</label><input id="jwR" maxlength="400" autocomplete="off"><div class="jw-b"><button type="button" class="ghost" id="jwNo">Close</button><button type="button" class="ghost" id="jwSee">Open Checks</button><button type="button" id="jwOk">Save anyway</button></div>';
   document.body.appendChild(d);
-  const t = $('jwR'), ok = $('jwOk'); t.oninput = () => { ok.disabled = !jsonWhyOk(t.value); };
+  const t = $('jwR'), ok = $('jwOk'); t.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok.click(); } };
   d.onclose = () => d.remove(); $('jwNo').onclick = () => d.close(); $('jwSee').onclick = () => { d.close(); showTab(3); };
   ok.onclick = () => {
-    if (!jsonWhyOk(t.value)) return;
     const why = t.value.trim(); d.close();
     if (APP.clients[APP.cur] !== C || jsonSig(jsonOpen(APP.R, form)) !== sig) { notify('The open items changed meanwhile. Press the button again.', 5000); return; }
     C.jsonWhy = Object.assign({}, C.jsonWhy, { [form]: { why, sig, at: new Date().toISOString(), items: L.map(x => x.t) } }); saveUser(C); recompute(); renderAll();
@@ -28884,7 +28884,7 @@ function jsonAsk(form, L) {
 const _recomputeJW = recompute;
 recompute = function () {
   const R = _recomputeJW.apply(this, arguments);
-  try { const C = APP.clients[APP.cur]; if (R && R.checks && C && C.jsonWhy) ['9', '9C'].forEach(f => { const w = C.jsonWhy[f]; if (w && w.items) R.checks.push({ sev: 'info', conf: true, id: 'jw-' + f, title: 'GSTR-' + f + ' JSON was saved with ' + w.items.length + ' open item(s) on ' + new Date(w.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }), detail: 'Reason: ' + w.why, tell: 'Reason: ' + w.why, action: 'Open then: ' + w.items.join('; '), amt: null, ref: null, tab: 'out' }); }); } catch (e) { console.error(e); }
+  try { const C = APP.clients[APP.cur]; if (R && R.checks && C && C.jsonWhy) ['9', '9C'].forEach(f => { const w = C.jsonWhy[f]; if (w && w.items) R.checks.push({ sev: 'info', conf: true, id: 'jw-' + f, title: 'GSTR-' + f + ' JSON was saved with ' + w.items.length + ' open item(s) on ' + new Date(w.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }), detail: w.why ? 'Reason: ' + w.why : '', tell: w.why ? 'Reason: ' + w.why : '', action: 'Open then: ' + w.items.join('; '), amt: null, ref: null, tab: 'out' }); }); } catch (e) { console.error(e); }
   return R;
 };
 
