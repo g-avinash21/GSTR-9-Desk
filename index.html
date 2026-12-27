@@ -26686,7 +26686,7 @@ function checks(R) {
     const rl = R2(sum(g3['31d']) - sum(rows['6F'])), ri = sum(rows['6C_i']) + sum(rows['6C_c']) + sum(rows['6C_s']) + sum(rows['6D_i']) + sum(rows['6D_c']) + sum(rows['6D_s']);
     if (ri - rl > 1) add('fix', 'r-itc', 'RCM credit taken is more than RCM tax paid', 'ITC on reverse charge (6C + 6D) ₹' + fmt(ri) + ' against RCM liability 3.1(d) less import of services (6F) ₹' + fmt(rl) + '.', 'Reverse the excess (DRC-03) with interest, or check whether 3.1(d) was understated.', ri - rl, { tg: '9', p: 70 }, 'g9');
     else if (rl - ri > 1) add('info', 'r-gap', 'RCM tax paid but credit not fully taken', 'RCM liability ₹' + fmt(rl) + ', credit ₹' + fmt(ri) + '. Credit is not available on blocked items (section 17(5)), e.g. some rent-a-cab services.', 'Credit is not available on blocked items (section 17(5)). ' + lateText, rl - ri, { tg: '9', p: 70 }, 'g9');
-    if (rl > 0 && sum(rows['6C_i']) + sum(rows['6C_c']) + sum(rows['6C_s']) > 1 && !(S.choices || {}).rcm) add('check', 'r-6cd', 'Reverse charge credit is shown in 6C (supplier unregistered)', '6C is for RCM from unregistered persons, 6D from registered persons. The split is not in GSTR-3B.', 'If the suppliers were registered (for example a registered GTA or advocate), move the amount to 6D in Table 6.', rl, { tg: '9', p: 70 }, 'g9');
+    if (rl > 0 && sum(rows['6C_i']) + sum(rows['6C_c']) + sum(rows['6C_s']) > 1 && !(S.choices || {}).rcm && !['6C_i', '6C_c', '6C_s', '6D_i', '6D_c', '6D_s'].some(k => ['igst', 'cgst', 'sgst', 'cess'].some(h => +((S.adj || {})[k] || {})[h])) /* the split was typed or taken */) add('check', 'r-6cd', 'Reverse charge credit is shown in 6C (supplier unregistered)', '6C is for RCM from unregistered persons, 6D from registered persons. The split is not in GSTR-3B.', 'If the suppliers were registered (for example a registered GTA or advocate), move the amount to 6D in Table 6.', rl, { tg: '9', p: 70 }, 'g9');
   }
   // 6B split, 6A1
   if (src['g3.4A5'] && sum(src['g3.4A5'].v) > 0 && !(S.choices.cg6B || S.choices.is6B)) add('check', 'i-6b', 'All of 6B is shown as Inputs', 'GSTR-3B does not split credit into inputs, capital goods and input services. Capital goods must be shown separately; only input services may be kept under inputs (instructions to GSTR-9, para 5; Notification 05/2026-CT).', 'Type capital goods and input services under Table 6 if you have them from the books.', null, { tg: '9', p: 67 }, 'g9');
@@ -29598,14 +29598,14 @@ function rateEntry(code) {
   return null;
 }
 /* Rates before 22-09-2025: only from the schedules of Notification 1/2017-CT(Rate) as amended, with the serial number.
-   The longest code that covers the goods decides. A shorter heading adds its rate unless its wording leaves goods out ("other than ...").
+   The longest code that covers the goods decides. A shorter heading adds its rate too; one worded "other than ..." is left out only when the goods have their own 8-digit line.
    For a 4 or 6-digit code, every longer code under it is read too: if they differ, all the rates are given and none is chosen. */
 const RATES_OLD = (() => { const m = new Map(); try { JSON.parse(document.getElementById('gstRatesOld').textContent).e.forEach(x => { const k = x[0].slice(0, 2); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); } catch (e) { console.error(e); } return m; })();
 const rateSet = L => [...new Set(L)].sort((a, b) => a - b);
 function oldRate(c, d) {
   if (c.length < 4) return null;
   const L = (RATES_OLD.get(c.slice(0, 2)) || []).filter(x => (!x[5] || x[5] <= d) && (!x[6] || x[6] >= d) && (c.startsWith(x[0]) || (c.length < 8 && x[0].startsWith(c))) && !(x[3] || []).some(q => c.startsWith(q)));
-  const own = L.filter(x => c.startsWith(x[0])), n = own.reduce((a, x) => Math.max(a, x[0].length), 0), best = own.filter(x => x[0].length === n && n >= 4), more = own.filter(x => x[0].length < n && !x[4]), under = L.filter(x => x[0].length > c.length);
+  const own = L.filter(x => c.startsWith(x[0])), n = own.reduce((a, x) => Math.max(a, x[0].length), 0), best = own.filter(x => x[0].length === n && n >= 4), more = own.filter(x => x[0].length < n && (!x[4] || n < 8)), under = L.filter(x => x[0].length > c.length);
   if (!best.length && !under.length) return null;
   const main = rateSet(best.map(x => x[1])), every = rateSet(best.concat(more, under).map(x => x[1])), one = main.length === 1 && under.every(x => x[1] === main[0]), S = rateSet((best.length ? best : under).map(x => x[2]));
   return { rate: one ? main[0] : main.length ? null : every.length === 1 ? every[0] : null, cand: every.length > 1 ? every : null, code: best.length ? best[0][0] : c, src: S.slice(0, 3).map(q => q[0] === 'N' ? '2/2017-CT(Rate) sl. ' + q.slice(2) : '1/2017-CT(Rate) Sch ' + q.replace('/', ' sl. ')).join(', ') };
@@ -29680,7 +29680,7 @@ function rateChecks(C, R) {
   });
   if (!off.length) return;
   const val = off.reduce((a, x) => a + Math.abs(x.val), 0);
-  R.checks.push({ tab: 2, sev: 'check', id: 'rt-hsn', title: off.length + ' HSN line' + (off.length > 1 ? 's are' : ' is') + ' at a rate the notification does not give for that code (₹' + fmt(val) + ')', detail: off.slice(0, 8).map(x => x.hsn + ' at ' + x.rate + '%' + (x.per ? ' in ' + x.per : '') + ' (notified: ' + x.want.join(' / ') + '%)').join('; ') + (off.length > 8 ? ' …' : '') + '. Rates up to 21-09-2025 from Notification 1/2017-CT(Rate) as amended, later ones from 9/2025 and 19/2025-CT(Rate), by heading; an item may sit under a narrower entry or an exemption.', action: 'Check the HSN code or the rate charged. A wrong code is corrected in Table 17; a wrong rate means tax short or excess collected.', amt: val, ref: { tg: '9', p: 101 } });
+  R.checks.push({ tab: 2, sev: 'check', id: 'rt-hsn', title: off.length + ' HSN line' + (off.length > 1 ? 's are' : ' is') + ' at a rate the notification does not give for that code (₹' + fmt(val) + ')', detail: off.slice(0, 8).map(x => x.hsn + ' at ' + x.rate + '%' + (x.per ? ' in ' + x.per : '') + ' (notified: ' + x.want.join(' / ') + '%)').join('; ') + (off.length > 8 ? ' …' : '') + '. Rates up to 21-09-2025 from Notification 1/2017-CT(Rate) as amended, later ones from 9/2025 and 19/2025-CT(Rate), by heading. An item may sit under a narrower entry or an exemption, and goods named in no schedule were at 18% (Schedule III, serial 453).', action: 'Check the HSN code or the rate charged. A wrong code is corrected in Table 17; a wrong rate means tax short or excess collected.', amt: val, ref: { tg: '9', p: 101 } });
 }
 const _recomputeRT = recompute;
 recompute = function () { const R = _recomputeRT.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (R && C) rateChecks(C, R); } catch (e) { console.error(e); } return R; };

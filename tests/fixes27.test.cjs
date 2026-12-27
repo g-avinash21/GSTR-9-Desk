@@ -66,6 +66,10 @@ test('3: amendments after April 2023 count from their own date', () => {
   const m = (c, d) => rate(c, d).rate; assert.equal(m('481910', '2025-05-15'), 12); assert.equal(m('481910', '2024-05-15'), 18); assert.equal(m('1703', '2024-05-15'), 5); assert.equal(m('1703', '2023-05-15'), 28); assert.equal(m('94012000', '2025-05-15'), 28);
 });
 
+test('3: food preparations, 21069099: 18% of the heading counts beside the sweets and namkeen named under it', () => {
+  assert.ok(all(rate('21069099', '2025-06-01')).includes(18)); assert.doesNotMatch(rateWarn([hsnLine('21069099', 18, 'May-25')]), /21069099/); assert.match(rateWarn([hsnLine('21069099', 18, 'Nov-25')]), /21069099/);
+});
+
 /* ---- 4. next year's returns: name only what is nil, ask only for what is missing ---- */
 const g3n = m => rec('G3M', 'n' + m + '.pdf', { head: Object.assign({ period: m }, H.head), v: { '31a': amt(1000, 90), '4A5': amt(0, 50), '4A': amt(0, 50) }, arnDate: '2026-0' + (5) + '-20', brk: [] }, 5, { fy: '2026-27' });
 const seven = ['April', 'May', 'June', 'July', 'August', 'September', 'October'];
@@ -124,6 +128,9 @@ test('6: one row only; your own entry is topped up, and comes back on undo', () 
 test('6: splitting 6B by one press keeps its total', () => {
   const p = H.load(); open(p, [g1(), g3(), draft({ '6B_i': amt(0, 3000), '6B_c': amt(0, 1500), '6B_s': amt(0, 500) }, 'gsw.xlsx', 3)]); assert.equal(row6(p, '6B_i', 'cgst'), 5000); press(p, '6B_c');
   assert.deepEqual(['6B_i', '6B_c', '6B_s', '6O'].map(k => row6(p, k, 'cgst')), [3000, 1500, 500, 5000]);
+});
+test('6: once the 6C / 6D split is taken, the tool does not ask for it again', () => {
+  const p = H.load(); open(p, [g1(), g3({ '31a': amt(100000, 9000), '31d': amt(20000, 500), '4A5': amt(0, 5000), '4A3': amt(0, 500) }), draft({ '6C_i': amt(0, 300), '6C_s': amt(0, 200) }, 'gsw.xlsx', 3)]); assert.ok(chk(p, 'r-6cd')); press(p); assert.deepEqual(drows(p), []); assert.equal(chk(p, 'r-6cd'), null);
 });
 test('6: Tables 9 and 17 of the draft are taken too, and another HSN list comes back on undo', () => {
   const p = H.load(); open(p, [g1(), g3(), rec('HSN', 'h.xlsx', { kind: 'HSN', via: '', head: { from: '1-Apr-2025', to: '31-Mar-2026' }, list: [hsnLine('0713', 18)] }), draft({ '7C': amt(0, 10) }, 'd.xlsx', 3, Object.assign({ t9: { '9B': { payable: 9000, cash: 4000, cgst: 5000, sgst: 0, igst: 0, cess: 0 } } }, hsn6([hsnLine('1006', 5)])))]);
