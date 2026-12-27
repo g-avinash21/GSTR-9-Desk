@@ -11,7 +11,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '2.2.0'
+const VERSION = '2.3.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 11;
@@ -473,6 +473,17 @@ async function tallySalesLedgers(company, fy) {
   }
   return out;
 }
+// The year's amount of every purchase and expense ledger, whatever voucher it was entered by (payment, journal, purchase): rent under
+// reverse charge is usually a payment. Three small requests of closing balances only; expense plus.
+async function tallyExpenseLedgers(company, fy) {
+  const r = fyRange(fy), sv = (company ? '<SVCURRENTCOMPANY>' + xesc(company) + '</SVCURRENTCOMPANY>' : '') + tPeriod(r.from, r.to), out = {};
+  for (const [id, g] of [['G9DeskExpP', '$$GroupPurchase'], ['G9DeskExpD', '$$GroupDirectExpenses'], ['G9DeskExpI', '$$GroupIndirectExpenses']]) {
+    const x = await tallyPost(env('Collection', id, sv, '<TDL><TDLMESSAGE><COLLECTION NAME="' + id + '" ISINITIALIZE="Yes"><TYPE>Ledger</TYPE><CHILDOF>' + g + '</CHILDOF><BELONGSTO>Yes</BELONGSTO><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>ClosingBalance</NATIVEMETHOD></COLLECTION></TDLMESSAGE></TDL>'), 60000);
+    if (/<LINEERROR>/i.test(x)) throw new Error('Tally did not give the expense ledgers (' + tag(x, 'LINEERROR') + ')');
+    for (const { name, body } of masters(x, 'LEDGER')) { const a = r2(-amt(tag(body, 'CLOSINGBALANCE'))); if (a) out[name] = { name, amount: a }; }
+  }
+  return Object.values(out);
+}
 /* The GST details of a ledger are dated: each block holds from its "applicable from" date until the next. Of the blocks, the ones in
    force during the year count, and of a block only the IGST rate (or CGST and SGST together), never the cess. */
 function gstOf(b, from, to) {
@@ -848,6 +859,7 @@ async function tallySync(q) {
   doc.books = await tallyBooks(company, fy).catch(soft('books', {}));
   prog('sales', 'Sales ledgers and their GST rates');
   doc.sales = await tallySalesLedgers(company, fy).catch(soft('sales', []));
+  doc.exp = await tallyExpenseLedgers(company, fy).catch(soft('exp', null));
   const vch = doc.vch = CFG.skipVouchers ? { v: 2, count: 0, skipped: true, list: [], bills: [], ledgers: { list: [] } } : await tallyVouchers(company, fy).catch(e => { if (isStop(e)) throw e; log('vouchers not read', e.message); return { v: 1, error: e.message, list: [] }; });
   if (vch.list && vch.list.length) vch.tie = await tallyTieOut(company, fy, vch).catch(e => { if (isStop(e)) throw e; log('tie-out not done', e.message); return { months: [], ok: false, failed: true, error: e.message }; });
   // 8C / 13: bills of this year booked in next year's April to November. Read only once that period has begun,
@@ -1429,4 +1441,4 @@ else if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, nu
 else if (cmd === 'serve') serve();
 else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
 else if (cmd !== 'none') console.log('Usage: node auto.cjs serve | doctor | datecheck 20250410');
-module.exports = { amt, masters, gstOf, handle, refuse, makeKey, okClick, problems, returnYearsOf, folderName, portalHave, cleanCo, tallyPost, tallyBooks, tallySalesLedgers, tallyLedgerSetup, SYNC, CFG, tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, folderExtra, tidyOld, oldFolders, setRoot, learnName, ownFolder };
+module.exports = { amt, masters, gstOf, handle, refuse, makeKey, okClick, problems, returnYearsOf, folderName, portalHave, cleanCo, tallyPost, tallyBooks, tallySalesLedgers, tallyExpenseLedgers, tallyLedgerSetup, SYNC, CFG, tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, folderExtra, tidyOld, oldFolders, setRoot, learnName, ownFolder };

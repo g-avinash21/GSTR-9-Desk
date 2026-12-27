@@ -19,6 +19,7 @@ function answer(b) {
   if (id === 'G9DeskGroups') return '<ENVELOPE><GROUP NAME="Sales Accounts" RESERVEDNAME="Sales Accounts"><CLOSINGBALANCE>1000.00</CLOSINGBALANCE></GROUP><GROUP NAME="Purchase Accounts" RESERVEDNAME="Purchase Accounts"><CLOSINGBALANCE>-500.00</CLOSINGBALANCE></GROUP></ENVELOPE>';
   if (id === 'G9DeskGroupTree') { const s = W.day.a1 <= to && from ? 1000 : 0, p = W.day.b1 <= to && from ? -500 : 0; return '<ENVELOPE><GROUP NAME="Sales Accounts" RESERVEDNAME="Sales Accounts"><PARENT>&#4; Primary</PARENT><CLOSINGBALANCE>' + s + '</CLOSINGBALANCE></GROUP><GROUP NAME="Purchase Accounts" RESERVEDNAME="Purchase Accounts"><PARENT>&#4; Primary</PARENT><CLOSINGBALANCE>' + p + '</CLOSINGBALANCE></GROUP></ENVELOPE>'; }
   if (id === 'G9DeskSalesLedgers') return '<ENVELOPE>' + W.sales + '</ENVELOPE>';
+  if (/^G9DeskExp/.test(id)) return '<ENVELOPE>' + ((W.exp || {})[id] || '') + '</ENVELOPE>';
   if (id === 'G9DeskLedGST') return '<ENVELOPE>' + W.gstMasters + '</ENVELOPE>';
   if (id === 'G9DeskReport') {
     if (/<TYPE>Ledger</.test(b)) return rep([['Sales 18%', 'Sales Accounts', '', ''], ['Purchase 18%', 'Purchase Accounts', '', ''], ['CGST 9%', 'Duties &amp; Taxes', '', '']]);
@@ -122,4 +123,9 @@ test('settings: a byte-order mark is fine; a broken file is told and never overw
   const { execFileSync } = require('child_process'), d = tmp('g9s'), f = path.join(d, 'config.json'); fs.copyFileSync(path.join(__dirname, '..', 'auto', 'auto.cjs'), path.join(d, 'auto.cjs'));
   const go = js => execFileSync(process.execPath, ['-e', 'const A=require("./auto.cjs");' + js + ';setTimeout(()=>process.exit(0),30)'], { cwd: d, encoding: 'utf8', env: Object.assign({}, process.env, { G9_DOWNLOADS: d }) });
   fs.writeFileSync(f, '\uFEFF{"loginMinutes": 3}'); assert.match(go('console.log("M"+A.CFG.loginMinutes)'), /M3/); fs.writeFileSync(f, '{"loginMinutes": 3,}'); assert.match(go('A.setRoot(process.cwd()+"/x")'), /could not be read/); assert.equal(fs.readFileSync(f, 'utf8'), '{"loginMinutes": 3,}');
+});
+test('expense ledgers: the year\'s total whatever the voucher; an error from Tally is an error', async () => {
+  W = base(); W.exp = { G9DeskExpI: '<LEDGER NAME="Shop Rent RCM" RESERVEDNAME=""><CLOSINGBALANCE>-120000.00</CLOSINGBALANCE></LEDGER><LEDGER NAME="Nil" RESERVEDNAME=""><CLOSINGBALANCE></CLOSINGBALANCE></LEDGER>', G9DeskExpP: '<LEDGER NAME="Purchase 18%" RESERVEDNAME=""><CLOSINGBALANCE>-500.00</CLOSINGBALANCE></LEDGER>' };
+  assert.deepEqual(await A.tallyExpenseLedgers('', '2025-26'), [{ name: 'Purchase 18%', amount: 500 }, { name: 'Shop Rent RCM', amount: 120000 }]);
+  W.exp = { G9DeskExpP: '<LINEERROR>Could not</LINEERROR>' }; await assert.rejects(A.tallyExpenseLedgers('', '2025-26'), /expense ledgers/); W = base();
 });
