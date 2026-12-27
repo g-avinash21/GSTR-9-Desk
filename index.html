@@ -1519,7 +1519,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
         <div class="top-actions">
           <button id="btnUndo" class="ghost" disabled title="Undo the last change (Ctrl+Z)"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo<kbd>Ctrl Z</kbd></button>
           <button id="btnOpen" class="sec"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open backup</button>
-          <button id="btnSave" class="sec" disabled><svg class="bi bi-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19,21H5c-1.1,0-2-.9-2-2V5c0-1.1.9-2,2-2h11l5,5v11c0,1.1-.9,2-2,2Z"/><path d="M7 3L7 8L15 8"/><path d="M17 20L17 13L7 13L7 20"/></svg>Save Backup</button>
+          <button id="btnSave" class="sec" disabled title="Saves in Downloads › GSTR-9 Desk › client › year, over the older backup"><svg class="bi bi-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19,21H5c-1.1,0-2-.9-2-2V5c0-1.1.9-2,2-2h11l5,5v11c0,1.1-.9,2-2,2Z"/><path d="M7 3L7 8L15 8"/><path d="M17 20L17 13L7 13L7 20"/></svg>Save Backup</button>
           <button id="btnExcel" class="sec" disabled><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Export Excel<span class="caret" aria-hidden="true">▾</span></button>
           <button id="btnPrint" class="p" disabled title="Save the working paper as a PDF file. Ctrl+P prints it."><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9.5 15.5L12 18l2.5-2.5"/></svg>Save as PDF</button>
           <input type="file" id="backupFile" accept=".json" class="hide">
@@ -28743,12 +28743,59 @@ function downloadJson9() {
 }
 
 /* ---------- backup ---------- */
-function saveBackup() {
-  const C = APP.clients[APP.cur]; if (!C) return;
+/* A backup goes into the office folder "Downloads\\GSTR-9 Desk", in the client's own year folder, over the older one.
+   A page cannot open a folder by its written path, so the folder is chosen once and remembered on this PC. */
+const BK_HOME = 'Downloads \u203a GSTR-9 Desk', BK_GSTIN = /\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]{3}/g;
+const bkYear = fy => 'FY' + String(fy).slice(2, 4) + '-' + String(fy).slice(5, 7), bkNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+const bkFolderName = s => String(s || '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').toLowerCase().replace(/(^|[\s.&(-])([a-z])/g, (m, x, y) => x + y.toUpperCase());
+/* the client folder is told by the GSTIN in its file names; by its name only when no other GSTIN is inside */
+async function bkClientDir(root, C) {
+  let byName = null, best = null, taken = false; const want = bkNorm(C.name);
+  for await (const [name, h] of root.entries()) {
+    if (h.kind !== 'directory' || /^not for gstr/i.test(name)) continue;
+    let own = 0, other = 0; const look = n => (String(n).toUpperCase().match(BK_GSTIN) || []).forEach(g => { g === C.gstin ? own++ : other++; });
+    for await (const [n, f] of h.entries()) { if (f.kind === 'file') look(n); else if (/^FY\d\d-\d\d$/i.test(n)) for await (const [m, g] of f.entries()) if (g.kind === 'file') look(m); }
+    if (own > other && (!best || own > best.own)) best = { own, h };
+    if (want && bkNorm(name) === want) { if (!other || own) byName = h; else taken = true; }
+  }
+  if (best || byName) return best ? best.h : byName;
+  const nm = bkFolderName(C.name); return root.getDirectoryHandle(!nm ? C.gstin : taken ? nm + ' ' + C.gstin : nm, { create: true });
+}
+async function bkRoot() {
+  let h = await IDB.get('bkRoot');
+  if (h) { try { if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return null; await h.entries().next(); return h; } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; } }
+  notify('Choose the folder ' + BK_HOME + ' once. Backups will then go to each client\u2019s folder and replace the old one.', 9000);
+  h = await window.showDirectoryPicker({ id: 'g9backup', mode: 'readwrite', startIn: 'downloads' });
+  let year = /^FY\d\d-\d\d$/i.test(h.name); for await (const [n, f] of h.entries()) if (f.kind === 'directory' && /^FY\d\d-\d\d$/i.test(n)) year = true;
+  if (year) { const e = new Error('That is one client\u2019s folder. Press Save Backup again and choose the main folder ' + BK_HOME + '.'); e.own = true; throw e; }
+  await IDB.put('bkRoot', h); return h;
+}
+async function bkWrite(root, C, name, text) {
+  const cd = await bkClientDir(root, C), dir = await cd.getDirectoryHandle(bkYear(C.fy), { create: true });
+  let old = null; try { old = await (await dir.getFileHandle(name)).getFile(); } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+  if (old && old.size) { let g = ''; try { g = JSON.parse(await old.text()).gstin; } catch (e) {} if (g && g !== C.gstin) name = name.replace(/\.json$/, '_' + C.gstin + '.json'); }
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  try { await w.write(text); await w.close(); } catch (e) { try { await w.abort(); } catch (x) {} throw e; }
+  return { path: root.name + ' \u203a ' + cd.name + ' \u203a ' + dir.name, replaced: !!old };
+}
+async function saveBackup() {
+  const C = APP.clients[APP.cur]; if (!C || saveBackup.busy) return;
+  const f = backupFile(C), plainSave = why => { download(f.name, new Blob([f.text], { type: 'application/json' })); if (why) notify(why, 7000); };
+  if (!window.showDirectoryPicker || C.demo) { plainSave(); return; }
+  saveBackup.busy = true;
+  try {
+    const root = await bkRoot(); if (!root) { plainSave('Permission for the folder was not given, so the backup went to Downloads as a new file.'); return; }
+    const r = await bkWrite(root, C, f.name, f.text); notify((r.replaced ? 'Backup replaced in ' : 'Backup saved in ') + r.path, 5000);
+  } catch (e) {
+    if (e && e.own) notify(e.message, 9000);
+    else plainSave(e && e.name === 'AbortError' ? 'No folder chosen, so the backup went to Downloads as a new file.' : 'Could not write in the folder, so the backup went to Downloads as a new file. ' + ((e && e.message) || ''));
+  } finally { saveBackup.busy = false; }
+}
+function backupFile(C) {
   const b = { guide: LS.get(GM_KEY(C), null), app: 'GSTR-9 Desk', v: 1, saved: new Date().toISOString(), gstin: C.gstin, fy: C.fy, name: C.name, legal: C.legal, src: {}, user: {}, issues: C.issues || [], files: (C.files || []).map(f => ({ name: f.name, kind: f.kind, label: f.label, used: f.used, note: f.note, gstin: f.gstin, fy: f.fy })) };
   SRC_KEYS.forEach(k => { if (C[k]) b.src[k] = C[k]; });
   USER_KEYS.forEach(k => b.user[k] = C[k]);
-  download('GSTR-9_Desk_' + safeName(C.name) + '_FY' + C.fy + '.json', new Blob([JSON.stringify(b)], { type: 'application/json' }));
+  return { name: 'GSTR-9_Desk_' + safeName(C.name) + '_FY' + C.fy + '.json', text: JSON.stringify(b) };
 }
 async function openBackup(file) {
   const prevCur = APP.cur;

@@ -121,7 +121,7 @@ Put one folder per client inside a year folder and click **Open a year folder**.
 
 ## Privacy
 
-Everything runs inside the HTML file. No data is uploaded; the page loads nothing from the internet. Choices you type are kept in your browser for that GSTIN and year; **Save backup** moves them to another PC.
+Everything runs inside the HTML file. No data is uploaded; the page loads nothing from the internet. Choices you type are kept in your browser for that GSTIN and year; **Save backup** moves them to another PC. The first time, choose the folder `Downloads\GSTR-9 Desk`; from then on each backup goes to `<client>\FY25-26` there and replaces the older one. The client folder is found by the GSTIN in its file names.
 
 ## Limits
 
