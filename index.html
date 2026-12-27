@@ -26979,7 +26979,7 @@ async function readOne(file, path) {
         // GSTR-2B / Table 8A: every B2B-like sheet of the workbook
         const NOT2B = /reject|reversal|\bdnr\b/i, b2 = NOT2B.test(sn) ? null : GP.parse2B(rows, sn);
         if (b2) { const all = wb.SheetNames.filter(n => !NOT2B.test(n)).map(n => GP.parse2B(GP.sheetRows(wb.Sheets[n], XLSX), n)).filter(Boolean).flatMap(x => x.list); rec.data = { kind: 'B2B', list: all }; rec.kind = 'B2B'; rec.label = 'GSTR-2B / Table 8A invoices, ' + all.length + ' lines';
-          const m2 = twoBHead(wb); if (m2) { Object.assign(rec.data, m2); rec.gstin = m2.gstin || rec.gstin; rec.label = 'GSTR-2B ' + m2.period + ' (FY ' + m2.fy + '), ' + all.length + ' lines' + (m2.impg.length ? ' + ' + m2.impg.length + ' bills of entry' : ''); }
+          { const g = file.name.toUpperCase().match(/\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]/); if (g && !rec.gstin) rec.gstin = g[0]; } const m2 = twoBHead(wb); if (m2) { Object.assign(rec.data, m2); rec.gstin = m2.gstin || rec.gstin; rec.label = 'GSTR-2B ' + m2.period + ' (FY ' + m2.fy + '), ' + all.length + ' lines' + (m2.impg.length ? ' + ' + m2.impg.length + ' bills of entry' : ''); }
           break; }
         const ta = GP.parseTallyAnnual(rows);
         if (ta) { rec.data = ta; rec.kind = 'TANN'; rec.label = 'Tally Annual Computation (' + ta.head.from + ' to ' + ta.head.to + ')'; rec.gstin = ta.head.gstin; rec.fy = tallyFY(ta.head); break; }
@@ -27099,13 +27099,14 @@ function buildClient(recs, folderName) {
   const issues = [];
   const issue = (sev, title, detail) => issues.push({ sev, title, detail });
   const gst = recs.filter(r => CORE.concat(['HSN', 'HSNDB', 'HSNIN', 'BOOKS', 'TANN', 'TG1', 'TG3', 'TAR', 'TUNC']).includes(r.kind));
-  const gstin = mode(gst.filter(r => CORE.includes(r.kind)).map(r => r.gstin)) || mode(gst.map(r => r.gstin)) || mode(recs.map(r => r.gstin)) || gswGstin(recs);
+  const lead = recs._lead; // a client opened from a backup is already known: a file added alone never decides whose it is or the year
+  const gstin = lead ? lead.gstin : mode(gst.filter(r => CORE.includes(r.kind)).map(r => r.gstin)) || mode(gst.map(r => r.gstin)) || mode(recs.map(r => r.gstin)) || gswGstin(recs);
   // the year being prepared: the year most of the core returns (GSTR-1, GSTR-3B, GSTR-9 system summary) of this GSTIN are for.
   // A yearly summary counts as twelve monthly returns; a filed GSTR-9 (usually last year's) does not vote; a tie goes to the later year.
   const votes = {};
   recs.filter(r => CORE.includes(r.kind) && r.fy && (!gstin || r.gstin === gstin) && !(r.kind === 'G9' && r.data && r.data.filed)).forEach(r => { votes[r.fy] = (votes[r.fy] || 0) + (r.kind === 'G1M' || r.kind === 'G3M' ? 1 : 12); });
   const fys = Object.keys(votes).sort((a, b) => votes[b] - votes[a] || (a < b ? 1 : -1));
-  const fy = fys.length ? fys[0] : (mode(recs.filter(r => r.kind === 'G9' && !r.data.filed).map(r => r.fy)) || mode(recs.filter(r => r.kind === 'G9').map(r => r.fy)) || mode(recs.filter(r => ['TANN', 'TUNC', 'TAR'].includes(r.kind)).map(r => r.fy)) || recs.filter(r => r.kind === 'GSWB').map(r => r.fy).sort()[0] || '');
+  const fy = lead ? lead.fy : fys.length ? fys[0] : (mode(recs.filter(r => r.kind === 'G9' && !r.data.filed).map(r => r.fy)) || mode(recs.filter(r => r.kind === 'G9').map(r => r.fy)) || mode(recs.filter(r => ['TANN', 'TUNC', 'TAR'].includes(r.kind)).map(r => r.fy)) || recs.filter(r => r.kind === 'GSWB').map(r => r.fy).sort()[0] || '');
   if (!folderName) folderName = (recs.filter(r => r.kind === 'GSWB').map(r => r.data.name)[0]) || '';
   const C = { key: (gstin || folderName || 'client') + '|' + fy, gstin, fy, folder: folderName || '', files: [], G1: null, G3: null, G3list: [], G1list: [], G9: null, PREV9: null, PREV9C: null, J9C: null, HSN: null, HSNIN: null, FS: null, BOOKS: null, TANN: null, TAR: null, legal: '', name: '', issues };
   { const has = recs.some(r => r.kind === 'G9OT' && r.gstin === gstin && r.fy === fy), k = has ? null : draftKept(gstin, fy); if (k) recs = recs.concat([k]); }
@@ -27113,6 +27114,7 @@ function buildClient(recs, folderName) {
   const prev = FY_PREV(fy);
   // Newest first, by the time a file was added (then, within one lot, by its date on the PC): of two files that hold the same thing the one added last is used.
   { const mx = recs._mixed; recs = newestFirst(recs); if (mx) recs._mixed = mx; }
+  if (!folderName && lead) folderName = lead.name || '';
   const slot = {}, dbRecs = [], once = (k, f) => { const w = slot[k]; if (!w) { slot[k] = f; return true; } f.used = 'dup'; f.note = 'Not used: ' + w.name + ' was added later and is used instead'; if (!/ It replaces /.test(w.note)) w.note = (w.note ? w.note + '.' : '') + ' It replaces ' + f.name; return false; };
   const seen3 = {}, seen1 = {}, fsRecs = [], gswRecs = [], hsnRecs = [];
   recs.forEach(r => {
@@ -27183,6 +27185,8 @@ function buildClient(recs, folderName) {
         if (r.data.fy && r.data.fy === nextFY) { C.NX2B = C.NX2B || []; if (C.NX2B.some(x => x.period === r.data.period)) { f.used = 'dup'; f.note = 'Same month again (' + r.data.period + '); the copy added last is used'; break; }
           C.NX2B.push({ name: r.name, fy: r.data.fy, period: r.data.period, list: r.data.list, impg: r.data.impg || [] }); f.used = 'used'; f.label = 'Next year\'s GSTR-2B (' + r.data.period + ' ' + nxYear(r.data) + ')'; f.note = 'Bills of FY ' + fy + ' in it are listed for 8C / 13 on the GSTR-9 tab'; break; }
         if (r.data.fy && !sameFY) { f.used = 'other'; f.note = 'GSTR-2B of FY ' + r.data.fy + ', not ' + fy + '. Not used.'; break; }
+        { const yr = d => { const y = +d.slice(0, 4) - (+d.slice(5, 7) < 4 ? 1 : 0); return y + '-' + String(y + 1).slice(2); }, D = r.data.fy ? [] : r.data.list.map(x => String(x.date || '')).filter(d => /^20\d\d-\d\d/.test(d)).map(yr); // Table 8A names no year: its bills tell it
+          if (D.length && fy && !D.includes(fy)) { f.used = 'other'; f.fy = mode(D); f.note = 'No bill in it is dated in FY ' + fy + '; its bills are of FY ' + f.fy + '. Not used.'; break; } }
         { const is8A = r.data.list.some(x => x.cons), M = C.B2Bm = C.B2Bm || { a8: 0, months: [], blind: 0 };
           if (!is8A && r.data.period && M.months.includes(r.data.period)) { f.used = 'dup'; f.note = 'Same month again (' + r.data.period + '); the copy added last is used'; break; }
           if (is8A) r.data.list.forEach(x => { x.a8 = 1; });
@@ -27229,7 +27233,7 @@ function buildClient(recs, folderName) {
   if (gswRecs.length) gswApply(C, gswRecs, issue);
   if (!C.G1 && C.G9 && C.G9.json && C.G9.g1) { C.G1 = C.G9.g1; issue('info', 'Tables 4 and 5 taken from the portal GSTR-9 JSON', 'No GSTR-1 summary in the folder. The JSON gives the same portal figures; credit/debit notes and amendments are shown net.'); }
   const h = (C.G1 && C.G1.head && C.G1.head.legal ? C.G1.head : null) || (C.G3 && C.G3.head) || (C.G9 && C.G9.head) || {};
-  C.legal = h.legal || ''; C.name = h.trade || h.legal || folderName || '';
+  C.legal = h.legal || (lead && lead.legal) || ''; C.name = h.trade || h.legal || (lead && lead.name) || folderName || '';
   // financial statements carry no GSTIN: use them only if the PAN / name on them is this client's
   fsRecs.forEach(([r, f]) => {
     const d = r.data, myPan = String(C.gstin || '').slice(2, 12);
@@ -27356,10 +27360,12 @@ async function intake(list, opts) {
     const open = APP.cur && APP.clients[APP.cur];
     const nxFY = open && open.fy ? (+open.fy.slice(0, 4) + 1) + '-' + String(+open.fy.slice(0, 4) + 2).slice(2) : '';
     const nxOnly = !!(open && nxFY && recs.every(r => !r.gstin || r.gstin === open.gstin) && recs.some(r => r.fy === nxFY || (r.data && r.data.fy === nxFY)) && recs.filter(r => CORE.includes(r.kind)).every(r => r.fy === nxFY));
-    if ((!useful || nxOnly) && !many && open && open._recs) {
+    if ((!useful || nxOnly) && !many && open && !open.demo) {
       const other = recs.filter(r => r.gstin && open.gstin && r.gstin !== open.gstin);
       if (!other.length) {
-        const L = joinRecs(open._recs, recs), C2 = buildClient(L, open.folder); C2._recs = L;
+        const L = joinRecs(open._recs || [{ kind: 'BASE', name: '', path: '', data: open }], recs), C2 = buildClient(L, open.folder); C2._recs = L; // opened from a backup: what it held stays under the new file
+        const mine = C2.files.filter(f => recs.some(r => r.name === f.name && r.kind === f.kind)), no = mine.length && mine.every(f => f.used === 'other' || f.used === 'skipped' || !f.used);
+        if (no) { importMsg('bad', '<b>Not added to ' + esc(open.name || open.gstin) + ', FY ' + esc(open.fy) + '.</b> ' + mine.map(f => esc(f.name) + ': ' + esc(f.note || 'not a file this tool reads')).join('; ') + '. Nothing was changed.'); notify('Not added: ' + mine.map(f => f.name).join(', '), 5000); return; }
         if (C2.fy === open.fy) C2.key = open.key; else { delete APP.clients[open.key]; APP.order = APP.order.map(k => k === open.key ? C2.key : k); }
         loadUser(C2); hsnDbRestore(C2); nxRestore(C2); nxSave(C2); APP.clients[C2.key] = C2;
         { const db = recs.find(r => r.kind === 'HSNDB' && (!r.fy || r.fy === C2.fy)); if (db && !C2.demo) { try { LS.set(HSNDB_KEY(C2), db.data); } catch (e) {} } }
@@ -27386,6 +27392,7 @@ async function intake(list, opts) {
         else say.push(kept ? '<b>kept for ' + esc(h.gstin) + ', FY ' + esc(h.fy) + '</b>. Now load this client\'s returns: press Start in Auto, or drop its folder. The HSN lines join by themselves' : 'not kept: this browser\'s storage is full. Drop it again after this client\'s returns are read'); });
       if (last) openClient(last);
       importMsg(miss.length ? 'warn' : 'ok', 'HSN summary (' + hx.map(h => h.data.list.length + ' lines').join(', ') + '): ' + say.join('; ') + '.' + (miss.length ? ' Not read now, open the client first: ' + miss.map(x => esc(x.name)).join(', ') + '.' : '')); notify('HSN summary read.'); return; } }
+    if (!useful && !many && open && !open.demo) { const w = recs.filter(r => r.gstin && r.gstin !== open.gstin); if (w.length) { importMsg('bad', '<b>Not added.</b> ' + w.map(r => esc(r.name) + ' is of GSTIN ' + esc(r.gstin)).join('; ') + '. The client open now is ' + esc(open.name || '') + ' (' + esc(open.gstin) + '). Nothing was changed.'); notify('Not added: the file is of another GSTIN.', 5000); return; } }
     if (!useful) { if (!many) { notify('Nothing imported: open the client first, then add this file.'); importMsg('bad', '<b>Nothing imported.</b> None of these is a GST portal summary or a Tally GST export: ' + recs.map(r => esc(r.name) + ' (' + esc(r.note) + ')').join(', ') + '. The earlier import is unchanged.'); return; } continue; }
     for (const part of splitByGstin(recs)) {
       if (!part.some(r => CORE.concat(['BACKUP', 'TANN', 'TUNC', 'GSWB']).includes(r.kind))) continue;
@@ -27698,7 +27705,22 @@ function renderNeed() {
 }
 // a client opened from a backup has no files behind it: what the backup held stays under the files added later
 { const bc = buildClient; buildClient = function (recs, folder) { const b = recs.find(r => r.kind === 'BASE'); if (!b) return bc.apply(this, arguments); const L = recs.filter(r => r !== b), B = b.data; if (recs._mixed) L._mixed = recs._mixed;
-  const C = bc.call(this, L, folder); if (applyBackup(C, { gstin: B.gstin, fy: B.fy, name: B.name, legal: B.legal, src: B }, true) === false) return C; C.files = C.files.concat((B.files || []).filter(f => !C.files.some(x => x.name === f.name && x.kind === f.kind))); return C; }; }
+  L._lead = { gstin: B.gstin, fy: B.fy, name: B.name, legal: B.legal };
+  const C = bc.call(this, L, folder), has = k => C.files.some(f => f.kind === k && f.used === 'used');
+  /* the backup's figures stay under the added files. A part never replaces the whole: some months of a return do not stand in for the year,
+     and lists (bills, months of next year, uncertain vouchers) are added to, not replaced */
+  if (B.G3 && !C.G3Y && C.G3list.length && C.G3list.length < 12) { C.G3 = null; C.files.filter(f => f.kind === 'G3M' && f.used === 'used').forEach(f => { f.used = 'ref'; f.note = 'The backup holds GSTR-3B for the year; this month alone does not replace it'; }); C.G3list = []; C.issues = C.issues.filter(x => !/monthly GSTR-3B returns are in the folder/.test(x.title)); }
+  if (B.G1 && C.G1list.length && C.G1list.length < 12) { C.G1 = null; C.files.filter(f => f.kind === 'G1M' && f.used === 'used').forEach(f => { f.used = 'ref'; f.note = 'The backup holds GSTR-1 for the year; this month alone does not replace it'; }); C.G1list = []; C.issues = C.issues.filter(x => !/monthly GSTR-1 returns are in the folder/.test(x.title)); }
+  if (B.G9 && !has('G9')) C.G9 = null; if (B.HSN && C.HSN && !['HSN', 'HSNDB', 'GSWB'].some(has)) C.HSN = null; // a draft's HSN list does not replace the one in use
+  if (B.B2B && C.B2B) { const k = x => [x.gstin, GP.normDoc(x.no), x.date, x.note ? 'n' : '', x.txval, x.igst, x.cgst, x.sgst].join('|'), new8 = C.B2B.some(x => x.a8), S = new Set(C.B2B.map(k)); C.B2B = C.B2B.concat(B.B2B.filter(x => !(new8 && x.a8) && !S.has(k(x)))).sort((a, b) => (b.a8 ? 1 : 0) - (a.a8 ? 1 : 0));
+    const m = B.B2Bm || { a8: 0, months: [], blind: 0 }; C.B2Bm = { a8: C.B2Bm.a8 || m.a8 || 0, months: [...new Set((m.months || []).concat(C.B2Bm.months))], blind: (m.blind || 0) + C.B2Bm.blind }; }
+  ['NX2B', 'NX3B'].forEach(k => { if (B[k] && C[k]) C[k] = C[k].concat(B[k].filter(x => !C[k].some(y => y.period === x.period))); });
+  if (B.TUNC && C.TUNC) { const old = (B.TUNC.reasons || []).filter(x => !C.TUNC.reasons.includes(x)); C.TUNC = { list: C.TUNC.list.concat(B.TUNC.list.filter(x => old.includes(x.reason))), reasons: C.TUNC.reasons.concat(old) }; }
+  if (B.TVP && C.TVP) ['L', 'I', 'M'].forEach(k => { if (!C.TVP[k].length) C.TVP[k] = B.TVP[k] || []; });
+  if (B.FS && C.FS) C.FS = Object.assign({}, B.FS, C.FS);
+  applyBackup(C, { gstin: B.gstin, fy: B.fy, name: B.name, legal: B.legal, src: B }, true);
+  if (!L.some(r => CORE.includes(r.kind) && r.fy === B.fy)) C.issues = (B.issues || []).filter(x => !C.issues.some(y => y.title === x.title)).concat(C.issues);
+  C.files = C.files.concat((B.files || []).filter(f => !C.files.some(x => x.name === f.name && x.kind === f.kind))); return C; }; }
 const recOf = (C, f) => f && (C._recs || []).find(r => r.path === f.path && r.name === f.name && r.kind === f.kind);
 function dropFile(C, f) {
   const x = recOf(C, f); if (!x) return; const L = C._recs.filter(r => r !== x); { const K = x.kind === 'G9OT' ? DR_KEY(C.gstin, C.fy) : x.kind === 'HSNC' ? HSNC_KEY(C.gstin, C.fy) : ''; if (K && f.used === 'used') LS.set(K, null); } // else the copy kept on this PC would bring it back
