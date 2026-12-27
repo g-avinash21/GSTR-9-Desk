@@ -99,3 +99,34 @@ test('5: the Excel working carries the same interest', () => {
   const ws = plain(p.run('(() => { const C = APP.clients[APP.cur], o = drcItems(GE2.drcList(APP.R), APP.R.ubm)[0]; return drcSheet(o, C, xlStyles()); })()')), v = Object.values(ws).filter(c => c && c.v !== undefined).map(c => c.v);
   assert.ok(v.includes(275)); assert.ok(v.includes(135.62)); assert.ok(v.includes(230.55)); assert.ok(v.includes(1931)); assert.ok(!v.some(x => /fill line|not in this total yet/.test(x))); // 1000 + 136 + 700 + 95
 });
+
+/* ---- 6. the draft of the GST software: one table, only what differs, taken on a press, never twice ---- */
+const drows = p => plain(p.run('draftDiff(APP.clients[APP.cur], APP.R).map(x => x.k)')), press = (p, k) => p.run('(() => { const C = APP.clients[APP.cur]; draftUse(C, ' + JSON.stringify(k || null) + '); changed("g9"); })()');
+const row6 = (p, k, h) => p.run('+((APP.R.rows["' + k + '"] || {}).' + h + ') || 0'), adj6 = p => JSON.stringify(plain(p.run('({ a: APP.clients[APP.cur].adj, t: APP.clients[APP.cur].t9adj })')));
+const hsn6 = list => ({ hsn: { kind: 'HSN', via: 'draft', head: {}, list } });
+const D6 = () => draft({ '4B': amt(0), '7C': amt(0, 300), '7E': amt(0, 40), '8E': amt(0, 25), 10: amt(2000, 180), 12: amt(0, 12), 13: amt(0, 9) }, 'gsw.xlsx', 3, Object.assign({ t14: { cgst: { payable: 180, paid: 180 }, sgst: { payable: 180, paid: 180 }, int: { payable: 7, paid: 7 } } }, hsn6([hsnLine('1006', 5)])));
+test('6: nothing is changed by the import; the rows that differ are listed', () => {
+  const p = H.load(); open(p, [g1(), g3()]); const was = adj6(p), r0 = plain(p.run('APP.R.rows')); const q = H.load(); open(q, [g1(), g3(), D6()]);
+  assert.equal(adj6(q), was); ['7C', '7E', '8E', '10', '12', '13', '7I'].forEach(k => assert.deepEqual(plain(q.run('APP.R.rows'))[k], r0[k], k));
+  const L = drows(q); ['7C', '7E', '8E', '10', '12', '13', '14'].forEach(k => assert.ok(L.includes(k), k)); assert.ok(!L.includes('5A')); assert.match(q.run('draftHtml(APP.clients[APP.cur], APP.R)'), /Use for all rows/);
+});
+test('6: "use all" makes every row equal, with the reason; a second press and the same file again change nothing', () => {
+  const p = H.load(); open(p, [g1(), g3(), D6()]); press(p);
+  assert.deepEqual(drows(p), []); assert.deepEqual([row6(p, '7C', 'cgst'), row6(p, '10', 'val'), row6(p, '8E', 'sgst')], [300, 2000, 25]); const a14 = plain(p.run('APP.clients[APP.cur].adj["14"]')); assert.deepEqual([a14.cgst, a14.sgst, a14.int, a14.intPay], [180, 180, 7, 7]);
+  assert.equal(p.run('APP.clients[APP.cur].adj["7C"].note'), 'As per GST software draft'); assert.equal(plain(p.run('APP.R.S.HSN.list'))[0].hsn, '1006');
+  const s = adj6(p); press(p); assert.equal(adj6(p), s); open(p, [g1(), g3(), D6(), Object.assign(D6(), { _at: 9 })]); assert.equal(adj6(p), s); press(p); assert.equal(adj6(p), s); assert.deepEqual(drows(p), []);
+});
+test('6: one row only; your own entry is topped up, and comes back on undo', () => {
+  const p = H.load(); open(p, [g1(), g3(), D6()]); set7(p, { '7C': { cgst: 100, sgst: 100, note: 'mine' } }); const was = adj6(p); press(p, '7C');
+  assert.equal(row6(p, '7C', 'cgst'), 300); assert.equal(row6(p, '10', 'val'), 0); assert.match(p.run('APP.clients[APP.cur].adj["7C"].note'), /^mine; As per GST software draft$/); assert.ok(!drows(p).includes('7C'));
+  p.run('(() => { draftUndo(APP.clients[APP.cur]); changed("g9"); })()'); assert.equal(adj6(p), was);
+});
+test('6: splitting 6B by one press keeps its total', () => {
+  const p = H.load(); open(p, [g1(), g3(), draft({ '6B_i': amt(0, 3000), '6B_c': amt(0, 1500), '6B_s': amt(0, 500) }, 'gsw.xlsx', 3)]); assert.equal(row6(p, '6B_i', 'cgst'), 5000); press(p, '6B_c');
+  assert.deepEqual(['6B_i', '6B_c', '6B_s', '6O'].map(k => row6(p, k, 'cgst')), [3000, 1500, 500, 5000]);
+});
+test('6: Tables 9 and 17 of the draft are taken too, and another HSN list comes back on undo', () => {
+  const p = H.load(); open(p, [g1(), g3(), rec('HSN', 'h.xlsx', { kind: 'HSN', via: '', head: { from: '1-Apr-2025', to: '31-Mar-2026' }, list: [hsnLine('0713', 18)] }), draft({ '7C': amt(0, 10) }, 'd.xlsx', 3, Object.assign({ t9: { '9B': { payable: 9000, cash: 4000, cgst: 5000, sgst: 0, igst: 0, cess: 0 } } }, hsn6([hsnLine('1006', 5)])))]);
+  assert.ok(drows(p).includes('17')); assert.ok(drows(p).includes('9B')); press(p); assert.deepEqual(drows(p), []); assert.equal(p.run('APP.R.t9["9B"].cash'), 4000); assert.equal(plain(p.run('APP.R.S.HSN.list'))[0].hsn, '1006');
+  p.run('(() => { draftUndo(APP.clients[APP.cur]); changed("g9"); })()'); assert.equal(plain(p.run('APP.R.S.HSN.list'))[0].hsn, '0713'); assert.equal(p.run('APP.R.t9["9B"].cash'), 0);
+});
