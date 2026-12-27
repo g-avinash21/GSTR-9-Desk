@@ -28634,6 +28634,7 @@ function exportExcel(mode) {
   { const W = C && why8D(C, R); if (W && !W.need && W.any) sheets.push(['Why 8D', why8Sheet(W, C, st)]); }
   if (hs) sheets.push(['HSN', hs.done([11, 30, 12, 12, 8, 17, 15, 15, 15, 12])]);
   if (!share) sheets.push(['Checks', k.done([8, 44, 52, 56, 16, 18])]);
+  if (!share && (R.rateOff || []).length) sheets.push(['HSN rates', rateSheet(R, st)]);
   if (dr) sheets.push(['DRC-03', dr.done([44, 40, 12, 16, 50, 50, 40])]);
   sheets.push(['Rules used', ru.done([26, 60, 56, 18, 14, 50])]);
   // Guide me sheet: steps, kept-as-is reasons, DRC-03 and filing (from the Guide me machine)
@@ -29691,6 +29692,25 @@ function hsnTaxChecks(R, list) {
   if (!bad.length) return;
   R.checks.push({ tab: 2, sev: 'check', id: 'h-tax', title: bad.length + ' HSN line' + (bad.length > 1 ? 's have' : ' has') + ' a taxable value that does not match its own tax', detail: bad.slice(0, 6).map(q => q.x.hsn + ' at ' + q.x.rate + '%' + (q.x.per ? ' (' + q.x.per + ')' : '') + ': value ₹' + fmt(q.x.val) + ', tax ₹' + fmt(q.tax) + '. That tax belongs to a value of about ₹' + fmt(q.val)).join('; ') + '.', action: 'Compare the line with your books for that month. A digit missed in GSTR-1 Table 12 is the usual reason. Enter the right value in GSTR-9 Table 17.', amt: bad.reduce((a, q) => a + Math.abs(q.val - q.x.val), 0), ref: { tg: '9', p: 101 } });
 }
+// every line of the rate check: code, name, rate charged, notified rate, value, and the tax between the two (at the nearest notified rate)
+const RATE_COLS = ['HSN', 'Description', 'Month', 'Rate charged %', 'Notified rate %', 'Taxable value', 'Tax difference'];
+const rateDesc = x => x.desc || (typeof hsnName === 'function' ? hsnName(String(x.hsn)) : '') || '';
+function rateHtml(R) {
+  const L = R.rateOff || [], sum = k => R2(L.reduce((a, x) => a + x[k], 0));
+  return '<div class="scroll"><table class="nx-t rt-t"><thead><tr>' + RATE_COLS.map((h, i) => '<th' + (i < 3 ? ' class="l"' : '') + '>' + h + '</th>').join('') + '</tr></thead><tbody>' + L.map(x => '<tr class="rt-l"><td class="l">' + esc(x.hsn) + '</td><td class="l">' + esc(rateDesc(x)) + '</td><td class="l">' + esc(x.per || 'year') + '</td><td>' + x.rate + '</td><td>' + x.want.join(' / ') + '</td><td>' + fmt(x.val) + '</td><td>' + fmt(x.diff) + '</td></tr>').join('') +
+    '<tr class="sub"><td class="l" colspan="5"><b>Total of ' + L.length + ' lines</b></td><td><b>' + fmt(sum('val')) + '</b></td><td><b>' + fmt(sum('diff')) + '</b></td></tr></tbody></table></div><p class="hint">Tax difference: + charged more than the notified rate, − charged less. Where more than one rate is notified, the nearest is taken.</p>';
+}
+function rateSheet(R, st) {
+  const L = R.rateOff || [], s = new Sheet(); s.v('A1', 'HSN lines at a rate the notification does not give', st.title); s.v('A2', 'Tax difference: plus = charged more than the notified rate, minus = charged less; where more than one rate is notified, the nearest is taken.', st.note);
+  RATE_COLS.forEach((h, i) => s.v('ABCDEFG'[i] + 4, h, st.h)); let r = 5;
+  L.forEach(x => { s.v('A' + r, String(x.hsn), st.txt); s.v('B' + r, rateDesc(x), st.txt); s.v('C' + r, x.per || 'year', st.txt); s.v('D' + r, x.rate, st.inp); s.v('E' + r, x.want.join(' / '), st.txt); s.v('F' + r, x.val, st.inp); s.f('G' + r, 'ROUND(F' + r + '*(D' + r + '-' + x.near + ')/100,2)', x.diff, st.calc); r++; });
+  s.v('A' + r, 'Total', st.txtB); ['B', 'C', 'D', 'E'].forEach(c => s.v(c + r, '', st.txtB)); ['F', 'G'].forEach((c, i) => s.f(c + r, 'SUM(' + c + '5:' + c + (r - 1) + ')', R2(L.reduce((a, x) => a + (i ? x.diff : x.val), 0)), st.calcB));
+  return s.done([12, 40, 10, 14, 16, 17, 16]);
+}
+function rateShow() {
+  const R = APP.R, old = $('rtDlg'); if (old) old.remove(); if (!R || !(R.rateOff || []).length) return; const d = document.createElement('dialog'); d.id = 'rtDlg'; d.setAttribute('aria-labelledby', 'rtT');
+  d.innerHTML = '<h3 id="rtT">' + R.rateOff.length + ' HSN lines to look at</h3>' + rateHtml(R) + '<div class="jw-b"><button type="button" id="rtX" class="p">Close</button></div>'; document.body.appendChild(d); d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); }; $('rtX').onclick = () => d.close(); d.showModal();
+}
 function rateChecks(C, R) {
   const list = (R.S.HSN && R.S.HSN.list) || []; if (!list.length) return;
   hsnTaxChecks(R, list);
@@ -29698,11 +29718,11 @@ function rateChecks(C, R) {
   list.forEach(x => {
     const r = +x.rate || 0; if (!x.hsn || r === 0) return; // nil and exempt goods are not listed in the rate data after 22 Sept
     const ok = ratesForLine(x, C.fy); if (!ok || !ok.rates.length) return;
-    if (!ok.rates.includes(r)) off.push({ hsn: x.hsn, rate: r, per: x.per || '', val: +x.val || 0, want: ok.rates });
+    if (!ok.rates.includes(r)) { const near = ok.rates.slice().sort((a, b) => Math.abs(a - r) - Math.abs(b - r))[0], val = +x.val || 0; off.push({ hsn: x.hsn, desc: x.desc || '', rate: r, per: x.per || '', val, want: ok.rates, near, diff: R2(val * (r - near) / 100) }); }
   });
-  if (!off.length) return;
-  const val = off.reduce((a, x) => a + Math.abs(x.val), 0);
-  R.checks.push({ tab: 2, sev: 'check', id: 'rt-hsn', title: off.length + ' HSN line' + (off.length > 1 ? 's are' : ' is') + ' at a rate the notification does not give for that code (₹' + fmt(val) + ')', detail: off.slice(0, 8).map(x => x.hsn + ' at ' + x.rate + '%' + (x.per ? ' in ' + x.per : '') + ' (notified: ' + x.want.join(' / ') + '%)').join('; ') + (off.length > 8 ? ' …' : '') + '. Rates up to 21-09-2025 from Notification 1/2017-CT(Rate) as amended, later ones from 9/2025 and 19/2025-CT(Rate), by heading. An item may sit under a narrower entry or an exemption, and goods named in no schedule were at 18% (Schedule III, serial 453).', action: 'Check the HSN code or the rate charged. A wrong code is corrected in Table 17; a wrong rate means tax short or excess collected.', amt: val, ref: { tg: '9', p: 101 } });
+  R.rateOff = off; if (!off.length) return;
+  const val = R2(off.reduce((a, x) => a + x.val, 0));
+  R.checks.push({ tab: 2, sev: 'check', id: 'rt-hsn', title: off.length + ' HSN line' + (off.length > 1 ? 's are' : ' is') + ' at a rate the notification does not give for that code (₹' + fmt(val) + ')', detail: off.slice(0, 8).map(x => x.hsn + ' at ' + x.rate + '%' + (x.per ? ' in ' + x.per : '') + ' (notified: ' + x.want.join(' / ') + '%)').join('; ') + (off.length > 8 ? '; and ' + (off.length - 8) + ' more (Show all)' : '') + '. Rates up to 21-09-2025 from Notification 1/2017-CT(Rate) as amended, later ones from 9/2025 and 19/2025-CT(Rate), by heading. An item may sit under a narrower entry or an exemption, and goods named in no schedule were at 18% (Schedule III, serial 453).', action: 'Check the HSN code or the rate charged. A wrong code is corrected in Table 17; a wrong rate means tax short or excess collected.', amt: val, ref: { tg: '9', p: 101 } });
 }
 const _recomputeRT = recompute;
 recompute = function () { const R = _recomputeRT.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (R && C) rateChecks(C, R); } catch (e) { console.error(e); } return R; };
@@ -32549,6 +32569,8 @@ renderChecks = function () {
     box.appendChild(d); d.querySelector('[data-drcgo]').onclick = drcGo; } catch (e) { console.error(e); }
 };
 
+{ const rc = renderChecks; renderChecks = function () { rc.apply(this, arguments); try { const R = APP.R, box = $('chkList'), x = R && R.checks.find(c => c.id === 'rt-hsn'); if (!x || !box || !(R.rateOff || []).length) return; const e = ezOf('rt-hsn'), T = [x.title, e && e[1]].filter(Boolean);
+  const at = [...box.querySelectorAll('.chk, .ez-item')].find(q => T.some(t => q.textContent.includes(t))), row = at && at.querySelector('.row.go'); if (!row) return; const b = document.createElement('button'); b.className = 'sm'; b.id = 'rtAll'; b.textContent = 'Show all ' + R.rateOff.length + ' lines'; b.onclick = rateShow; row.prepend(b); } catch (err) { console.error(err); } }; }
 /* ---------- Next year's GSTR-2B and GSTR-3B (FY+1): this year's bills for 8C / 8H1 / 13 ----------
    Tally data is kept per year, so next year's claims come from the portal. Documents dated on or before 31 March of
    the year are offered; nothing is ticked by the tool. Credit of the year can be taken only in a GSTR-3B filed by
