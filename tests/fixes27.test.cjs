@@ -47,3 +47,21 @@ test('2: the DRC-03 list keeps the typed reversal even when credit above the bil
   const L = plain(p.run('(() => { APP.R.overBills = { igst: 0, cgst: 300, sgst: 300, cess: 0 }; return GE2.drcList(APP.R); })()')).map(x => [x.what.slice(0, 14), x.head, x.amt]);
   assert.deepEqual(L.filter(x => x[1] === 'Central'), [['Reversal added', 'Central', 700], ['Credit in GSTR', 'Central', 300]]);
 });
+
+/* ---- 3. notified rates: the old rate comes from Notification 1/2017, never from one that had not started ---- */
+const P3 = H.load(), rate = (c, d) => plain(P3.run('rateOn(' + JSON.stringify(c) + ',' + JSON.stringify(d) + ')')), all = r => r ? [...new Set([r.rate].concat(r.cand || []).filter(x => x !== null && x !== undefined))].sort((a, b) => a - b) : null;
+const hsnLine = (hsn, rt, per) => ({ hsn, desc: '', uqc: 'KGS', qty: 1, rate: rt, val: 100000, igst: 0, cgst: rt * 500, sgst: rt * 500, cess: 0, per: per || '' });
+const rateWarn = L => { const p = H.load(); open(p, [g1(), g3(), rec('HSN', 'h.xlsx', { kind: 'HSN', via: '', head: { from: '1-Apr-2025', to: '31-Mar-2026' }, list: L })]); return plain(p.run('APP.R.checks.filter(c => /notified/.test((c.title || "") + (c.detail || ""))).map(c => c.title + " " + c.detail)')).join(' '); };
+test('3: condensed milk, 040299: 12% is right before 22-09-2025 and wrong after', () => {
+  assert.deepEqual(all(rate('040299', '2025-09-21')), [5, 12]); assert.deepEqual(all(rate('040299', '2025-09-22')), [5]);
+  assert.deepEqual(all(rate('04029920', '2025-09-21')), [12]); assert.deepEqual(all(rate('04029110', '2025-09-21')), [12]); assert.deepEqual(all(rate('0402', '2025-09-21')), [5, 12]);
+  assert.doesNotMatch(rateWarn([hsnLine('040299', 12, 'May-25')]), /040299/); assert.match(rateWarn([hsnLine('040299', 12, 'Dec-25')]), /040299/);
+});
+test('3: a line for the whole year may carry the rate of either period', () => { assert.doesNotMatch(rateWarn([hsnLine('040299', 12), hsnLine('040299', 5)]), /040299/); assert.match(rateWarn([hsnLine('040299', 18)]), /040299/); });
+test('3: no code of the data takes a rate of before 22-09-2025 from a 2025 notification', () => {
+  const bad = plain(P3.run('(() => { const S = new Set(); RATE_IDX.forEach((e, k) => { if (k.length >= 4 && !/^99/.test(k)) { S.add(k); S.add(k.slice(0, 4)); if (k.length >= 6) S.add(k.slice(0, 6)); } }); return [...S].map(k => [k, rateOn(k, "2025-09-21")]).filter(x => x[1] && /2025/.test(x[1].src || "")).map(x => x[0]); })()'));
+  assert.deepEqual(bad, []); assert.match(rate('04029920', '2025-09-21').src, /1\/2017.*Sch(edule)? II.*11\b/);
+});
+test('3: amendments after April 2023 count from their own date', () => {
+  const m = (c, d) => rate(c, d).rate; assert.equal(m('481910', '2025-05-15'), 12); assert.equal(m('481910', '2024-05-15'), 18); assert.equal(m('1703', '2024-05-15'), 5); assert.equal(m('1703', '2023-05-15'), 28); assert.equal(m('94012000', '2025-05-15'), 28);
+});
