@@ -35,7 +35,8 @@ const G = '29AAAAA0000A1Z5', FY = '2025-26', head = { trade: 'MADE UP TRADERS', 
 const amt = (val, cgst, igst) => ({ val: val || 0, igst: igst || 0, cgst: cgst || 0, sgst: cgst || 0, cess: 0 });
 const rec = (kind, name, data, at, more) => Object.assign({ kind, name, path: name, gstin: G, fy: FY, label: kind, note: '', data, _at: at || 0 }, more || {});
 const g1 = (s, at) => rec('G1', 'g1.pdf', { head, s: s || { b2cs: amt(100000, 9000) } }, at);
-const g3 = (v, at) => rec('G3Y', 'g3.pdf', { head, v: v || { '31a': amt(100000, 9000), '4A5': amt(0, 5000) } }, at);
+const add4A = v => { const t = amt(); ['4A1', '4A2', '4A3', '4A4', '4A5'].forEach(k => Object.keys(t).forEach(h => { t[h] += (v[k] || {})[h] || 0; })); return Object.assign({ '4A': t }, v); };
+const g3 = (v, at) => rec('G3Y', 'g3.pdf', { head, v: add4A(v || { '31a': amt(100000, 9000), '4A5': amt(0, 5000) }) }, at);
 const draft = (rows, name, at, more) => rec('G9OT', name || 'draft.xlsx', Object.assign({ kind: 'G9OT', gstin: G, fy: FY, rows, t9: {}, t14: {}, extra15: false, id: JSON.stringify([rows, more || 0]).length + '-' + name }, more || {}), at);
 // opens the client in the page as the importer does
 const open = (p, recs) => { p.win.__recs = JSON.parse(JSON.stringify(recs)); return p.run('(() => { const L = __recs, C = buildClient(L, "x"); C._recs = L; loadUser(C); hsnDbRestore(C); nxRestore(C); nxSave(C); APP.clients[C.key] = C; if (!APP.order.includes(C.key)) APP.order.push(C.key); openClient(C.key); return C.key; })()'); };

@@ -20,3 +20,30 @@ test('1: the same rule for the other files that can be loaded twice', () => {
   see('TANN', 'TANN'); see('G9', 'PREV9', '2024-25'); see('G9C', 'PREV9C', '2024-25'); see('J9C', 'J9C', '2024-25'); see('SLED', 'SLED'); see('HSNIN', 'HSNIN'); see('BOOKS', 'BOOKS'); see('TAR', 'TAR'); see('G9', 'G9');
   [[1, 2], [2, 1]].forEach(o => { const p = H.load(); open(p, [g1()].concat(o.map(t => Object.assign(g3({ '31a': amt(t, t) }, t), { name: t + '.pdf' })))); assert.equal(p.run('APP.R.S.G3.v["31a"].val'), 2); });
 });
+
+/* ---- 2. a reversal typed in Table 7 is payable, not lapsed ---- */
+const L7 = 'total input tax credit after reversal & ineligible input tax credit';
+const tally = (igst, cgst, sgst, at) => rec('TANN', 'tally.json', { head: { from: '1-Apr-2025', to: '31-Mar-2026' }, L: { [L7]: { val: 0, igst, cgst, sgst: sgst === undefined ? cgst : sgst, cess: 0 } }, gstins: [] }, at || 1);
+const set7 = (p, adj) => { p.win.__a = JSON.stringify(adj); p.run('(() => { const C = APP.clients[APP.cur]; Object.assign(C.adj, JSON.parse(__a)); C.today = "2026-12-27"; changed("g9"); })()'); };
+const chk = (p, id) => plain(p.run('APP.R.checks.find(c => c.id === ' + JSON.stringify(id) + ') || null'));
+const say = c => c ? [c.title, c.detail, c.action].join(' ') : '';
+const two = (books, v3) => { const p = H.load(); open(p, [g1(), g3(v3), tally(...books)]); return p; };
+test('2: books and GSTR-3B equal, then 7C typed: nothing is called lapsed, the reversal has its own line', () => {
+  const p = two([0, 5000]); assert.equal(chk(p, 'b-itc'), null); set7(p, { '7C': { cgst: 700, sgst: 700 } });
+  assert.equal(chk(p, 'b-itc'), null); const t = say(chk(p, 'b-7t')); assert.match(t, /Reversal in Table 7 not yet entered in Tally: ₹1,400\.00/); assert.match(t, /Pass the entry in Tally/); assert.match(t, /DRC-03/); assert.doesNotMatch(t, /lapsed/);
+});
+test('2: a real gap and a 7C entry: both shown, each with its own amount', () => {
+  const p = two([0, 5600]); set7(p, { '7C': { cgst: 700, sgst: 700 } });
+  assert.equal(chk(p, 'b-itc').amt, 1200); assert.match(say(chk(p, 'b-itc')), /lapsed/); assert.match(say(chk(p, 'b-7t')), /₹1,400\.00/);
+});
+test('2: a reversal already entered in Tally is not asked for again', () => {
+  const p = two([0, 4300]); assert.ok(chk(p, 'b-itc')); set7(p, { '7C': { cgst: 700, sgst: 700 } }); assert.equal(chk(p, 'b-itc'), null); assert.equal(chk(p, 'b-7t'), null);
+});
+test('2: tax heads are not netted against each other', () => {
+  const p = two([0, 6000, 4000]); const t = say(chk(p, 'b-itc')); assert.match(t, /CGST ₹1,000\.00/); assert.match(t, /SGST −₹1,000\.00/); assert.equal(chk(p, "b-itc").amt, 2000); assert.match(t, /lapsed/); assert.match(t, /More credit taken in GSTR-3B/);
+});
+test('2: the DRC-03 list keeps the typed reversal even when credit above the bills is also found', () => {
+  const p = two([0, 5000]); set7(p, { '7C': { cgst: 700, sgst: 700 } });
+  const L = plain(p.run('(() => { APP.R.overBills = { igst: 0, cgst: 300, sgst: 300, cess: 0 }; return GE2.drcList(APP.R); })()')).map(x => [x.what.slice(0, 14), x.head, x.amt]);
+  assert.deepEqual(L.filter(x => x[1] === 'Central'), [['Reversal added', 'Central', 700], ['Credit in GSTR', 'Central', 300]]);
+});
