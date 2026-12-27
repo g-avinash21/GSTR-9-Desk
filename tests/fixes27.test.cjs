@@ -79,3 +79,23 @@ test('4: Table 10 filled and seven GSTR-3Bs loaded: neither is said to be missin
 test('4: only the months that are missing are asked for', () => {
   const t = words4(books4({}, ['April', 'May'])); assert.match(t, /GSTR-3B[^.]*June to October/); assert.match(t, /8C, 10, 11 and 13/);
 });
+
+/* ---- 5. interest in the DRC-03 list: decided line by line, never added by itself ---- */
+const P5 = () => { const p = two([0, 5000]); set7(p, { '7C': { cgst: 1000, sgst: 700 } }); return p; }, W5 = 'Reversal added in Table 7, not made in GSTR-3B';
+const int5 = (p, o) => { p.win.__i = JSON.stringify(o); return plain(p.run('(() => { const C = APP.clients[APP.cur]; C.choices.drcInt = JSON.parse(__i); const I = drcItems(GE2.drcList(APP.R), APP.R.ubm); return I.map(o => Object.assign({ what: o.what }, drcInt(C, o))); })()')).find(x => x.what === W5); };
+test('5: 1,000 at 18% from 01-04-2026 to 31-12-2026 is 275 days and 135.62; the payment date changes it', () => {
+  const p = P5(), a = int5(p, { [W5]: { y: 'yes', from: '2026-04-01', to: '2026-12-31', rate: 18 } });
+  assert.equal(a.days, 275); assert.equal(a.by.cgst, 135.62); assert.equal(a.by.sgst, 94.93); assert.equal(a.total, 230.55);
+  const b = int5(p, { [W5]: { y: 'yes', from: '2026-04-01', to: '2027-01-15', rate: 18 } }); assert.equal(b.days, 290); assert.equal(b.by.cgst, 143.01);
+  assert.match(p.run('drcHtml(APP.R)'), /290 days[\s\S]*143\.01/);
+});
+test('5: not decided at first; no interest on "no", on a missing date or on dates the wrong way round', () => {
+  const p = P5(); assert.match(p.run('drcHtml(APP.R)'), /value="" selected>not decided/); let a = int5(p, {}); assert.equal(a.st, ''); assert.equal(a.total, null);
+  assert.equal(int5(p, { [W5]: { y: 'no' } }).total, 0); a = int5(p, { [W5]: { y: 'yes', from: '2026-04-01', rate: 18 } }); assert.equal(a.total, null); assert.match(a.say, /payment date/);
+  a = int5(p, { [W5]: { y: 'yes', from: '2026-12-31', to: '2026-04-01', rate: 18 } }); assert.equal(a.total, null); assert.match(a.say, /before/);
+});
+test('5: the Excel working carries the same interest', () => {
+  const p = P5(); int5(p, { [W5]: { y: 'yes', from: '2026-04-01', to: '2026-12-31', rate: 18 } });
+  const ws = plain(p.run('(() => { const C = APP.clients[APP.cur], o = drcItems(GE2.drcList(APP.R), APP.R.ubm)[0]; return drcSheet(o, C, xlStyles()); })()')), v = Object.values(ws).filter(c => c && c.v !== undefined).map(c => c.v);
+  assert.ok(v.includes(275)); assert.ok(v.includes(135.62)); assert.ok(v.includes(230.55)); assert.ok(v.includes(1931)); assert.ok(!v.some(x => /fill line|not in this total yet/.test(x))); // 1000 + 136 + 700 + 95
+});
