@@ -40,3 +40,10 @@ test('Auto also takes the Excel files and next year\'s returns kept in the clien
   ['My GSTR-9 draft.xlsx', 'HSN working.xlsx', `GSTR3B_${G}_052026.pdf`, `GSTR3B_${G}_122026.pdf`, `GSTR3B_${G}_052025.pdf`, `GSTR9_${G}_032026.pdf`, 'Tally_AnnualComputation_x.json', 'GSTR-9_Desk_backup.json', 'GSTR-9_working.xlsx', `GSTR9_${G}_032025_1.pdf`, `GSTR9_${G}_032024.pdf`, '~$draft.xlsx', 'GSTR3B_29AAACC1206D1ZJ_052026.pdf', 'letter.pdf'].forEach(n => fs2.writeFileSync(path2.join(d, n), 'x'));
   require('node:assert').deepEqual(folderExtra(d, G, [`GSTR9_${G}_032026.pdf`], '2025-26').sort(), [`GSTR3B_${G}_052025.pdf`, `GSTR3B_${G}_052026.pdf`, `GSTR9_${G}_032025_1.pdf`, 'HSN working.xlsx', 'My GSTR-9 draft.xlsx']); fs2.rmSync(d, { recursive: true });
 });
+
+test('the tool\'s backup replaces the older one in the client\'s year folder, never another GSTIN\'s', () => {
+  const T = '29DDDDD3333D1Z9', T2 = '29EEEEE4444E1Z7', f = 'GSTR-9_Desk_TWIN_STORES_FY2025-26.json', js = (g, n) => JSON.stringify({ app: 'GSTR-9 Desk', gstin: g, fy: '2025-26', n }), go = (g, n, x) => A.saveBackup(Object.assign({ gstin: g, fy: '2025-26', name: 'TWIN STORES', file: f, text: js(g, n) }, x));
+  const a = go(T, 1), b = go(T, 2); assert.equal(a.replaced, false); assert.equal(b.replaced, true); assert.equal(a.folder, path.join(ROOT, 'Twin Stores', 'FY25-26')); assert.deepEqual(fs.readdirSync(a.folder), [f]); assert.equal(JSON.parse(fs.readFileSync(path.join(a.folder, f))).n, 2);
+  const c = go(T2, 3); assert.notEqual(path.join(c.folder, c.file), path.join(a.folder, a.file)); assert.equal(JSON.parse(fs.readFileSync(path.join(a.folder, f))).n, 2);
+  for (const x of [{ file: '../../x.json' }, { file: 'GSTR-9_Desk_/../x_FY2025-26.json' }, { file: 'run.bat' }, { text: '{}' }, { gstin: T2 }, { fy: '../..' }]) assert.throws(() => go(T, 9, x), undefined, JSON.stringify(x));
+});

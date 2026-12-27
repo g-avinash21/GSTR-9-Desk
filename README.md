@@ -47,6 +47,7 @@ Clicking `index.html` in the file list above only shows its source code: GitHub 
 - **Rule 42 for the year** (under Table 7): common credit on input services × exempt share, less what GSTR-3B reversed, with interest from 1 April after the year. Worked out by itself; it goes to 7C and the DRC-03 list only on the button. Own one-page Excel and PDF. Goods, capital goods (Rule 43) and month-wise working are not in it.
 - **Reverse charge beside 4G**: the year's total of each reverse-charge ledger from every voucher (helper 2.3.0), or from Tally's detailed Profit & Loss. A ledger known only by its name is listed to check, not added.
 - **HSN rate check**: *Show all* lists every line with the notified rate and the tax difference; also in the PDF and Excel with Checks.
+- **Amended bills in Table 8A**: the sheet B2BA holds only the change in credit, so it is joined to the first bill and counted once, at the revised tax. Amended credit notes and e-commerce amendments are left out with a check, because the file does not show which sign the portal uses.
 - **Files after Open backup**: Table 8A, GSTR-2B, HSN, accounts, last year's and next year's returns can be added one at a time; what the backup held stays.
 - **Fewer, surer checks**: a finding already explained by your reasons or the books is settled by itself, the same gap is asked once, and *Confirm* records how you know. A confirmed check opens again if its figure changes; a Fix cannot be confirmed.
 - **Corrected HSN file and Copy into your GST software** (Output): load a corrected Table 17 in Excel, save one for your GST software, and copy each figure in the order of the form.
@@ -121,7 +122,7 @@ Put one folder per client inside a year folder and click **Open a year folder**.
 
 ## Privacy
 
-Everything runs inside the HTML file. No data is uploaded; the page loads nothing from the internet. Choices you type are kept in your browser for that GSTIN and year; **Save backup** moves them to another PC. The first time, choose the folder `Downloads\GSTR-9 Desk`; from then on each backup goes to `<client>\FY25-26` there and replaces the older one. The client folder is found by the GSTIN in its file names.
+Everything runs inside the HTML file. No data is uploaded; the page loads nothing from the internet. Choices you type are kept in your browser for that GSTIN and year; **Save backup** moves them to another PC. With the helper open (2.4.0 or later) it goes by itself to `Downloads\GSTR-9 Desk\<client>\FY25-26` and replaces the older one. Without the helper, choose that main folder, or the client's own folder, once.
 
 ## Limits
 

@@ -11,7 +11,7 @@
            node auto.cjs doctor     (checks Tally, Edge and the setup) */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
-const VERSION = '2.3.0'
+const VERSION = '2.4.0'
 // what the page and the helper say to each other. The page asks for a new helper only when this number goes up, not for every
 // small helper change, so the office does not keep downloading it.
 const PROTO = 11;
@@ -150,6 +150,15 @@ function moveInto(src, dir) {
 function copyInto(src, dir) { fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, path.basename(src)); if (!fs.existsSync(t)) fs.copyFileSync(src, t); return t; }
 // up to helper 1.9.9 the files went to <Downloads>\FY25-26\GSTR-9\<client>: still read from there until they are moved in
 const oldYears = () => { try { return fs.readdirSync(DL_DIR).filter(n => /^FY\d{2}-\d{2}$/.test(n) && fs.existsSync(path.join(DL_DIR, n, 'GSTR-9')) || /^FY\d{2}-\d{2}$/.test(n) && fs.existsSync(path.join(DL_DIR, n, 'GSTR-9C'))); } catch (e) { return []; } };
+/* the tool's backup goes into the client's own year folder over the older one; a backup of another GSTIN is never written over */
+function saveBackup(q) {
+  const gstin = String(q.gstin || '').toUpperCase(), fy = String(q.fy || ''); if (!isGstin(gstin) || !/^\d{4}-\d{2}$/.test(fy)) throw new Error('GSTIN or year is missing');
+  let file = String(q.file || ''); if (!/^GSTR-9_Desk_[\p{L}\p{N}_ .-]*_FY\d{4}-\d{2}\.json$/u.test(file)) throw new Error('Not a backup file name');
+  let b; try { b = JSON.parse(q.text); } catch (e) {} if (!b || b.app !== 'GSTR-9 Desk' || b.gstin !== gstin || b.fy !== fy) throw new Error('This is not a backup of ' + gstin);
+  const dir = clientDir(String(q.name || ''), gstin, fy); fs.mkdirSync(dir, { recursive: true }); let to = path.join(dir, file); const old = fs.existsSync(to);
+  if (old) { let g = ''; try { g = JSON.parse(fs.readFileSync(to, 'utf8')).gstin; } catch (e) {} if (g && g !== gstin) to = path.join(dir, file.replace(/\.json$/, '_' + gstin + '.json')); }
+  const replaced = fs.existsSync(to), tmp = to + '.new'; fs.writeFileSync(tmp, q.text); fs.renameSync(tmp, to); return { folder: dir, file: path.basename(to), replaced };
+}
 function clientDir(name, gstin, fy) { learnName(gstin, name, false); markActive(gstin, fy); return dirOf(gstin, fy, name); }
 // the same folder, without making this year the one worked on last
 function dirOf(gstin, fy, name) {
@@ -1244,7 +1253,7 @@ async function handle(req, res) {
     if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ra)) return send(res, 403, { error: 'loopback only' });
     const u = new URL(req.url, 'http://127.0.0.1');
     let body = {};
-    if (req.method === 'POST') { body = await new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > 1e6) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch (e) { r({}); } }); }); }
+    if (req.method === 'POST') { body = await new Promise(r => { let s = ''; req.on('data', c => { s += c; if (s.length > (String(req.url).startsWith('/backup/save') ? 1e8 : 1e6)) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(s || '{}')); } catch (e) { r({}); } }); }); }
     try {
       switch (u.pathname) {
         case '/status': return send(res, 200, { app: 'GSTR-9 Desk Auto', version: VERSION, proto: PROTO, configError: CFG_ERR, job: jobView(), tally: CFG.tally, clientsRoot: CFG.clientsRoot, oldFolders: oldFolders().length, playwright: !!playwright(), edge: !!edgePath() || process.platform !== 'win32' });
@@ -1259,6 +1268,7 @@ async function handle(req, res) {
             c.tallyName = cleanCo(c.label || c.name); c.label = nice ? nice + (now ? ' · open in Tally now' : '') : 'The company open in Tally now'; });
           return send(res, 200, { companies: cos });
         }
+        case '/backup/save': try { return send(res, 200, saveBackup(body || {})); } catch (e) { return send(res, 400, { error: e.message }); }
         case '/clients/name': learnName(body && body.gstin, body && body.name, true); if (body && body.gstin && body.fy) markActive(body.gstin, String(body.fy)); try { sortDownloads(); } catch (e) {} return send(res, 200, { ok: true, folder: body && isGstin(String(body.gstin || '').toUpperCase()) && /^\d{4}-\d{2}$/.test(body.fy || '') ? dirOf(body.gstin, String(body.fy)) : '' });
         case '/tally/sync': {
           if (req.method === 'GET') return send(res, 200, { running: SYNC.running, stage: SYNC.stage, detail: SYNC.detail, step: SYNC.step, steps: SYNC.steps, secs: SYNC.since ? Math.round((Date.now() - SYNC.since) / 1000) : 0, stageSecs: SYNC.at ? Math.round((Date.now() - SYNC.at) / 1000) : 0, result: SYNC.running ? null : SYNC.result, error: SYNC.running ? '' : SYNC.error });
@@ -1441,4 +1451,4 @@ else if (cmd === 'doctor') doctor().then(r => { console.log(JSON.stringify(r, nu
 else if (cmd === 'serve') serve();
 else if (cmd === 'fetch') fetchAll().then(() => process.exit(0));
 else if (cmd !== 'none') console.log('Usage: node auto.cjs serve | doctor | datecheck 20250410');
-module.exports = { amt, masters, gstOf, handle, refuse, makeKey, okClick, problems, returnYearsOf, folderName, portalHave, cleanCo, tallyPost, tallyBooks, tallySalesLedgers, tallyExpenseLedgers, tallyLedgerSetup, SYNC, CFG, tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, folderExtra, tidyOld, oldFolders, setRoot, learnName, ownFolder };
+module.exports = { saveBackup, amt, masters, gstOf, handle, refuse, makeKey, okClick, problems, returnYearsOf, folderName, portalHave, cleanCo, tallyPost, tallyBooks, tallySalesLedgers, tallyExpenseLedgers, tallyLedgerSetup, SYNC, CFG, tallySync, tallyCompanies, runPortal, BLOCK, tDate, tPeriod, inPeriod, tdlReport, tdlReportAll, topGroup, tallyVouchers, tallyTieOut, tallyNext, datecheck, portalFile, returnYearOf, markActive, sortDownloads, clientDir, folderExtra, tidyOld, oldFolders, setRoot, learnName, ownFolder };
