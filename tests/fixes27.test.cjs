@@ -65,3 +65,17 @@ test('3: no code of the data takes a rate of before 22-09-2025 from a 2025 notif
 test('3: amendments after April 2023 count from their own date', () => {
   const m = (c, d) => rate(c, d).rate; assert.equal(m('481910', '2025-05-15'), 12); assert.equal(m('481910', '2024-05-15'), 18); assert.equal(m('1703', '2024-05-15'), 5); assert.equal(m('1703', '2023-05-15'), 28); assert.equal(m('94012000', '2025-05-15'), 28);
 });
+
+/* ---- 4. next year's returns: name only what is nil, ask only for what is missing ---- */
+const g3n = m => rec('G3M', 'n' + m + '.pdf', { head: Object.assign({ period: m }, H.head), v: { '31a': amt(1000, 90), '4A5': amt(0, 50), '4A': amt(0, 50) }, arnDate: '2026-0' + (5) + '-20', brk: [] }, 5, { fy: '2026-27' });
+const seven = ['April', 'May', 'June', 'July', 'August', 'September', 'October'];
+const books4 = (adj, months) => { const p = H.load(), T = tally(0, 5000); T.data.vch = { list: [{ d: '2025-05-01', t: 'Sales', L: [] }], bills: [] }; T.data.vchNext = { missing: 1, tried: ['MADE UP 25-26'] };
+  open(p, [g1(), g3(), T].concat(months.map(g3n))); set7(p, adj); return p; };
+const words4 = p => plain(p.run('(() => { const o = []; APP.R.checks.filter(c => /^(b-8c|y-next)$/.test(c.id)).forEach(c => { o.push(c.title, c.detail, c.action); const e = ezOf(c.id); if (e) o.push(e[1], e[2], e[3]); }); return o.join(" "); })()'));
+test('4: Table 10 filled and seven GSTR-3Bs loaded: neither is said to be missing', () => {
+  const p = books4({ 10: amt(1000, 90) }, seven); assert.equal(plain(p.run('(APP.clients[APP.cur].NX3B || []).length')), 7);
+  const t = words4(p); assert.ok(t); assert.doesNotMatch(t, /8C, 10, 11 and 13/); assert.doesNotMatch(t, /\b10,? (11 )?and 13|Tables? 10\b/); assert.doesNotMatch(t, /(Drop|Load|Add)[^.]*GSTR-3B/); assert.match(t, /8C, 11 and 13/); assert.match(t, /GSTR-2B/);
+});
+test('4: only the months that are missing are asked for', () => {
+  const t = words4(books4({}, ['April', 'May'])); assert.match(t, /GSTR-3B[^.]*June to October/); assert.match(t, /8C, 10, 11 and 13/);
+});

@@ -31126,8 +31126,10 @@ recompute = function () {
     const nextBegun = new Date() >= new Date(y + 1, 4, 1), nextDone = new Date() >= new Date(y + 1, 11, 1);
     const coTxt = o => o && o.from ? ' (read from Tally company "' + o.from + '")' : '';
     const how = 'Each request to Tally carries its own dates, so the period chosen on Tally\'s screen does not matter; the books for that period must be in a company that is loaded in Tally. If the client has a separate Tally company for each year, load both years\' companies (F3 / Alt+F3, Select Company), then read again: only the missing part is read, the rest is kept.';
-    if (nextBegun && nx && nx.skipped) R.checks.push({ sev: 'check', id: 'y-next', title: 'Next year\'s April to November was not read from Tally: Tables 8C, 10, 11 and 13 are not filled from the books', detail: 'These tables hold this year\'s purchases and sales booked or corrected in next year up to 30 November. This part of the Tally read is switched off.', action: 'In Auto mode tick "Also read next year\'s April to November" and press Start: only the missing part is read, the rest is kept.', amt: null, ref: { tg: '9', p: 92 }, tab: 'g9' });
-    else if (nextBegun && (!nx || nx.missing)) R.checks.push({ sev: 'check', id: 'y-next', title: 'Next year\'s April to November was not found in Tally: Tables 8C, 10, 11 and 13 are not filled from the books', detail: (nx && nx.tried ? 'Looked in: ' + nx.tried.join(', ') + '. ' : '') + 'These tables hold this year\'s purchases and sales booked or corrected in next year up to 30 November.', action: how, amt: null, ref: { tg: '9', p: 92 }, tab: 'g9' });
+    const left = nxLeft(C, R), nilTxt = left.tables ? ': ' + left.tables + (left.nil.length > 1 ? ' are' : ' is') + ' nil' : '';
+    if (!left.nil.length) { /* nothing is nil: next year's books have nothing left to fill */ }
+    else if (nextBegun && nx && nx.skipped) R.checks.push({ sev: 'check', id: 'y-next', title: 'Next year\'s April to November was not read from Tally' + nilTxt, detail: 'These tables hold this year\'s purchases and sales booked or corrected in next year up to 30 November. This part of the Tally read is switched off.', action: 'In Auto mode tick "Also read next year\'s April to November" and press Start: only the missing part is read, the rest is kept.', amt: null, ref: { tg: '9', p: 92 }, tab: 'g9' });
+    else if (nextBegun && (!nx || nx.missing)) R.checks.push({ sev: 'check', id: 'y-next', title: 'Next year\'s April to November was not found in Tally' + nilTxt, detail: (nx && nx.tried ? 'Looked in: ' + nx.tried.join(', ') + '. ' : '') + 'These tables hold this year\'s purchases and sales booked or corrected in next year up to 30 November.', action: how, amt: null, ref: { tg: '9', p: 92 }, tab: 'g9' });
     else if (nx && !nx.missing && !nx.skipped && !nextDone && nx.months < 8) R.checks.push({ sev: 'info', id: 'y-next-part', title: 'Next year read up to ' + AMD_MON[nx.months] + ' only' + coTxt(nx), detail: 'Credit notes, debit notes and late bills of this year can still be booked until 30 November.', action: 'Read again after November: only the new months are read.', amt: null, ref: { tg: '9', p: 92 }, tab: 'g9' });
     if (pv && pv.missing && T.vch.bills && T.vch.bills.length) R.checks.push({ sev: 'info', id: 'y-prev', title: 'Last year\'s October to March was not found in Tally: Rule 37 is checked only on this year\'s bills', detail: 'Purchase bills of October to March last year reach 180 days this year. ' + (pv.tried ? 'Looked in: ' + pv.tried.join(', ') + '.' : ''), action: how, amt: null, ref: { tg: '9', p: 88 }, tab: 'g9' });
     const f = C.amdnx && C.amdnx.f;
@@ -31742,7 +31744,9 @@ const EZ = [
   ['f-g3m', 'Some months of GSTR-3B are missing.', 'A missing month makes tax paid and credit too low.', 'Add the missing months, or the yearly GSTR-3B summary PDF.'],
   ['i-6a1q', 'It is not known whether last year\'s credit was claimed this year (6A1).', 'From FY 2024-25 the form asks for it separately.', 'Drop last year\'s filed GSTR-9, or type 6A1 from the books.']
 ];
-const ezOf = id => { let best = null; EZ.forEach(e => { if ((String(id) === e[0] || (e[0].endsWith('-') && String(id).startsWith(e[0]))) && (!best || e[0].length > best[0].length)) best = e; }); return best; };
+const ezOf = id => { const e = ezBase(id); if (!e || !/^(b-8c|y-next)$/.test(id)) return e; const C = APP.clients[APP.cur]; if (!C || !APP.R) return e; const W = nxLeft(C, APP.R);
+  return id === 'b-8c' ? [e[0], e[1], e[2], (W.ask ? W.ask + ' Then tick' : 'Tick') + ' the bills you claimed in the card under Table 8. If none was claimed, confirm it here.'] : [e[0], e[1], W.tables + (W.nil.length > 1 ? ' are' : ' is') + ' nil now. They come from next year\'s entries for this year\'s bills.', e[3]]; };
+const ezBase = id => { let best = null; EZ.forEach(e => { if ((String(id) === e[0] || (e[0].endsWith('-') && String(id).startsWith(e[0]))) && (!best || e[0].length > best[0].length)) best = e; }); return best; };
 APP.ez = LS.get('g9:ez', false); // optional, off until turned on
 function ezApply() { document.body.classList.toggle('ez', !!APP.ez); const b = $('ezBtn'); if (b) { b.textContent = APP.ez ? 'Simple view: on' : 'Simple view: off'; b.setAttribute('aria-pressed', APP.ez ? 'true' : 'false'); } }
 function ezToggle() { APP.ez = !APP.ez; LS.set('g9:ez', APP.ez); ezApply(); try { renderAll(); } catch (e) {} }
@@ -32553,13 +32557,23 @@ function nxWire(box) {
   box.querySelectorAll('[data-nxforget]').forEach(b => b.onclick = () => { const C = APP.clients[APP.cur]; if (!confirm('Forget next year\'s GSTR-2B and GSTR-3B for this client and year, and clear the ticks?')) return; nxForget(C); notify('Next year\'s files forgotten; ticks cleared.', 5000); changed('g9'); });
 }
 // b-8c: once next year's GSTR-2B is loaded, do not ask for it again; say what was loaded and what is left (verify_it D5)
+/* what next year's returns still leave open: the tables that are nil, and the files not yet loaded */
+function nxLeft(C, R) {
+  const rows = (R && R.rows) || {}, nil = ['8C', '10', '11', '13'].filter(k => !['val', 'igst', 'cgst', 'sgst', 'cess'].some(h => +((rows[k] || {})[h]) || 0));
+  const seven = [0, 1, 2, 3, 4, 5, 6], b = new Set((C.NX2B || []).filter(m => !m.a).map(m => MONTHS.indexOf(m.period))), g = new Set(); (C.NX3B || []).forEach(x => nx3Months(x.period).forEach(i => g.add(i)));
+  const list = a => { const run = []; a.forEach(i => { const l = run[run.length - 1]; if (l && l[1] === i - 1) l[1] = i; else run.push([i, i]); }); return run.map(q => q[0] === q[1] ? MONTHS[q[0]] : MONTHS[q[0]] + ' to ' + MONTHS[q[1]]).join(', '); };
+  const m2 = seven.filter(i => !b.has(i)), m3 = seven.filter(i => !g.has(i)), y = +String(C.fy || '').slice(0, 4) + 1, and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join('');
+  const need = and([m2.length ? 'GSTR-2B (Excel) of ' + list(m2) + ' ' + y : '', m3.length ? 'GSTR-3B of ' + list(m3) + ' ' + y : ''].filter(Boolean));
+  return { nil, tables: nil.length ? 'Table' + (nil.length > 1 ? 's ' : ' ') + and(nil) : '', m2, m3, ask: need ? 'Drop next year\'s ' + need + ' on Files.' : '' };
+}
 const _recomputeNX = recompute;
 recompute = function () {
   const R = _recomputeNX.apply(this, arguments);
   try { const C = APP.clients[APP.cur], x = R && R.checks && R.checks.find(c => c.id === 'b-8c');
-    if (x && C && (C.NX2B || []).length) { const mo = (C.NX2B || []).map(m => m.period).sort((a, b) => MONTHS.indexOf(a) - MONTHS.indexOf(b)), n = nxCands(C).filter(c => c.ok).length;
-      x.title = 'Next year\'s GSTR-2B loaded for ' + mo.join(', ') + ': ' + (n ? n + ' bill' + (n > 1 ? 's' : '') + ' of this year listed, none ticked' : 'no bill dated on or before 31 March');
-      x.action = (n ? 'Tick the bills you claimed in the card under Table 8. ' : '') + (mo.filter(m => MONTHS.indexOf(m) <= 6).length < 7 ? 'Load the other months up to October (GSTR-3B filed by 30 November, section 16(4)), or confirm 8C and 13 are nil.' : 'All months up to October are loaded: if nothing was claimed, 8C and 13 are nil.'); } } catch (e) { console.error(e); }
+    if (x && C) { const W = nxLeft(C, R), n = nxCands(C).filter(c => c.ok).length, mo = (C.NX2B || []).map(m => m.period).sort((a, b) => MONTHS.indexOf(a) - MONTHS.indexOf(b));
+      if (mo.length) { x.title = 'Next year\'s GSTR-2B loaded for ' + mo.join(', ') + ': ' + (n ? n + ' bill' + (n > 1 ? 's' : '') + ' of this year listed, none ticked' : 'no bill dated on or before 31 March');
+        x.action = (n ? 'Tick the bills you claimed in the card under Table 8. ' : '') + (W.ask ? W.ask + ' Or confirm 8C and 13 are nil.' : 'All months up to October are loaded: if nothing was claimed, 8C and 13 are nil.'); }
+      else x.action = W.ask + ' Then tick this year\'s bills in the card under Table 8. Or type them in Table 8C and Table 13.'; } } catch (e) { console.error(e); }
   return R;
 };
 const _renderG9NX = renderG9;
@@ -33707,7 +33721,7 @@ function settleChecks(C, R) {
     const b = at('b-itc'), c = at('c-12f'); if (b && c && Math.abs(Math.abs(+b.amt || 0) - Math.abs(R.c9.t12.F)) <= 1) { c.detail += ' The ITC in the books differs from the return by this same amount.'; drop('b-itc'); }
   }
   // next year's returns: one question, not two
-  { const a = at('b-8c'), y = at('y-next'); if (a && y) { a.detail += ' Next year\'s Tally books were not read either, so Tables 8C, 10, 11 and 13 stay nil.'; a.action += ' If nothing of this year was claimed or corrected later, confirm it here.'; drop('y-next'); } }
+  { const a = at('b-8c'), y = at('y-next'); if (a && y) { a.detail += ' Next year\'s Tally books were not read either. ' + nxLeft(C, R).tables + ' are nil now.'; a.action += ' If nothing of this year was claimed or corrected later, confirm it here.'; drop('y-next'); } }
   // 6B as inputs: settled when the purchase bills carry the credit and none is posted to a fixed asset
   { const x = at('i-6b'); if (x) { const p = purchaseSides(C), hs = ['igst', 'cgst', 'sgst', 'cess'], six = ['6B_i', '6B_c', '6B_s'].reduce((t, k) => t + hs.reduce((a, h) => a + (+((R.rows[k] || {})[h]) || 0), 0), 0);
     if (p && six > 0) {
@@ -34077,7 +34091,7 @@ function nxsHtml(C) {
   if (C.G3 && C.G3.gsw) { const T = C.t9adj || {}, no = ['9A', '9B', '9C', '9D'].filter(k => { const o = (R.t9 || {})[k]; return o && o.payable > 0 && !['cash', 'igst', 'cgst', 'sgst', 'cess'].some(h => +((T[k] || {})[h])); });
     if (no.length) { R.checks = R.checks.filter(c => !no.some(k => c.id === 't9-' + k)); R.checks.push({ tab: 2, sev: 'fix', id: 't9-gsw', title: 'Table 9: how the tax was paid is not known yet', detail: 'The GST software\'s report gives the tax payable, not the part paid in cash and the part from credit, nor interest and late fee.', action: 'Load the yearly GSTR-3B summary (PDF) from the portal: GSTR-9, Prepare online, Download GSTR-3B summary. Or open each row of Table 9 and type what was paid.', ref: { tg: '9', p: 89 } }); } }
   if (C.GSW && (C.GSW.rc || []).length) { const q = R.checks.find(c => c.id === 'r-itc'); if (q) q.detail += ' Month: ' + C.GSW.rc.join('. ') + '.'; }
-  const x = R.checks.find(c => c.id === 'b-8c'); if (x && (C.NX2B || []).length && C.NX2B.every(m => m.a)) { x.title = x.title.replace('GSTR-2B loaded', 'GSTR-2A read from the GST software'); x.action = x.action.replace('Load the other months', 'Load GSTR-2B of the other months'); }
+  const x = R.checks.find(c => c.id === 'b-8c'); if (x && (C.NX2B || []).length && C.NX2B.every(m => m.a)) { x.title = x.title.replace('GSTR-2B loaded', 'GSTR-2A read from the GST software'); }
   const t = (C.choices || {}).nxs || {}, open = ((C.NXW || {}).docs || []).filter(d => d.can && !d.late && !t[d.key]); if (open.length && !nxsTyped(C).length) R.checks.push({ tab: 2, sev: 'check', id: 'nx-sales', title: open.length + ' sales document' + (open.length > 1 ? 's' : '') + ' in next year\'s GSTR-1 may belong to this year', detail: open.map(d => d.t + ' ' + d.no + ' (' + d.m + ' return), value ₹' + fmt(d.o.val) + ', tax ₹' + fmt(YRGSW_H.reduce((s, h) => s + d.o[h], 0)) + '. ' + d.why).join('; ') + '.', action: 'GSTR-9 tab, card under Tables 10 to 13: tick the ones of this year.', amt: null, ref: null });
   } catch (e) { console.error(e); } return R; }; }
 
