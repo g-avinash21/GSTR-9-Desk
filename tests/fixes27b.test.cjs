@@ -72,7 +72,7 @@ test('b5: without Checks: no heading, no finding, no count, no page break; every
   assert.ok(A.includes('Checks')); assert.ok(titles.length > 3); assert.ok(titles.every(t => A.includes(t))); assert.ok(!B.includes('Checks')); assert.ok(!titles.some(t => B.includes(t))); assert.ok(!B.some(t => /to fix|nothing to fix|to check/i.test(t)));
   assert.ok(a.content.some(x => x.pageBreak)); assert.ok(!b.content.some(x => x.pageBreak));
   const own = t => /^(Checks|HSN lines at a rate|Reverse-charge ledgers)/.test(t); assert.ok(A.some(t => /^HSN lines at a rate/.test(t))); assert.ok(!B.some(own));
-  const tab = d => d.content.filter(x => x.stack && x.stack[1] && x.stack[1].table && !own(x.stack[0].text)).map(x => JSON.stringify(x)); assert.deepEqual(tab(b), tab(a)); assert.ok(B.some(t => /^DRC-03/.test(t))); assert.ok(B.some(t => /Reversal added in Table 7/.test(t)));
+  const tab = d => d.content.filter(x => x.stack && x.stack[1] && x.stack[1].table && !own(x.stack[0].text)).map(x => { x.stack[1].table.body = x.stack[1].table.body.filter(q => q[0].text !== 'How many points are open?'); return JSON.stringify(x); }); assert.ok(!B.includes('How many points are open?')); assert.deepEqual(tab(b), tab(a)); assert.ok(B.some(t => /^DRC-03/.test(t))); assert.ok(B.some(t => /Reversal added in Table 7/.test(t)));
 });
 test('b5: the last choice is kept on this PC, ticked the first time; the printed paper follows it', () => {
   const p = p28(); assert.equal(p.run('pdfChecks()'), true); p.run('pdfChecks(false)'); assert.equal(p.run('pdfChecks()'), false); const q = H.load(p.store); assert.equal(q.run('pdfChecks()'), false);
@@ -123,7 +123,9 @@ test('b2: Excel and PDF working carry the same figures, on one sheet, in whole r
 });
 test('b5, b2, b4: the Excel follows the same choice, and carries Rule 42, the rate lines and the reverse-charge ledgers', async () => {
   const list = J(p28(), 'return ' + cur + '.HSN.list'), p = p42(undefined, [rec('HSN', 'h.xlsx', { kind: 'HSN', via: '', head: { from: '1-Apr-2025', to: '31-Mar-2026' }, list }), rec('TANN', 't.json', { head: { from: '1-Apr-2025', to: '31-Mar-2026' }, L: {}, gstins: [G], exp: [{ name: 'Shop Rent RCM', amount: 100000 }], vch: { list: [buy('A1', 90)], bills: [], ledgers: { list: RL } } }, 1)]);
-  const names = async inc => { p.run('download = (n, b) => { window.__x = b; }; exportExcel("notes", ' + inc + ')'); p.win.__b = new Uint8Array(await p.win.__x.arrayBuffer()); return J(p, 'const w = XLSX.read(__b, { type: "array" }); return [w.SheetNames, XLSX.utils.sheet_to_csv(w.Sheets.Summary)]'); };
-  let [N, S] = await names(true); ['Checks', 'Rule 42', 'HSN rates', 'Reverse charge'].forEach(x => assert.ok(N.includes(x), x)); assert.match(S, /To fix/);
-  [N, S] = await names(false); ['Checks', 'HSN rates', 'Reverse charge'].forEach(x => assert.ok(!N.includes(x), x)); assert.ok(N.includes('Rule 42')); assert.doesNotMatch(S, /To fix/);
+  const names = async inc => { p.run('download = (n, b) => { window.__x = b; }; exportExcel(' + inc + ')'); p.win.__b = new Uint8Array(await p.win.__x.arrayBuffer()); return J(p, 'const w = XLSX.read(__b, { type: "array" }); return [w.SheetNames, XLSX.utils.sheet_to_csv(w.Sheets.Summary)]'); };
+  assert.equal(p.run('typeof excelMenu + typeof swExcel + typeof swPdf'), 'undefinedundefinedundefined'); // one paper, two buttons
+  let [N, S] = await names(true); ['In one look', 'Checks', 'Rule 42', 'HSN rates', 'Reverse charge'].forEach(x => assert.ok(N.includes(x), x)); assert.match(S, /To fix/);
+  [N, S] = await names(false); ['Checks', 'HSN rates', 'Reverse charge'].forEach(x => assert.ok(!N.includes(x), x)); assert.ok(N.includes('Rule 42') && N.includes('In one look')); assert.doesNotMatch(S, /To fix/);
 });
+test('b2: exempt sales in the books while Table 5 is nil: the card says so', () => { const p = p42(0, [], { '31c': amt(50000) }); J(p, 'const C = ' + cur + '; C.adj["5D"] = { val: -APP.R.rows["5D"].val }; changed("g9");'); assert.equal(r42(p).state, 'none'); assert.match(p.run('r42Html(' + cur + ', APP.R)'), /But GSTR-3B 3\.1\(c\) and \(e\) show ₹50,000/); });

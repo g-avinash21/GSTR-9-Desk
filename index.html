@@ -1520,7 +1520,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
           <button id="btnUndo" class="ghost" disabled title="Undo the last change (Ctrl+Z)"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo<kbd>Ctrl Z</kbd></button>
           <button id="btnOpen" class="sec"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open backup</button>
           <button id="btnSave" class="sec" disabled><svg class="bi bi-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19,21H5c-1.1,0-2-.9-2-2V5c0-1.1.9-2,2-2h11l5,5v11c0,1.1-.9,2-2,2Z"/><path d="M7 3L7 8L15 8"/><path d="M17 20L17 13L7 13L7 20"/></svg>Save Backup</button>
-          <button id="btnExcel" class="sec" disabled aria-haspopup="menu"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Export Excel<span class="caret" aria-hidden="true">▾</span></button>
+          <button id="btnExcel" class="sec" disabled><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Export Excel<span class="caret" aria-hidden="true">▾</span></button>
           <button id="btnPrint" class="p" disabled title="Save the working paper as a PDF file. Ctrl+P prints it."><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9.5 15.5L12 18l2.5-2.5"/></svg>Save as PDF</button>
           <input type="file" id="backupFile" accept=".json" class="hide">
         </div>
@@ -1627,10 +1627,9 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
       <div class="card">
         <div class="card-title">Take it out</div>
         <div class="out-grid">
-          <div class="out-i"><b>Excel working <span class="ob ob-r">Review</span></b><span>Every figure is a formula over the source figures, so a reviewer can click any cell and see how it came out. Navy and indigo headings, A4 print settings.</span><button id="btnExcel2" aria-haspopup="menu">Export Excel ▾</button></div>
+          <div class="out-i"><b>Working paper <span class="ob ob-r">Review · A4</span></b><span>The year in one look, every table, Rule 42, the DRC-03 list and sign-off lines. The Excel has live formulas. Both ask one thing: with your Checks, or without them for a client or the senior. Ctrl+P prints the same paper.</span><div class="row"><button id="btnPrint2" class="p">Save as PDF</button><button id="btnExcel2">Save as Excel</button></div></div>
           <div class="out-i"><b>GSTR-9C upload file <span class="ob ob-p">Portal upload</span></b><span>JSON in the format of the GSTN GSTR-9C Offline Utility (v2.9, FY 2024-25 onwards). On the portal: Annual Return &gt; GSTR-9C tile &gt; PREPARE OFFLINE &gt; Upload. To look at it first, open it in the GSTN utility.</span><button id="btnJson9c">Download GSTR-9C JSON</button></div>
           <div class="out-i"><b>GSTR-9 file for the GSTN offline tool <span class="ob ob-p">Portal upload</span></b><span>Saves typing on the portal. In the free GSTR-9 Offline Tool (v2.2): Open downloaded GSTR-9 JSON file &gt; choose this file &gt; Validate sheets &gt; Generate JSON file to upload. Then GSTR-9 tile &gt; PREPARE OFFLINE &gt; Upload. Check the tool's sheets before you upload; 6A, 8A and 9 are taken from the portal anyway.</span><button id="btnJson9">Download GSTR-9 JSON</button></div>
-          <div class="out-i"><b>Working paper <span class="ob ob-r">Review · A4</span></b><span>A4, black on white: GSTR-9 tables, GSTR-9C, the DRC-03 list and sign-off lines; the checks if you want them. To print it instead, press Ctrl+P.</span><button id="btnPrint2">Save as PDF</button></div>
         </div>
       </div>
       <details class="card adv" id="outAdv"><summary>Advanced <span class="hint">sign-off seal, Tally add-on, diagnostic file</span></summary>
@@ -28443,9 +28442,9 @@ Sheet.prototype.done = function (cols) { this.ws['!ref'] = XLSX.utils.encode_ran
 // mode 'notes': the full working with a plain-English note and ICAI page on every row, for you.
 // mode 'share': a clean copy for a client, partner or reviewer: no internal checks or tool notes.
 // Both keep live formulas: every GSTR-9 / 9C figure is worked out in the sheet from the Sources and Adjustments sheets.
-function exportExcel(mode, inc) {
-  mode = mode === 'share' ? 'share' : 'notes';
-  const share = mode === 'share', chk = !share && inc !== false; // chk: the Checks and the lists behind them
+// with Checks: for the office, every row explained; without: clean, to give to a client or a reviewer. The formulas are the same
+function exportExcel(inc) {
+  const chk = inc !== false, share = !chk;
   const R = APP.R, C = APP.clients[APP.cur];
   if (!R) { notify('Load a client first.'); return; }
   if (typeof guardExport === 'function' && !guardExport('The Excel file')) return;
@@ -28606,7 +28605,7 @@ function exportExcel(mode, inc) {
 
   // DRC-03: tax GSTR-9 cannot settle (working copy only)
   let dr = null;
-  if (!share) {
+  if (chk || GE2.drcList(R).length) {
     dr = new Sheet(); head(dr, 1, 'DRC-03 · tax to pay before filing GSTR-9');
     const L = GE2.drcList(R);
     hdr(dr, 4, ['What', 'Found in', 'Head', 'Amount (₹)', 'Pay only if', 'Interest', 'Pay from']); r = 5;
@@ -28640,13 +28639,14 @@ function exportExcel(mode, inc) {
      ['Live formulas', 'Every GSTR-9 cell = its figures on the Sources sheet + the lines for that row on the Adjustments sheet (SUMIF). Change a blue figure and everything after it moves.'],
      ['GSTR-9 sheet', 'Column I says how each row is worked out; column J says what the row is for, with the ICAI Technical Guide page (4th edition, November 2026).'],
      ['GSTR-9C sheet', 'Table 5 carries a note on each adjustment (column D). Table 5Q and the Table 7 / 9 / 12 links pull from the GSTR-9 sheet.'],
-     ...(!chk ? [] : [['Checks sheet', 'Fix = wrong or missing until settled. Check = the tool assumed something only you can confirm. Info = for the file.']]),
+     ['Checks sheet', 'Fix = wrong or missing until settled. Check = the tool assumed something only you can confirm. Info = for the file.'],
      ['HSN sheet', C.HSN ? 'Table 17 from the HSN summary on file.' : 'Table 17 drafted from rate-wise turnover (books without stock items): confirm every code.'],
      ['DRC-03 sheet', 'Tax that GSTR-9 cannot settle, by head, with the condition under which it is payable. Interest is not worked out (the month of each item is not in the files).'],
      ['Rules used sheet', 'Each threshold, date and rate the tool applied, with its notification and the years it is set for.'],
-     ['To share', 'For a client, partner or reviewer use Export Excel > To share: same formulas, without these notes and the internal checks.']].forEach(([a, b], i) => { rm.v('A' + (4 + i), a, st.txtB); rm.v('B' + (4 + i), b, st.txt); });
+     ['To give away', 'For a client, partner or reviewer untick Include Checks when saving: same formulas, without these notes and the checks.']].forEach(([a, b], i) => { rm.v('A' + (4 + i), a, st.txtB); rm.v('B' + (4 + i), b, st.txt); });
   }
   const sheets = [['Summary', s.done([34, 44, 22, 14, 14, 14, 14, 14, 14])], ['GSTR-9', g.done([7, 9, 58, 17, 15, 15, 15, 12, 44].concat(share ? [15, 15] : [70, 15]))], ['GSTR-9C', c.done([16, 52, 18, share ? 16 : 60, 16, 16, 12])]];
+  { const L = oneLook(R, C, chk); if (L.length) sheets.unshift(['In one look', swSheet(C, st, 'The year in one look', L)]); }
   { const W = C && why8D(C, R); if (W && !W.need && W.any) sheets.push(['Why 8D', why8Sheet(W, C, st)]); }
   if (hs) sheets.push(['HSN', hs.done([11, 30, 12, 12, 8, 17, 15, 15, 15, 12])]);
   if (chk) sheets.push(['Checks', k.done([8, 44, 52, 56, 16, 18])]);
@@ -28670,9 +28670,9 @@ function exportExcel(mode, inc) {
   if (rm) sheets.push(['Read me', rm.done([18, 120])]);
   sheets.forEach(([n, ws]) => X.utils.book_append_sheet(wb, ws, n));
   let out = X.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
-  out = xlsxSheetViews(out, sheets.map(x => x[0]), { Summary: { tab: 1 }, 'GSTR-9': { freezeRow: 4, landscape: 1 }, 'GSTR-9C': { freezeRow: 5 }, Checks: { freezeRow: 4, landscape: 1 }, Sources: { freezeRow: 5, landscape: 1 }, Adjustments: { freezeRow: 5, landscape: 1 }, HSN: { freezeRow: 4, landscape: 1 } });
-  download('GSTR-9_' + safeName(C.name) + '_FY' + (C.fy || '') + (share ? '_to-share' : '_with-notes') + '.xlsx', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  notify(share ? 'Excel to share downloaded (live formulas, no internal notes).' : 'Excel working with notes downloaded' + (chk ? '.' : ', without Checks.'));
+  out = xlsxSheetViews(out, sheets.map(x => x[0]), { 'In one look': { landscape: 1, tab: 1 }, Summary: {}, 'GSTR-9': { freezeRow: 4, landscape: 1 }, 'GSTR-9C': { freezeRow: 5 }, Checks: { freezeRow: 4, landscape: 1 }, Sources: { freezeRow: 5, landscape: 1 }, Adjustments: { freezeRow: 5, landscape: 1 }, HSN: { freezeRow: 4, landscape: 1 } });
+  download('GSTR-9_' + safeName(C.name) + '_FY' + (C.fy || '') + (chk ? '_with-checks' : '') + '.xlsx', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  notify('Excel saved in your Downloads' + (chk ? '.' : ', without Checks.'));
 }
 function xlsxSheetViews(bytes, names, views) {
   try {
@@ -28849,7 +28849,7 @@ function init() {
   IDB.get('last').then(s => { if (s && s.h) $('btnRescan').classList.remove('hide'); });
   $('lnkTemplate').onclick = e => { e.preventDefault(); downloadTemplate(); };
   $('btnYearExcel').onclick = () => busyRun('Building', ['each client', 'turnover', 'tax paid', 'checks'], exportYear);
-  ['btnExcel', 'btnExcel2'].forEach(i => $(i).onclick = e => excelMenu(e.currentTarget));
+  ['btnExcel', 'btnExcel2'].forEach(i => $(i).onclick = saveExcel);
   ['btnPrint', 'btnPrint2'].forEach(i => $(i).onclick = () => printReport());
   $('btnSave').onclick = saveBackup;
   $('btnJson9c').onclick = downloadJson9c;
@@ -28862,20 +28862,8 @@ function init() {
 }
 document.addEventListener('DOMContentLoaded', init);
 
-/* Export Excel: a small menu with the two copies */
-function excelMenu(btn) {
-  let m = $('xlMenu');
-  if (m && !m.classList.contains('hide') && m._for === btn) { m.classList.add('hide'); return; }
-  if (!m) { m = document.createElement('div'); m.id = 'xlMenu'; m.className = 'xl-menu hide'; m.setAttribute('role', 'menu'); document.body.appendChild(m);
-    document.addEventListener('click', e => { if (!m.contains(e.target) && e.target !== m._for && !(m._for && m._for.contains(e.target))) m.classList.add('hide'); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') m.classList.add('hide'); }); }
-  m.innerHTML = '<button role="menuitem" data-x="notes"><b>With notes</b><span>For you: every row explained, ICAI pages, checks, read-me</span></button>' +
-    '<button role="menuitem" data-x="share"><b>To share</b><span>For a client or reviewer: clean, same live formulas</span></button>';
-  m.querySelectorAll('button').forEach(b => b.onclick = () => { m.classList.add('hide'); const x = b.dataset.x, go = inc => busyRun('Building', ['tables', 'live formulas', 'HSN summary', 'totals'], () => exportExcel(x, inc)); if (x === 'share') go(false); else paperAsk(go, 'Save as Excel'); });
-  const r = btn.getBoundingClientRect();
-  m.style.top = (r.bottom + window.scrollY + 6) + 'px'; m.style.left = Math.max(8, r.left + window.scrollX) + 'px';
-  m._for = btn; m.classList.remove('hide'); m.querySelector('button').focus();
-}
+/* Save as Excel: one button; the box asks whether the Checks go in */
+function saveExcel() { paperAsk(inc => busyRun('Building', ['tables', 'live formulas', 'HSN summary', 'totals'], () => exportExcel(inc)), 'Save as Excel'); }
 
 /* optional Tally add-on: the same reading instructions the helper sends, as a file to load in TallyPrime */
 (function () { const b = $('btnTdl'); if (!b) return; b.onclick = () => { let t = ''; try { t = JSON.parse($('tdlSrc').textContent); } catch (e) {} if (!t) { notify('The add-on is not inside this copy of the page.'); return; } download('GSTR9-Desk.tdl', new Blob([t.replace(/\n/g, '\r\n')], { type: 'text/plain' })); notify('GSTR9-Desk.tdl downloaded. Load it in TallyPrime: F1 Help > TDLs & Add-ons.'); }; })();
@@ -30991,7 +30979,7 @@ function bkHomeworkCompare(C, R) {
 function bkHomeworkChecks(C, R) {
   { const bad = {}; bkVouchers(C).forEach(v => (v.led || []).forEach(e => { if (/current assets|current liabilities|loans/.test(bkGrp(e)) && !/duties|sundry|bank|cash/.test(bkGrp(e)) && !BK_HEAD[String(e.h || '').toLowerCase()] && /\b(igst|cgst|sgst|utgst)\b/i.test(e.n || '')) bad[e.n] = R2((bad[e.n] || 0) + Math.abs(+e.a || 0)); }));
     const k = Object.keys(bad); if (k.length) R.checks.push({ tab: 'files', sev: 'fix', id: 'hw-led', title: 'GST ledgers outside Duties & Taxes in Tally: ' + k.slice(0, 4).join(', '), detail: 'Tally does not treat them as GST, so bills using them look like exempt sales or purchases without credit in the books figures. ' + k.slice(0, 6).map(n => n + ' ₹' + fmt(bad[n])).join(', ') + '.', action: 'In Tally put these ledgers under Duties & Taxes with the right tax type, then read Tally again. Until then do not rely on the books figures.', amt: null }); }
-  const X = bkHomeworkCompare(C, R); if (!X) return; R.hwRc = X.H.rc;
+  const X = bkHomeworkCompare(C, R); if (!X) return; R.hwRc = X.H.rc; R.hwEx = X.items[5][1];
   const [, cap, cap9] = X.items[1], [, blk, blk9] = X.items[3], [, rcm, rcm9] = X.items[4], [, ex, ex9] = X.items[5], [, ng, ng9] = X.items[6];
   const far = (a, b) => Math.abs(a - b) > Math.max(1000, Math.abs(a) * 0.001);
   if (cap > 1000 && cap9 < 1) R.checks.push({ tab: 2, sev: 'check', id: 'hw-cap', title: 'The books show ₹' + fmt(cap) + ' of credit on capital goods; 6B shows none', detail: 'Read from purchase vouchers posted to Fixed Assets ledgers.', action: 'Split 6B: capital goods are reported separately (ICAI, FY 2025-26).', amt: cap });
@@ -33550,10 +33538,12 @@ function r42Use(C, R) {
   if (R42_H.some(h => a[h])) C.adj['7C'] = a; else delete C.adj['7C']; if (!Object.keys(o).length) delete C.choices.r42; return true;
 }
 const R42_NOTES = W => ['Credit on goods is left out. That is right only when exempt goods are bought without tax. Capital goods are under Rule 43.', 'Zero-rated supplies (exports, SEZ) are in F and not in E. E is before credit notes and amendments (5H to 5K), which are not split into exempt and taxable. 5F should hold no "no supply" items except land and completed buildings (section 17(3)).'];
+// exempt sales that the books or GSTR-3B show while Table 5 is nil: Table 5 has to be right first
+function r42Miss(R) { const b = +R.hwEx || 0, g = +(((R.S && R.S.G3 && R.S.G3.v) || {})['31c'] || {}).val || 0, e = +(((R.S && R.S.G3 && R.S.G3.v) || {})['31e'] || {}).val || 0; return b > 1000 || g + e > 1000 ? '. <b>But ' + (g + e > 1000 ? 'GSTR-3B 3.1(c) and (e) show ₹' + fmt(R2(g + e)) : 'Tally shows exempt or nil-rated sales of ₹' + fmt(b)) + '.</b> Put them right in Tables 5D to 5F first' : ''; }
 function r42Html(C, R) {
   const W = R && R.r42; if (!W || W.why === 'turnover' && W.state === 'none') return ''; const shut = typeof isSealed === 'function' && isSealed(C), hs = r42Heads(W), btn = '<button class="sm p" id="r42Use">Use in Table 7C and DRC-03</button>', oldT = r42Sum(W.add), newT = r42Sum(W.put);
   const cap = '<div class="card" id="r42Card"><div class="card-title">Rule 42 for the year <span class="badge">' + ({ none: 'not needed', used: 'used in 7C', changed: 'changed', open: 'not in 7C yet', own: '7C already has it', ok: 'nothing to pay' })[W.state] + '</span>';
-  if (W.state === 'none') return cap + '</div><p class="hint">Rule 42 not needed: ' + (W.why === 'exempt' ? 'there are no exempt sales (5C, 5D, 5E and 5F are nil)' + (r42Sum(W.all) > 0 ? '. <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="r42D2"> Private use, 5%</label>' : '') : 'there is no credit on input services in 6B, 6C or 6D. If 6B has services in it, split 6B first') + '.' + (r42Sum(W.done) > 0 ? ' GSTR-3B reversed ₹' + fmt(r42Sum(W.done)) + ' under 7C all the same.' : '') + '</p></div>';
+  if (W.state === 'none') return cap + '</div><p class="hint">Rule 42 not needed: ' + (W.why === 'exempt' ? 'there are no exempt sales (5C, 5D, 5E and 5F are nil)' + r42Miss(R) + (r42Sum(W.all) > 0 ? '. <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="r42D2"> Private use, 5%</label>' : '') : 'there is no credit on input services in 6B, 6C or 6D. If 6B has services in it, split 6B first') + '.' + (r42Sum(W.done) > 0 ? ' GSTR-3B reversed ₹' + fmt(r42Sum(W.done)) + ' under 7C all the same.' : '') + '</p></div>';
   let h = cap + '<span style="margin-left:auto"></span><button class="sm" id="r42Xl">Excel</button><button class="sm" id="r42Pdf">PDF</button></div>';
   if (W.state === 'changed') h += '<div class="alert warn"><b>Rule 42 has changed: old ₹' + fmt(oldT) + ', new ₹' + fmt(newT) + '</b><small>Table 7C still has the old figure.</small></div>';
   h += '<p class="hint">Worked out from the figures of this return. The return changes only when you press the button.' + (W.split ? ' Untick what is used only for taxable sales:' : ' The books do not show the services one by one. Change the total if part of it is used only for taxable sales.') + '</p>';
@@ -33658,6 +33648,7 @@ function paperDoc(R, C, opt) {
     { canvas: [{ type: 'line', x1: 0, y1: 4, x2: 527, y2: 4, lineWidth: 1.4 }], margin: [0, 0, 0, 9] }];
   const seal = typeof sealLine === 'function' ? sealLine(C) : ''; if (seal) c.push(box(seal));
   c.push(box([{ text: 'Turnover (5N) ' }, { text: '₹' + fmt0(R.turnover), bold: true }, { text: ' · GSTR-9 ' + (R.need9 ? 'required' : 'not required (Notification 15/2025-CT)') + ' · GSTR-9C ' + (R.need9c ? 'required' : 'not required') + (inc ? ' · ' + (nf ? nf + ' item(s) to fix before filing' : 'nothing to fix') : '') }]));
+  oneLook(R, C, inc).forEach(s => { if (!s.rows || !s.rows.length) { c.push({ stack: [{ text: s.h, style: 'h', headlineLevel: 1 }, { text: s.p || '' }] }); return; } const num = s.cols.map((x, i) => s.rows.some(q => swN(q[i]) != null)), tot = s.w.reduce((a, b) => a + b, 0), B = new Set(s.b || []); const q = sec(s.h, s.w.map(x => Math.floor((527 - s.w.length * 6) * x / tot)), [s.cols.map((h, i) => H(h, !num[i]))].concat(s.rows.map((x, k) => x.map((v, i) => { const y = swN(v); return { text: y != null ? n(y) : S(v == null ? '' : v), alignment: num[i] ? 'right' : 'left', bold: B.has(k) }; }))), 1); if (s.f) q.stack.push({ text: s.f, fontSize: 7.4, color: '#444', margin: [0, 2, 0, 0] }); c.push(q); });
   sumTables(R, C).forEach((s, i) => { const num = (x, q) => typeof x === 'number' ? { text: n(x), alignment: 'right' } : { text: S(x), alignment: q > 1 ? 'right' : 'left' };
     c.push(sec(['Summary of GSTR-9, all tables', 'Table 9 and Table 14 · Tax paid', 'Table 15 · Refunds and demands'][i], s.w.map((w, k) => k === 1 ? '*' : Math.round(w * 3.6)), [s.cols.map((h, k) => H(h, k < 2))].concat(s.rows.map(q => q.map(num))), 1)); });
   LAYOUT.filter(T => !T.custom).forEach(T => {
@@ -34716,26 +34707,13 @@ function swModel(R, C) {
   return swNumber(out);
 }
 const swN = c => typeof c === 'number' ? c : c && typeof c === 'object' ? c.n : null;
-function swDoc(R, C) {
-  const M = swModel(R, C), W = 527, line = { hLineWidth: i => i <= 1 ? .8 : .4, vLineWidth: () => 0, hLineColor: i => i <= 1 ? '#000' : '#aaa', paddingLeft: () => 3, paddingRight: () => 4, paddingTop: () => 3.2, paddingBottom: () => 3.2 };
-  const c = [{ text: C.name || C.legal || C.gstin || '', fontSize: 16, bold: true }, { text: ['GST for the year ' + C.fy + ', in simple words', C.legal && C.legal !== C.name ? C.legal : '', C.name || C.legal ? C.gstin : '', 'made ' + new Date().toLocaleDateString('en-IN')].filter(Boolean).join(' · '), color: '#333', margin: [0, 2, 0, 0] }, { canvas: [{ type: 'line', x1: 0, y1: 5, x2: W, y2: 5, lineWidth: 1.4 }], margin: [0, 0, 0, 8] }]; let first = true;
-  M.forEach(s => {
-    const st = s.sub ? [{ text: '', margin: [0, 2, 0, 2] }] : [{ text: s.h, fontSize: 12, bold: true, margin: [0, 8, 0, 3], headlineLevel: 1 }]; if (s.all && first) { first = false; st[0].pageBreak = 'before'; } if (s.p) st.push({ text: s.p, margin: [0, 0, 0, 4], color: '#333' });
-    if (s.rows && s.rows.length) { const tot = s.w.reduce((a, b) => a + b, 0), num = s.cols.map((x, i) => s.rows.some(q => swN(q[i]) != null)), sec = new Set(s.sec || []), b = new Set(s.b || []);
-      st.push({ table: { headerRows: 1, dontBreakRows: true, keepWithHeaderRows: 1, widths: s.w.map(x => Math.floor((W - s.w.length * 7) * x / tot)), body: [s.cols.map((t, i) => ({ text: t, bold: true, alignment: num[i] ? 'right' : 'left' }))].concat(s.rows.map((q, k) => sec.has(k) ? [{ text: q[0], bold: true, colSpan: s.cols.length, margin: [0, 4, 0, 0] }].concat(Array(s.cols.length - 1).fill({})) : s.cols.map((x, i) => { const v = swN(q[i]); return { text: v != null ? fmt(v, s.k === '1' && !v ? false : undefined) : String(q[i] == null ? '' : q[i]), alignment: num[i] && (v != null || !q[i]) ? 'right' : num[i] ? 'right' : 'left', bold: b.has(k) || (s.k === '1' && i === 0) }; }))) }, layout: line, fontSize: s.fs || 9.4 }); }
-    if (s.f) st.push({ text: s.f, fontSize: 8, color: '#444', margin: [0, 3, 0, 0] });
-    if (s.k === '7') st.push({ margin: [0, 26, 0, 0], columns: ['Prepared by: ____________________', 'Decided by: ____________________', { text: 'Date: ____________', width: 'auto' }] });
-    c.push(/[1237SD]/.test(s.k || '') || s.sub || (s.k === '4' && (s.rows || []).length < 6) ? { stack: st, unbreakable: true } : { stack: st });
-  });
-  return { info: { title: 'GST in simple words, ' + (C.name || C.gstin) + ', FY ' + C.fy, creator: 'GSTR-9 Desk' }, pageSize: 'A4', pageMargins: [34, 34, 34, 40], content: c, defaultStyle: { font: 'Geist', fontSize: 9.4, lineHeight: 1.18 }, footer: (p, t) => ({ margin: [34, 10, 34, 0], fontSize: 7.6, color: '#333', columns: [[C.name, C.gstin, 'FY ' + C.fy, 'draft, not filed'].filter(Boolean).join(' · '), { text: 'Page ' + p + ' of ' + t, alignment: 'right', width: 'auto' }] }) };
+// the plain-language part of every paper: the year in one look, how the tax was paid, the credit. The points count is a check: only with Checks
+function oneLook(R, C, inc) {
+  return swModel(R, C).filter(x => /^[123]$/.test(x.k || '')).map(x => { const fix = t => typeof t === 'string' ? t.replace(/See parts? \d+ and \d+/g, 'See Checks').replace(/See part \d+/g, 'See the DRC-03 list') : t;
+    return Object.assign({}, x, { h: x.h.replace(/^\w+\. /, ''), p: fix(x.p), f: fix(x.f), rows: x.rows && x.rows.filter(q => inc || q[0] !== 'How many points are open?').map(q => q.map(fix)) }); });
 }
-function swPdf() {
-  const R = APP.R, C = APP.clients[APP.cur]; if (!R || !C || _pdfBusy) return; _pdfBusy = true;
-  return busyRun('Making the PDF', ['the year', 'tax', 'credit', 'open points'], async () => { try { download('GST_in_simple_words_' + safeName(C.name || C.gstin) + '_FY' + C.fy + '.pdf', await (await pdfmk()).createPdf(swDoc(R, C)).getBlob()); notify('PDF saved in your Downloads.'); } finally { _pdfBusy = false; } });
-}
-function swExcel() {
-  const R = APP.R, C = APP.clients[APP.cur]; if (!R || !C) { notify('Load a client first.'); return; }
-  const X = window.XLSXS || XLSX, st = xlStyles(), M = swModel(R, C), L = i => XLSX.utils.encode_col(i), wrapN = Object.assign({}, st.calc, { alignment: { vertical: 'top' } }), wrapB = Object.assign({}, st.calcB, { alignment: { vertical: 'top' } });
+function swSheet(C, st, t, S) {
+  const L = i => XLSX.utils.encode_col(i), wrapN = Object.assign({}, st.calc, { alignment: { vertical: 'top' } }), wrapB = Object.assign({}, st.calcB, { alignment: { vertical: 'top' } });
   const put = (sh, r, s, w) => { const n = w || s.cols.length; if (!s.sub) { sh.v('A' + r, s.h, st.sec); for (let i = 1; i < n; i++) sh.v(L(i) + r, '', st.sec); r++; }
     if (s.p) { sh.v('A' + r, s.p, Object.assign({}, st.note, { alignment: { wrapText: true, vertical: 'top' } })); sh.merge('A' + r, L(n - 1) + r); sh.hts[r - 1] = 15 * Math.ceil(s.p.length / 105) + 3; r++; }
     if (!s.rows || !s.rows.length) return r + 1; s.cols.forEach((t, i) => sh.v(L(i) + r, t, st.h)); r++; const sec = new Set(s.sec || []), b = new Set(s.b || []);
@@ -34745,22 +34723,8 @@ function swExcel() {
       const need = Math.max(1, ...q.map((c, i) => swN(c) != null ? 1 : Math.ceil(String(c || '').length / Math.max(6, (sh.w || s.w)[i] * 1.02)))); sh.hts[r - 1] = 14.5 * need + 3; r++; });
     if (s.f) { sh.v('A' + r, s.f, Object.assign({}, st.note, { alignment: { wrapText: true, vertical: 'top' } })); sh.merge('A' + r, L(n - 1) + r); sh.hts[r - 1] = 15 * Math.ceil(s.f.length / 105) + 3; r++; } return r + 1; };
   const title = (sh, t, n) => { sh.hts = []; sh.v('A1', C.name || C.legal || C.gstin || '', st.title); sh.v('A2', [t, C.gstin, 'FY ' + C.fy, 'made ' + new Date().toLocaleDateString('en-IN'), 'draft, not filed'].filter(Boolean).join('  ·  '), st.titleSub); for (let i = 1; i < n; i++) { sh.v(L(i) + 1, '', st.title); sh.v(L(i) + 2, '', st.titleSub); } sh.hts[0] = 26; };
-  const wb = X.utils.book_new(), names = [], add = (n, sh, w) => { const ws = sh.done(w); ws['!rows'] = Array.from({ length: sh.maxR + 1 }, (x, i) => sh.hts[i] ? { hpt: sh.hts[i] } : {}); X.utils.book_append_sheet(wb, ws, n); names.push(n); };
-  // the questions on one sheet each group of the same width: summary, tax and credit, decisions
-  const pick = f => M.filter(f), sheet = (n, t, S) => { const w = S.reduce((a, s) => (s.w || []).map((x, i) => Math.max(x, a[i] || 0)).concat(a.slice((s.w || []).length)), []), sh = new Sheet(); if (!w.length) w.push(40, 52, 18); sh.w = w; title(sh, t, w.length); let r = 4; S.forEach(s => { r = put(sh, r, s, w.length); }); add(n, sh, w); };
-  sheet('In one look', 'GST for the year ' + C.fy + ', in simple words', pick(s => /[17]/.test(s.k || '')));
-  sheet('All tables', 'All tables of the form in one look', pick(s => s.k === 'S' || s.sub));
-  sheet('Tax and credit', 'How the tax was paid, and the credit', pick(s => /[23]/.test(s.k || '')));
-  if (pick(s => s.k === 'D').length) { sheet('Credit not taken', 'Why some credit is not taken', pick(s => s.k === 'D')); const W = why8D(C, R); X.utils.book_append_sheet(wb, why8Sheet(W, C, st), 'Why 8D'); names.push('Why 8D'); }
-  sheet('To decide', 'What may have to be paid', pick(s => s.k === '4'));
-  if (pick(s => s.k === '5').length) sheet('Accounts and return', 'Do the accounts and the return agree?', pick(s => s.k === '5'));
-  sheet('Open points', 'Points still open', pick(s => s.k === '6'));
-  sheet('Every figure', 'Every figure in the form', pick(s => s.h === 'Every figure in the form'));
-  if (pick(s => /^HSN of sales/.test(s.h)).length) sheet('HSN', 'HSN of sales, code by code', pick(s => /^HSN of sales/.test(s.h)));
-  sheet('Notes and words', 'Also noted, and the meaning of the words', pick(s => /^(Also|Meaning)/.test(s.h)));
-  const v = {}; names.forEach((n, i) => { v[n] = { landscape: 1, tab: i === 0 }; });
-  const o = xlsxSheetViews(X.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true }), names, v);
-  download('GST_in_simple_words_' + safeName(C.name || C.gstin) + '_FY' + C.fy + '.xlsx', new Blob([o], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); notify('Excel in simple words downloaded.');
+  const w = S.reduce((a, s) => (s.w || []).map((x, i) => Math.max(x, a[i] || 0)).concat(a.slice((s.w || []).length)), []), sh = new Sheet(); if (!w.length) w.push(40, 52, 18); sh.w = w; title(sh, t, w.length); let r = 4; S.forEach(s => { r = put(sh, r, s, w.length); });
+  const ws = sh.done(w); ws['!rows'] = Array.from({ length: sh.maxR + 1 }, (x, i) => sh.hts[i] ? { hpt: sh.hts[i] } : {}); return ws;
 }
 /* the last word on every finding: those added or reworded after the first pass can be confirmed too */
 { const rc = recompute; recompute = function () { const R = rc.apply(this, arguments); try { const C = APP.clients[APP.cur]; if (C && R && R.checks) confirmChecks(C, R.checks); } catch (e) { console.error(e); } return R; }; }
@@ -34768,15 +34732,12 @@ function swExcel() {
 function renderSw() {
   const p5 = $('p5'), C = APP.clients[APP.cur], R = APP.R; if (!p5) return; let box = $('swBox'); if (!box) { box = document.createElement('div'); box.id = 'swBox'; $('packBox').before(box); } if (!C || !R) { box.innerHTML = ''; return; }
   const P = C.points || [];
-  box.innerHTML = '<div class="card" id="swCard"><div class="card-title">In simple words <span class="row" style="margin-left:auto"><button class="sm p" id="swPdf">Save as PDF</button><button class="sm" id="swXl">Save as Excel</button></span></div><p class="hint">One short paper anybody can read: what was sold, the tax, how it was paid, what may still have to be paid, and what is open. Every figure of the form follows on the next page.</p>' +
-    '<h5>Points this tool cannot see</h5><p class="hint">A sale that is in neither Tally nor GSTR-1, or a doubt to be decided. It is printed in the paper as added by you, and changes no figure of the return.</p>' +
+  box.innerHTML = '<div class="card" id="swCard"><div class="card-title">Points this tool cannot see</div><p class="hint">A sale that is in neither Tally nor GSTR-1, or a doubt to be decided. It is printed in the paper as added by you, and changes no figure of the return.</p>' +
     P.map((p, i) => '<div class="sw-p"><label>Point<input type="text" data-sw="' + i + '" data-f="t" value="' + esc(p.t || '') + '"></label><label>GST (₹)<input type="number" step="0.01" data-sw="' + i + '" data-f="tax" value="' + esc(p.tax == null ? '' : p.tax) + '"></label><label>Interest (₹)<input type="number" step="0.01" data-sw="' + i + '" data-f="int" value="' + esc(p.int == null ? '' : p.int) + '"></label><label class="sgl sw-y"><span class="sgw"><input type="checkbox" data-sw="' + i + '" data-f="pay" aria-label="May have to be paid"' + (p.pay ? ' checked' : '') + '><span class="sgf" aria-hidden="true"><span>To know</span><span>To pay?</span></span></span></label><button class="sm" data-swdel="' + i + '" aria-label="Remove this point">×</button></div>').join('') + '<button class="sm" id="swAdd">Add a point</button></div>';
-  $('swPdf').onclick = swPdf; $('swXl').onclick = () => busyRun('Building', ['the year', 'tax', 'credit', 'open points'], swExcel);
   $('swAdd').onclick = () => { C.points = P.concat([{ t: '', tax: '', int: '', pay: true }]); changed('sw'); const L = document.querySelectorAll('#swBox [data-f="t"]'); if (L.length) L[L.length - 1].focus(); };
   box.querySelectorAll('[data-sw]').forEach(i => i.onchange = () => { const p = C.points[+i.dataset.sw], f = i.dataset.f; p[f] = f === 'pay' ? i.checked : f === 't' ? i.value : i.value === '' ? '' : R2(i.value); if (isSealed(C)) { changed('sw'); return; } if (C._last === undefined) C._last = JSON.stringify(LS.get(userKey(C), {})); C._undo = (C._undo || []).concat(C._last).slice(-40); saveUser(C); C._last = userSnap(C); undoButton(); });
   box.querySelectorAll('[data-swdel]').forEach(b => b.onclick = () => { C.points.splice(+b.dataset.swdel, 1); changed('sw'); });
 }
-{ const ra = renderAll; renderAll = function () { const r = ra.apply(this, arguments); try { renderSw(); } catch (e) { console.error(e); } return r; };
-  const em = excelMenu; excelMenu = function () { const r = em.apply(this, arguments), m = $('xlMenu'); if (m && !m.classList.contains('hide') && !m.querySelector('[data-x="simple"]')) { const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.dataset.x = 'simple'; b.innerHTML = '<b>In simple words</b><span>For anybody: the year, the tax, what is open, then every figure</span>'; b.onclick = () => { m.classList.add('hide'); busyRun('Building', ['the year', 'tax', 'credit', 'open points'], swExcel); }; m.prepend(b); b.focus(); } return r; }; }
+{ const ra = renderAll; renderAll = function () { const r = ra.apply(this, arguments); try { renderSw(); } catch (e) { console.error(e); } return r; }; }
 </script>
 </body></html>
