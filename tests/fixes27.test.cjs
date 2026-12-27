@@ -152,3 +152,7 @@ test('8: the unusual-bills check is in plain words', () => {
   const T = require('fs').readFileSync(process.env.GSTR9_PAGE || require('path').join(__dirname, '..', 'index.html'), 'utf8').split('\n').filter(l => l.includes("id: 'ml-odd'")).join('\n');
   assert.ok(T.length); assert.ok(!/isolation forest/i.test(T), 'names the method'); assert.ok(/bills that look different from the party\\'s usual bills/.test(T), 'plain words');
 });
+test('6: what the version of 26 Dec had carried by itself stays as it is, and can still be taken out', () => {
+  const p = H.load(), D = D6(); p.store['g9desk:' + G + ':' + FY] = JSON.stringify({ adj: { '8E': { cgst: 25, sgst: 25, note: 'From your GSTR-9 draft file' }, '8F': { cgst: 4 } }, choices: { g9d: { id: D.data.id, ch: {}, rows: ['8E'] } } }); open(p, [g1(), g3(), D]);
+  assert.equal(row6(p, '8E', 'cgst'), 25); assert.ok(!drows(p).includes('8E')); p.run('(() => { draftUndo(APP.clients[APP.cur]); changed("g9"); })()'); assert.equal(row6(p, '8E', 'cgst'), 0); assert.equal(row6(p, '8F', 'cgst'), 4);
+});
