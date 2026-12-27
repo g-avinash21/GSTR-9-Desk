@@ -1314,15 +1314,20 @@ body.sr-wide #p5 > #srBox, body.sr-wide #p5 > #dcBox { grid-column: 1 / -1; }
 .sr-sum { display: flex; gap: 26px; align-items: flex-end; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 12px; flex-wrap: wrap; }
 .sr-sum small { display: block; font-size: 12px; font-weight: 600; color: var(--mut); } .sr-sum b { font-family: var(--font-head); font-size: 20px; } .sr-sum b.ok { color: var(--ok); } .sr-sum b.warn { color: var(--warn); } .sr-sum b.bad { color: var(--bad); } .sr-sum button { margin-left: auto; }
 .out-i { background: var(--low) !important; border: 1px solid var(--line); box-shadow: none !important; translate: none !important; transform: none !important; }
-#jwDlg { width: min(680px, 92vw); max-height: 84vh; overflow: auto; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); color: var(--ink); font: 13.5px/1.5 var(--font); }
-#jwDlg::backdrop { background: rgba(15, 23, 42, .45); }
-#jwDlg h3 { margin: 0 0 6px; font-size: 16px; }
-#jwDlg ul { margin: 8px 0 14px; padding-left: 18px; max-height: 36vh; overflow: auto; }
-#jwDlg li { margin: 0 0 7px; }
+#ppDlg, #rtDlg, #jwDlg { width: min(680px, 92vw); max-height: 84vh; overflow: auto; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); color: var(--ink); font: 13.5px/1.5 var(--font); }
+#ppDlg::backdrop, #rtDlg::backdrop, #jwDlg::backdrop { background: rgba(15, 23, 42, .45); }
+#ppDlg h3, #rtDlg h3, #jwDlg h3 { margin: 0 0 6px; font-size: 16px; }
+#ppDlg ul, #rtDlg ul, #jwDlg ul { margin: 8px 0 14px; padding-left: 18px; max-height: 36vh; overflow: auto; }
+#ppDlg li, #rtDlg li, #jwDlg li { margin: 0 0 7px; }
 #jwDlg li span { display: block; color: var(--mut); font-size: 12.5px; }
 #jwDlg label { display: block; margin-bottom: 6px; }
+#ppDlg .pp-c { display: flex; align-items: center; gap: 9px; margin: 12px 0 4px; font-weight: 600; }
+#ppDlg .pp-c input { width: 17px; height: 17px; }
+#ppDlg { width: min(520px, 92vw); }
+#rtDlg { width: min(980px, 94vw); }
+#rtDlg .scroll { max-height: 58vh; overflow: auto; }
 #jwDlg input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--inp-line); border-radius: var(--radius); background: var(--inp); color: var(--ink); }
-#jwDlg .jw-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+#ppDlg .jw-b, #rtDlg .jw-b, #jwDlg .jw-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 #btnJson9 { background: var(--acc); color: var(--on-acc); border-color: var(--acc); }
 /* hsn */
 .hres { font-size: 18px; font-weight: 600; margin: 22px 0 12px; display: flex; justify-content: space-between; align-items: baseline; } .hres .badge { font-family: var(--font); }
@@ -1616,7 +1621,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
           <div class="out-i"><b>Excel working <span class="ob ob-r">Review</span></b><span>Every figure is a formula over the source figures, so a reviewer can click any cell and see how it came out. Navy and indigo headings, A4 print settings.</span><button id="btnExcel2" aria-haspopup="menu">Export Excel ▾</button></div>
           <div class="out-i"><b>GSTR-9C upload file <span class="ob ob-p">Portal upload</span></b><span>JSON in the format of the GSTN GSTR-9C Offline Utility (v2.9, FY 2024-25 onwards). On the portal: Annual Return &gt; GSTR-9C tile &gt; PREPARE OFFLINE &gt; Upload. To look at it first, open it in the GSTN utility.</span><button id="btnJson9c">Download GSTR-9C JSON</button></div>
           <div class="out-i"><b>GSTR-9 file for the GSTN offline tool <span class="ob ob-p">Portal upload</span></b><span>Saves typing on the portal. In the free GSTR-9 Offline Tool (v2.2): Open downloaded GSTR-9 JSON file &gt; choose this file &gt; Validate sheets &gt; Generate JSON file to upload. Then GSTR-9 tile &gt; PREPARE OFFLINE &gt; Upload. Check the tool's sheets before you upload; 6A, 8A and 9 are taken from the portal anyway.</span><button id="btnJson9">Download GSTR-9 JSON</button></div>
-          <div class="out-i"><b>Working paper <span class="ob ob-r">Review · A4</span></b><span>A4, black on white: GSTR-9 tables, the checks, GSTR-9C and sign-off lines. To print it instead, press Ctrl+P.</span><button id="btnPrint2">Save as PDF</button></div>
+          <div class="out-i"><b>Working paper <span class="ob ob-r">Review · A4</span></b><span>A4, black on white: GSTR-9 tables, GSTR-9C, the DRC-03 list and sign-off lines; the checks if you want them. To print it instead, press Ctrl+P.</span><button id="btnPrint2">Save as PDF</button></div>
         </div>
       </div>
       <details class="card adv" id="outAdv"><summary>Advanced <span class="hint">sign-off seal, Tally add-on, diagnostic file</span></summary>
@@ -28767,13 +28772,25 @@ function downloadTemplate() {
 }
 
 /* ---------- print ---------- */
-function printReport() {
+// the working paper with or without the Checks pages: the last choice is kept on this PC; ticked the first time
+const pdfChecks = v => { if (v !== undefined) LS.set('g9desk:pdfChecks', !!v); return LS.get('g9desk:pdfChecks', true) !== false; };
+function paperAsk(go, word) {
+  const R = APP.R; if (!R) return; const old = $('ppDlg'); if (old) old.remove(); const F = R.checks.filter(x => x.sev === 'fix'), d = document.createElement('dialog'); d.id = 'ppDlg'; d.setAttribute('aria-labelledby', 'ppT');
+  d.innerHTML = '<h3 id="ppT">Working paper</h3>' + (F.length ? '<p><b>' + F.length + (F.length > 1 ? ' items are' : ' item is') + ' still marked Fix.</b> This is only told to you here.</p><ul>' + F.slice(0, 6).map(x => '<li>' + esc(x.title) + '</li>').join('') + (F.length > 6 ? '<li>and ' + (F.length - 6) + ' more on Checks</li>' : '') + '</ul>' : '') +
+    '<label class="pp-c" for="ppC"><input type="checkbox" id="ppC"' + (pdfChecks() ? ' checked' : '') + '> Include Checks</label><p class="hint">Untick it for a paper you give to the client or the senior. The tables, reasons and the DRC-03 list stay.</p><div class="jw-b"><button type="button" id="ppNo">Cancel</button><button type="button" id="ppOk" class="p">' + word + '</button></div>';
+  document.body.appendChild(d); d.onclose = () => d.remove(); $('ppNo').onclick = () => d.close(); $('ppOk').onclick = () => { const inc = pdfChecks($('ppC').checked); d.close(); go(inc); }; d.showModal(); $('ppOk').focus();
+}
+function printReport() { if (APP.R) paperAsk(printPaper, 'Print'); }
+// what the paper carries besides the tables: reasons typed for GSTR-9C, and the DRC-03 list
+const paperReasons = R => R.need9c ? Object.entries((R.c9 || {}).reasons || {}).flatMap(([t, L]) => (L || []).map(x => String(x || '').trim()).filter(Boolean).map(x => ['Table ' + String(t).replace(/^t/, ''), x])) : [];
+const paperPoints = R => (R.checks || []).filter(x => x.conf && !/^jw-/.test(x.id || '')).map(x => [x.title, x.conf.note ? x.conf.note + (x.conf.at ? ' (' + x.conf.at + ')' : '') : '']);
+function printPaper(inc) {
   const R = APP.R, C = APP.clients[APP.cur]; if (!R) return;
   const e = esc;
   let h = '<div class="rp-head"><div><div class="rp-title">' + e(C.name || C.legal || '') + '</div><div class="rp-sub">GSTR-9 working · ' + e(C.legal || '') + ' · ' + e(C.gstin) + ' · FY ' + e(C.fy) + ' · printed ' + new Date().toLocaleDateString('en-IN') + '</div></div><div class="rp-brand">GSTR-9 Desk</div></div>';
   const nf = R.checks.filter(x => x.sev === 'fix').length;
   h += '<div class="rp-box" style="font-size:11px">' + e(typeof sealLine === 'function' ? sealLine(C) : '') + '</div>';
-  h += '<div class="rp-box">Turnover (5N) <b>₹' + fmt0(R.turnover) + '</b> · GSTR-9 ' + (R.need9 ? 'required' : 'not required (Notification 15/2025-CT)') + ' · GSTR-9C ' + (R.need9c ? 'required' : 'not required') + ' · ' + (nf ? nf + ' item(s) to fix before filing' : 'nothing to fix') + '</div>';
+  h += '<div class="rp-box">Turnover (5N) <b>₹' + fmt0(R.turnover) + '</b> · GSTR-9 ' + (R.need9 ? 'required' : 'not required (Notification 15/2025-CT)') + ' · GSTR-9C ' + (R.need9c ? 'required' : 'not required') + (inc ? ' · ' + (nf ? nf + ' item(s) to fix before filing' : 'nothing to fix') : '') + '</div>';
   LAYOUT.filter(T => !T.custom).forEach(T => {
     const rows = T.rows.filter(k => GE.ROWMAP[k].sum || T.heads.some(hh => Math.abs(R.rows[k][hh] || 0) > 0));
     if (!rows.length) return;
@@ -28786,7 +28803,9 @@ function printReport() {
     const c = R.c9;
     h += '<h3>GSTR-9C summary</h3><table><tbody>' + [['5A Turnover as per audited accounts', c.t5.A], ['5P After adjustments', c.t5.P], ['5Q As per GSTR-9', c.t5.Q], ['5R Un-reconciled', c.t5.R], ['7E Taxable turnover as per adjustments', c.t7.E], ['7F Taxable turnover as per GSTR-9', c.t7.F], ['7G Un-reconciled', c.t7.G], ['12D ITC as per books', c.t12.D], ['12E ITC as per GSTR-9', c.t12.E], ['12F Un-reconciled', c.t12.F]].concat(addLiab(R)).map(([l, v]) => '<tr><td class="l">' + l + '</td><td style="width:22%">' + fmt(v) + '</td></tr>').join('') + '</tbody></table>';
   }
-  h += '<h3>Checks</h3><table><thead><tr><th class="l" style="width:8%">Type</th><th class="l">Finding and what to do</th><th style="width:15%">Amount (₹)</th></tr></thead><tbody>' + paperChecks(R).map(x => '<tr><td class="l"><b>' + ({ fix: 'Fix', check: 'Check', info: 'Info' })[x.sev] + '</b></td><td class="l"><b>' + e(x.title) + '</b>' + (x.action ? '<br>' + e(x.action) : '') + '</td><td>' + (x.amt != null ? fmt(Math.abs(x.amt)) : '') + '</td></tr>').join('') + '</tbody></table>';
+  { const T = (t, H, L) => { if (L.length) h += '<h3>' + t + '</h3><table><thead><tr>' + H.map((x, i) => '<th' + (i < H.length - 1 || H.length < 3 ? ' class="l"' : '') + '>' + x + '</th>').join('') + '</tr></thead><tbody>' + L.map(q => '<tr>' + q.map((x, i) => '<td' + (typeof x === 'number' ? '' : ' class="l"') + '>' + (typeof x === 'number' ? fmt(x) : e(x)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'; };
+    T('GSTR-9C · Reasons', ['Table', 'Reason'], paperReasons(R)); T('DRC-03 · Tax found, pay before filing', ['What', 'Head', 'Amount (₹)'], GE2.drcList(R).map(x => [x.what, x.head, x.amt])); if (!inc) T('Points confirmed', ['Point', 'Reason'], paperPoints(R)); }
+  if (inc) h += '<h3>Checks</h3><table><thead><tr><th class="l" style="width:8%">Type</th><th class="l">Finding and what to do</th><th style="width:15%">Amount (₹)</th></tr></thead><tbody>' + paperChecks(R).map(x => '<tr><td class="l"><b>' + ({ fix: 'Fix', check: 'Check', info: 'Info' })[x.sev] + '</b></td><td class="l"><b>' + e(x.title) + '</b>' + (x.action ? '<br>' + e(x.action) : '') + '</td><td>' + (x.amt != null ? fmt(Math.abs(x.amt)) : '') + '</td></tr>').join('') + '</tbody></table>';
   h += '<table class="rp-sign"><tr><td>Prepared by: ______________________</td><td>Reviewed by: ______________________</td><td>Date: ____________</td></tr></table><div class="rp-concept">Concept by Avinash G</div>';
   $('printReport').innerHTML = h;
   window.print();
@@ -33487,7 +33506,8 @@ function hsnBreak(R) {
   const by = {}; (((R.S || {}).HSN || {}).list || []).forEach(x => { const code = String(x.hsn || '').replace(/\D/g, ''), k = [code, x.uqc, +x.rate || 0].join('|'), o = by[k] = by[k] || { hsn: code, uqc: String(x.uqc || '').split('-')[0], rate: +x.rate || 0, desc: x.desc || '', qty: 0, val: 0, igst: 0, cgst: 0, sgst: 0, cess: 0 }; ['qty', 'val', 'igst', 'cgst', 'sgst', 'cess'].forEach(h => { o[h] = R2(o[h] + (+x[h] || 0)); }); });
   const L = Object.values(by).sort((a, b) => !a.hsn - !b.hsn || (a.hsn < b.hsn ? -1 : a.hsn > b.hsn ? 1 : a.rate - b.rate)); L.forEach(o => { o.name = o.desc || hsnName(o.hsn); if (!o.hsn) { o.code = 'Not known'; o.name = o.desc || 'HSN not known: to be filled'; } else o.code = o.hsn; }); return L;
 }
-function paperDoc(R, C) {
+function paperDoc(R, C, opt) {
+  const inc = !opt || opt.checks !== false;
   const nf = R.checks.filter(x => x.sev === 'fix').length, S = String, n = v => fmt(v), H = (t, l) => ({ text: t, style: 'th', alignment: l ? 'left' : 'right' });
   const line = { hLineWidth: (i, t) => i === t.table.headerRows ? .8 : .4, vLineWidth: () => 0, hLineColor: (i, t) => i === t.table.headerRows ? '#000' : '#aaa', paddingLeft: () => 3, paddingRight: () => 3, paddingTop: () => 2.4, paddingBottom: () => 2.4 };
   const box = t => ({ table: { widths: ['*'], body: [[{ text: t, margin: [4, 2, 4, 2] }]] }, layout: { hLineWidth: () => .8, vLineWidth: () => .8 }, margin: [0, 0, 0, 7] });
@@ -33496,7 +33516,7 @@ function paperDoc(R, C) {
     { columns: [{ width: '*', stack: [{ text: C.name || C.legal || C.gstin || '', fontSize: 14, bold: true }, { text: ['GSTR-9 working', C.legal && C.legal !== C.name ? C.legal : '', C.gstin, 'FY ' + C.fy, 'made ' + new Date().toLocaleDateString('en-IN')].filter(Boolean).join(' · '), color: '#333' }] }, { width: 'auto', text: 'GSTR-9 Desk', bold: true, margin: [0, 6, 0, 0] }] },
     { canvas: [{ type: 'line', x1: 0, y1: 4, x2: 527, y2: 4, lineWidth: 1.4 }], margin: [0, 0, 0, 9] }];
   const seal = typeof sealLine === 'function' ? sealLine(C) : ''; if (seal) c.push(box(seal));
-  c.push(box([{ text: 'Turnover (5N) ' }, { text: '₹' + fmt0(R.turnover), bold: true }, { text: ' · GSTR-9 ' + (R.need9 ? 'required' : 'not required (Notification 15/2025-CT)') + ' · GSTR-9C ' + (R.need9c ? 'required' : 'not required') + ' · ' + (nf ? nf + ' item(s) to fix before filing' : 'nothing to fix') }]));
+  c.push(box([{ text: 'Turnover (5N) ' }, { text: '₹' + fmt0(R.turnover), bold: true }, { text: ' · GSTR-9 ' + (R.need9 ? 'required' : 'not required (Notification 15/2025-CT)') + ' · GSTR-9C ' + (R.need9c ? 'required' : 'not required') + (inc ? ' · ' + (nf ? nf + ' item(s) to fix before filing' : 'nothing to fix') : '') }]));
   sumTables(R, C).forEach((s, i) => { const num = (x, q) => typeof x === 'number' ? { text: n(x), alignment: 'right' } : { text: S(x), alignment: q > 1 ? 'right' : 'left' };
     c.push(sec(['Summary of GSTR-9, all tables', 'Table 9 and Table 14 · Tax paid', 'Table 15 · Refunds and demands'][i], s.w.map((w, k) => k === 1 ? '*' : Math.round(w * 3.6)), [s.cols.map((h, k) => H(h, k < 2))].concat(s.rows.map(q => q.map(num))), 1)); });
   LAYOUT.filter(T => !T.custom).forEach(T => {
@@ -33510,19 +33530,23 @@ function paperDoc(R, C) {
     c.push(sec('GSTR-9C summary', ['*', 110], [['5A Turnover as per audited accounts', x.t5.A], ['5P After adjustments', x.t5.P], ['5Q As per GSTR-9', x.t5.Q], ['5R Unreconciled', x.t5.R], ['7E Taxable turnover as per adjustments', x.t7.E], ['7F Taxable turnover as per GSTR-9', x.t7.F], ['7G Unreconciled', x.t7.G], ['12D ITC as per books', x.t12.D], ['12E ITC as per GSTR-9', x.t12.E], ['12F Unreconciled', x.t12.F]].concat(addLiab(R)).map(([l, v]) => [l, { text: l.startsWith('5A') && x.t5.Asource === 'missing' ? 'not given' : n(v), alignment: 'right' }]))); }
   { const L = hsnBreak(R), t = h => R2(L.reduce((a, x) => a + x[h], 0)), cs = L.some(x => x.cess), r = (x, b) => ['val', 'igst', 'cgst', 'sgst'].concat(cs ? ['cess'] : []).map(h => ({ text: n(b ? t(h) : x[h]), alignment: 'right', bold: !!b }));
     if (L.length) c.push(sec('Table 17 · HSN summary of outward supplies', [48, '*', 34, 40, 28, 70, 58, 54, 54].concat(cs ? [44] : []), [[H('HSN', 1), H('Description', 1), H('Unit', 1), H('Quantity'), H('Rate %'), H('Taxable value'), H('IGST'), H('CGST'), H('SGST')].concat(cs ? [H('Cess')] : [])].concat(L.map(x => [{ text: x.code, bold: !x.hsn }, { text: x.name.slice(0, 60), fontSize: 7.4 }, x.uqc, { text: n(x.qty), alignment: 'right' }, { text: String(x.rate), alignment: 'right' }].concat(r(x))), [[{ text: 'Total', bold: true }, '', '', '', ''].concat(r(null, 1))]), 1)); }
-  c.push({ unbreakable: true, margin: [0, 26, 0, 0], stack: [{ columns: ['Prepared by: ______________________', 'Reviewed by: ______________________', { text: 'Date: ______________', width: 'auto' }] }] });
   const neg = t => String(t || '').replace(/₹-(?=\d)/g, '−₹');
-  const PC = paperChecks(R); if (PC.length) c.push(Object.assign({ pageBreak: 'before' }, sec('Checks', [34, '*', 74], [[H('Type', 1), H('Finding and what to do', 1), H('Amount (₹)')]].concat(PC.map(x => [{ text: { fix: 'Fix', check: 'Check', info: 'Info' }[x.sev] || '', bold: true }, { stack: [{ text: neg(x.title), bold: true }].concat(x.tell ? [neg(x.tell)] : []).concat(x.action ? [neg(x.action)] : []) }, { text: x.amt != null ? n(Math.abs(x.amt)) : '', alignment: 'right' }])), 1)));
+  { const Q = paperReasons(R); if (Q.length) c.push(sec('GSTR-9C · Reasons', [60, '*'], [[H('Table', 1), H('Reason', 1)]].concat(Q), 1)); }
+  { const Q = GE2.drcList(R), I = drcItems(Q); if (Q.length) c.push(sec('DRC-03 · Tax found, pay before filing', ['*', 60, 70, 150], [[H('What', 1), H('Head', 1), H('Amount (₹)'), H('Interest', 1)]].concat(Q.map(x => { const o = I.find(q => q.what === x.what), i = o && drcInt(C, o), h = DRC_HN.find(q => q[0] === x.head); return [x.what, x.head, { text: n(x.amt), alignment: 'right' }, i && i.days && h ? '₹' + n(i.by[h[1]]) + ', ' + i.days + ' days to ' + dmy(i.to) : i && i.st === 'no' ? 'Not payable' : 'Not decided']; })), 1)); }
+  if (!inc) { const Q = paperPoints(R); if (Q.length) c.push(sec('Points confirmed', ['*', 200], [[H('Point', 1), H('Reason', 1)]].concat(Q.map(q => q.map(neg))), 1)); }
+  c.push({ unbreakable: true, margin: [0, 26, 0, 0], stack: [{ columns: ['Prepared by: ______________________', 'Reviewed by: ______________________', { text: 'Date: ______________', width: 'auto' }] }] });
+  const PC = inc ? paperChecks(R) : []; if (PC.length) c.push(Object.assign({ pageBreak: 'before' }, sec('Checks', [34, '*', 74], [[H('Type', 1), H('Finding and what to do', 1), H('Amount (₹)')]].concat(PC.map(x => [{ text: { fix: 'Fix', check: 'Check', info: 'Info' }[x.sev] || '', bold: true }, { stack: [{ text: neg(x.title), bold: true }].concat(x.tell ? [neg(x.tell)] : []).concat(x.action ? [neg(x.action)] : []) }, { text: x.amt != null ? n(Math.abs(x.amt)) : '', alignment: 'right' }])), 1)));
   return { info: { title: 'GSTR-9 working, ' + (C.name || C.gstin) + ', FY ' + C.fy, creator: 'GSTR-9 Desk' }, pageSize: 'A4', pageMargins: [34, 34, 34, 40], content: c,
     footer: (p, t) => ({ margin: [34, 10, 34, 0], fontSize: 7.4, color: '#333', columns: [(C.name || '') + ' · ' + C.gstin + ' · FY ' + C.fy, { text: 'Page ' + p + ' of ' + t, alignment: 'right' }] }),
     defaultStyle: { font: 'Geist', fontSize: 8.4, lineHeight: 1.12, fontFeatures: ['tnum', 'kern'] }, styles: { h: { fontSize: 10.5, bold: true, margin: [0, 11, 0, 4] }, th: { bold: true, fontSize: 7.6 } },
     pageBreakBefore: (node, q) => node.headlineLevel === 1 && q.getFollowingNodesOnPage().length < 4 };
 }
 let _pdfBusy = false;
-function savePdf() {
+function savePdf() { if (APP.R && APP.clients[APP.cur] && !_pdfBusy) paperAsk(makePdf, 'Save as PDF'); }
+function makePdf(inc) {
   const R = APP.R, C = APP.clients[APP.cur]; if (!R || !C || _pdfBusy) return; _pdfBusy = true;
-  return busyRun('Making the PDF', ['tables', 'checks', 'GSTR-9C', 'page numbers'], async () => {
-    try { const blob = await (await pdfmk()).createPdf(paperDoc(R, C)).getBlob();
+  return busyRun('Making the PDF', ['tables', 'GSTR-9C', 'page numbers'], async () => {
+    try { const blob = await (await pdfmk()).createPdf(paperDoc(R, C, { checks: inc })).getBlob();
       download('GSTR-9_working_' + safeName(C.name || C.gstin) + '_FY' + C.fy + '.pdf', blob); notify('PDF saved in your Downloads.'); }
     finally { _pdfBusy = false; }
   });

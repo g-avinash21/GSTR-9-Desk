@@ -63,3 +63,17 @@ test('b4: 28 wrong lines give 28 rows, and their total is the amount in the head
   const h = p.run('rateHtml(APP.R)'); assert.equal((h.match(/<tr class="rt-l"/g) || []).length, 28);
   const ws = J(p, 'const w = rateSheet(APP.R, xlStyles()); return w'); assert.equal(Object.entries(ws).filter(([k, v]) => /^A\d+$/.test(k) && v.v === '04029920').length, 28);
 });
+
+/* ---- 5. the PDF with or without Checks ---- */
+const texts = o => { const out = [], go = x => { if (x == null || typeof x === 'function') return; if (Array.isArray(x)) return x.forEach(go); if (typeof x !== 'object') { out.push(String(x)); return; } ['text', 'stack', 'columns', 'content'].forEach(k => go(x[k])); if (x.table) go(x.table.body); }; go(o); return out; };
+const doc5 = (p, inc) => J(p, 'return paperDoc(APP.R, ' + cur + ', { checks: ' + inc + ' })');
+test('b5: without Checks: no heading, no finding, no count, no page break; every table is the same', () => {
+  const p = p28(); J(p, 'const C = ' + cur + '; C.adj["7C"] = { cgst: 500, sgst: 500, note: "x" }; C.c9 = { reasons: { t6: ["Stock transfer not in accounts"] } }; changed("g9");'); const a = doc5(p, true), b = doc5(p, false), A = texts(a), B = texts(b), titles = J(p, 'return paperChecks(APP.R).filter(x => !x.conf).map(x => x.title.replace(/₹-(?=\\d)/g, "−₹"))');
+  assert.ok(A.includes('Checks')); assert.ok(titles.length > 3); assert.ok(titles.every(t => A.includes(t))); assert.ok(!B.includes('Checks')); assert.ok(!titles.some(t => B.includes(t))); assert.ok(!B.some(t => /to fix|nothing to fix|to check/i.test(t)));
+  assert.ok(a.content.some(x => x.pageBreak)); assert.ok(!b.content.some(x => x.pageBreak));
+  const tab = d => d.content.filter(x => x.stack && x.stack[1] && x.stack[1].table && x.stack[0].text !== 'Checks').map(x => JSON.stringify(x)); assert.deepEqual(tab(b), tab(a)); assert.ok(B.some(t => /^DRC-03/.test(t))); assert.ok(B.some(t => /Reversal added in Table 7/.test(t)));
+});
+test('b5: the last choice is kept on this PC, ticked the first time; the printed paper follows it', () => {
+  const p = p28(); assert.equal(p.run('pdfChecks()'), true); p.run('pdfChecks(false)'); assert.equal(p.run('pdfChecks()'), false); const q = H.load(p.store); assert.equal(q.run('pdfChecks()'), false);
+  p.win.print = () => {}; p.run('printPaper(false)'); const n = p.run('$("printReport").innerHTML'); assert.doesNotMatch(n, /<h3>Checks|to fix/); p.run('printPaper(true)'); const w = p.run('$("printReport").innerHTML'); assert.match(w, /<h3>Checks/);
+});
