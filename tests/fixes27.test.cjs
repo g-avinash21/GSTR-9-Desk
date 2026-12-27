@@ -130,3 +130,11 @@ test('6: Tables 9 and 17 of the draft are taken too, and another HSN list comes 
   assert.ok(drows(p).includes('17')); assert.ok(drows(p).includes('9B')); press(p); assert.deepEqual(drows(p), []); assert.equal(p.run('APP.R.t9["9B"].cash'), 4000); assert.equal(plain(p.run('APP.R.S.HSN.list'))[0].hsn, '1006');
   p.run('(() => { draftUndo(APP.clients[APP.cur]); changed("g9"); })()'); assert.equal(plain(p.run('APP.R.S.HSN.list'))[0].hsn, '0713'); assert.equal(p.run('APP.R.t9["9B"].cash'), 0);
 });
+
+/* ---- 7. the adjustment box says what it will add up to ---- */
+test('7: the box shows source + yours = result, and warns when the figure already there is typed again', () => {
+  const p = H.load(), say7 = (s, y) => plain(p.run('adjSay(' + JSON.stringify(s) + ',' + JSON.stringify(y) + ')'));
+  assert.deepEqual(say7(5000, '-200'), { t: 'Source 5,000.00 − yours 200.00 = 4,800.00', w: '' }); assert.equal(say7(5000, '250.50').t, 'Source 5,000.00 + yours 250.50 = 5,250.50'); assert.equal(say7(5000, '').t, 'Source 5,000.00');
+  assert.match(say7(5000, '5000').w, /already 5,000\.00.*doubles/); assert.equal(say7(0, '5000').w, ''); assert.equal(say7(-300, '100').t, 'Source −300.00 + yours 100.00 = −200.00');
+  open(p, [g1(), g3()]); const h = p.run('detailHtml(APP.R, "6B_i", ["cgst", "sgst", "igst", "cess"])'); assert.match(h, /data-asrc="5000"/); assert.match(h, /Source 5,000\.00/);
+});

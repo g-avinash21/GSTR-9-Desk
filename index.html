@@ -189,6 +189,8 @@ table.g9 tr.det:hover > td { background: var(--line2); }
 .adj-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; }
 .adj-row label { font-size: 10.5px; margin-bottom: 3px; }
 .adj-row input { padding: 6px 8px; }
+.adj-say { display: block; margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--mut); font-variant-numeric: tabular-nums; }
+.adj-say b { display: block; margin-top: 2px; font-weight: 600; color: var(--warn); }
 .why { font-size: 12.5px; color: var(--ink2); line-height: 1.55; margin: 0 0 10px; }
 .ref, .ref a { font-size: 11.5px; font-weight: 650; color: var(--info); text-decoration: none; }
 .ref:hover { text-decoration: underline; }
@@ -27767,6 +27769,13 @@ function rowHtml(R, key, heads) {
   if (APP.open[key]) h += detailHtml(R, key, heads);
   return h;
 }
+// what an adjustment adds up to, said while it is typed
+function adjSay(src, typed) {
+  const n = x => fmt(x) === '–' ? '0.00' : fmt(x), s = R2(src), x = String(typed == null ? '' : typed).trim(), y = R2(x); if (x === '' || !y) return { t: 'Source ' + n(s), w: '' };
+  return { t: 'Source ' + n(s) + (y < 0 ? ' − yours ' : ' + yours ') + n(Math.abs(y)) + ' = ' + n(R2(s + y)), w: s && y === s ? 'The figure is already ' + n(s) + '. This box adds to it, so this doubles the row. Leave it empty to keep ' + n(s) + '.' : '' };
+}
+const adjSayHtml = (src, typed) => { const q = adjSay(src, typed); return '<small class="adj-say">' + (R2(src) || (typed && +typed) ? esc(q.t) + (q.w ? '<b>' + esc(q.w) + '</b>' : '') : '') + '</small>'; };
+const adjLive = inp => { const o = inp.parentNode.querySelector('.adj-say'); if (o) o.outerHTML = adjSayHtml(+inp.dataset.asrc || 0, inp.value); };
 function detailHtml(R, key, heads) {
   const d = GE.ROWMAP[key], C = APP.clients[APP.cur], v = R.rows[key];
   const hs = heads.filter(h => d.heads.includes(h));
@@ -27789,7 +27798,7 @@ function detailHtml(R, key, heads) {
   if (!d.sum) {
     const a = C.adj[key] || {};
     const manual = !d.terms || !d.terms.length;
-    edit = '<h5>' + (manual ? 'Type the figures' : 'Adjust (+ or −) on top of the source') + '</h5><div class="adj-row">' + hs.map(h => '<div><label>' + HD[h] + '</label><input type="number" step="0.01" data-adj="' + key + '" data-h="' + h + '" value="' + (a[h] ? esc(a[h]) : '') + '"></div>').join('') + '</div>' +
+    edit = '<h5>' + (manual ? 'Type the figures' : 'Adjust (+ or −) on top of the source') + '</h5><div class="adj-row">' + hs.map(h => '<div><label>' + HD[h] + '</label><input type="number" step="0.01" data-adj="' + key + '" data-h="' + h + '" data-asrc="' + R2((+v[h] || 0) - (+a[h] || 0)) + '" value="' + (a[h] ? esc(a[h]) : '') + '">' + adjSayHtml(R2((+v[h] || 0) - (+a[h] || 0)), a[h]) + '</div>').join('') + '</div>' +
       '<label style="margin-top:8px">Reason (goes into the Excel working)</label><input type="text" data-adjnote="' + key + '" value="' + esc(a.note || '') + '" placeholder="e.g. Exempt sales per books, credit note not in GSTR-1">' +
       '<div class="row" style="margin-top:8px"><button class="sm" data-clear="' + key + '">Clear</button></div>';
   }
@@ -27860,7 +27869,7 @@ function t9Html(R) {
     const ad = C.t9adj[k] || {};
     const pd = p9 && p9[k] && Math.abs((p9[k].payable || 0) - o.payable) > 1;
     h += '<tr class="g9r' + (APP.open['t9' + k] ? ' open' : '') + '" data-t9="' + k + '"><td>' + k.slice(1) + '</td><td class="nm">' + n + (Object.keys(ad).some(x => +ad[x]) ? '<span class="tag-c">Changed</span>' : '') + (pd ? '<span class="tag-p">Differs from ' + (R.S.G9.filed ? 'filed' : 'portal') + '</span>' : '') + (k < '9E' && o.liab4N && Math.abs(o.liab4N - o.payable) > 12 ? '<small>Table 4N tax: ' + fmt(o.liab4N) + '</small>' : '') + '</td><td>' + fmt(o.payable) + '</td><td>' + fmt(o.cash) + '</td><td>' + (k < '9E' ? fmt(o.cgst) : '·') + '</td><td>' + (k < '9E' ? fmt(o.sgst) : '·') + '</td><td>' + (k < '9E' ? fmt(o.igst) : '·') + '</td><td>' + (k < '9E' ? fmt(o.cess) : '·') + '</td><td>' + fmt(o.paid) + '</td><td class="' + (Math.abs(o.diff) > 1 ? 'difp' : '') + '">' + fmt(o.diff) + '</td></tr>';
-    if (APP.open['t9' + k]) h += '<tr class="det"><td></td><td colspan="9"><h5>Adjust (+ or −) on top of GSTR-3B</h5><div class="adj-row">' + ['payable', 'cash'].concat(k < '9E' ? ['cgst', 'sgst', 'igst', 'cess'] : []).map(c => '<div><label>' + ({ payable: 'Tax payable', cash: 'Paid in cash', cgst: 'Paid via CGST credit', sgst: 'Paid via SGST credit', igst: 'Paid via IGST credit', cess: 'Paid via cess credit' })[c] + '</label><input type="number" step="0.01" data-t9adj="' + k + '" data-c="' + c + '" value="' + (ad[c] ? esc(ad[c]) : '') + '"></div>').join('') + '</div><label style="margin-top:8px">Reason</label><input type="text" data-t9note="' + k + '" value="' + esc(ad.note || '') + '" placeholder="e.g. DRC-03 dated … for short payment"></td></tr>';
+    if (APP.open['t9' + k]) h += '<tr class="det"><td></td><td colspan="9"><h5>Adjust (+ or −) on top of GSTR-3B</h5><div class="adj-row">' + ['payable', 'cash'].concat(k < '9E' ? ['cgst', 'sgst', 'igst', 'cess'] : []).map(c => '<div><label>' + ({ payable: 'Tax payable', cash: 'Paid in cash', cgst: 'Paid via CGST credit', sgst: 'Paid via SGST credit', igst: 'Paid via IGST credit', cess: 'Paid via cess credit' })[c] + '</label><input type="number" step="0.01" data-t9adj="' + k + '" data-c="' + c + '" data-asrc="' + R2((+o[c] || 0) - (+ad[c] || 0)) + '" value="' + (ad[c] ? esc(ad[c]) : '') + '">' + adjSayHtml(R2((+o[c] || 0) - (+ad[c] || 0)), ad[c]) + '</div>').join('') + '</div><label style="margin-top:8px">Reason</label><input type="text" data-t9note="' + k + '" value="' + esc(ad.note || '') + '" placeholder="e.g. DRC-03 dated … for short payment"></td></tr>';
   });
   return h + '</tbody></table>';
 }
@@ -27938,6 +27947,7 @@ function wireG9() {
   const box = $('g9Body');
   box.querySelectorAll('tr.g9r[data-row]').forEach(tr => tr.onclick = () => { const k = tr.dataset.row; APP.open[k] = !APP.open[k]; renderG9(); });
   box.querySelectorAll('tr.g9r[data-t9]').forEach(tr => tr.onclick = () => { const k = 't9' + tr.dataset.t9; APP.open[k] = !APP.open[k]; renderG9(); });
+  box.querySelectorAll('[data-asrc]').forEach(inp => inp.oninput = () => adjLive(inp));
   box.querySelectorAll('[data-adj]').forEach(inp => inp.onchange = () => { const k = inp.dataset.adj, h = inp.dataset.h; C.adj[k] = C.adj[k] || {}; const x = inp.value.trim(); if (x === '') delete C.adj[k][h]; else C.adj[k][h] = R2(x);
     if (/^From /.test(C.adj[k].note || '')) { C.adj[k].typed = 1; C.adj[k].note = 'Typed by you (was: ' + C.adj[k].note + ')'; } changed('g9'); });
   box.querySelectorAll('[data-adjnote]').forEach(inp => inp.onchange = () => { const k = inp.dataset.adjnote; C.adj[k] = C.adj[k] || {}; C.adj[k].note = inp.value; saveUser(C); });
