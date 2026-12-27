@@ -138,3 +138,10 @@ test('7: the box shows source + yours = result, and warns when the figure alread
   assert.match(say7(5000, '5000').w, /already 5,000\.00.*doubles/); assert.equal(say7(0, '5000').w, ''); assert.equal(say7(-300, '100').t, 'Source −300.00 + yours 100.00 = −200.00');
   open(p, [g1(), g3()]); const h = p.run('detailHtml(APP.R, "6B_i", ["cgst", "sgst", "igst", "cess"])'); assert.match(h, /data-asrc="5000"/); assert.match(h, /Source 5,000\.00/);
 });
+
+/* ---- 8. plain wording ---- */
+test('8: the unusual-bills check is in plain words', () => {
+  // the words a person can read: quoted text of the page's own code (libraries carry their licence text)
+  const T = require('fs').readFileSync(process.env.GSTR9_PAGE || require('path').join(__dirname, '..', 'index.html'), 'utf8').split('\n').filter(l => l.includes("id: 'ml-odd'")).join('\n');
+  assert.ok(T.length); assert.ok(!/isolation forest/i.test(T), 'names the method'); assert.ok(/bills that look different from the party\\'s usual bills/.test(T), 'plain words');
+});
