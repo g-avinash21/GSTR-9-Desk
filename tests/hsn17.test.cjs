@@ -1,0 +1,24 @@
+/* Table 17 for a client with only B2C sales, and bills at 12% / 28% after 22 September 2025. Made-up client and figures. */
+const test = require('node:test'), assert = require('node:assert'), H = require('./harness.cjs'), { amt, rec, g1, g3, open, plain, G } = H;
+const cur = 'APP.clients[APP.cur]', J = (p, c) => plain(p.run('(() => { ' + c + ' })()')), chk = (p, id) => J(p, 'return APP.R.checks.filter(c => c.id === "' + id + '")');
+const page = (o = {}) => { const p = H.load(), T = 3e7; if (!o.hsn && !o.draft) p.run('hbApply = () => false'); /* no HSN list drafted by the tool */ open(p, [g1(Object.assign({ b2cs: amt(T, T * .09) }, o.s)), g3({ '31a': amt(T, T * .09) })].concat(o.hsn ? [rec('HSN', 'h.xlsx', { kind: 'HSN', via: '', head: { from: '1-Apr-2025', to: '31-Mar-2026' }, list: o.hsn })] : []));
+  J(p, cur + '.PREV9 = ' + (o.prev ? '{ v: { "5N": { val: ' + o.prev + ' } } }' : 'null') + '; ' + (o.tar ? cur + '.TAR = { turnover: 3e7, prevTurnover: ' + o.tar + ', gstins: [], c: {} }; ' : '') + (o.more || '') + '; changed("g9");'); return p; };
+const line = (hsn, val) => ({ hsn, desc: hsn ? 'Rice' : '', uqc: 'KGS', qty: 1, rate: 18, val, igst: 0, cgst: val * .09, sgst: val * .09, cess: 0, per: '' });
+test('only B2C sales, up to 5 crore last year, Table 17 blank: a check that can be confirmed', () => {
+  for (const p of [page({ prev: 25e6 }), page({ prev: 5e7 }), page({ tar: 25e6 })]) { const c = chk(p, 'h-17'); assert.equal(c.length, 1); assert.equal(c[0].sev, 'check'); assert.match(c[0].detail, /B2B supplies only \(Notification 14\/2022-CT/); assert.match(c[0].action, /whole PAN/);
+    assert.match(p.run('ezBase("h-17")[2]'), /only B2C sales/); assert.match(p.run('t17Html(APP.R)'), /May stay blank/); assert.doesNotMatch(p.run('t17Html(APP.R)'), /It is mandatory/); } });
+test('the HSN list the tool drafts by itself, without codes: the same', () => { assert.equal(chk(page({ prev: 25e6, draft: 1 }), 'h-blank')[0].sev, 'check'); assert.equal(chk(page({ draft: 1 }), 'h-blank')[0].sev, 'fix'); });
+test('lines without a code: a check, and Double-check and the JSON do not stop on them', () => {
+  const L = [line('', 3e7)], p = page({ prev: 25e6, hsn: L }), q = page({ prev: 6e7, hsn: L }), dc = x => J(x, 'return [APP.R.dc && APP.R.dc.bad, jsonOpen(APP.R, "9").map(y => y.id)]');
+  assert.equal(chk(p, 'h-blank')[0].sev, 'check'); assert.equal(dc(p)[0], 0); assert.ok(!dc(p)[1].includes('h-blank')); assert.equal(chk(q, 'h-blank')[0].sev, 'fix'); assert.equal(dc(q)[0], 1); assert.ok(dc(q)[1].includes('h-blank')); });
+test('above 5 crore, not known, or any B2B, export, SEZ or reverse-charge sale: still to fix', () => {
+  for (const o of [{ prev: 50000001 }, {}, { prev: 25e6, more: cur + '.adj["4B"] = { val: 1000 }' }, { prev: 25e6, s: { b2b: amt(1000, 90) } }].concat(['4C', '4D', '4E', '4I', '4K', '5A', '5B', '5C', '5C1'].map(k => ({ prev: 25e6, more: cur + '.adj["' + k + '"] = { val: 1000 }' })))) { const p = page(o), c = chk(p, 'h-17'); assert.equal(c[0].sev, 'fix', JSON.stringify(o)); assert.match(p.run('ezBase("h-17")[2]'), /compulsory/); assert.match(p.run('t17Html(APP.R)'), /It is mandatory/); } });
+
+const sale = (no, L, tax, d, tn) => ({ g: 'v' + no, k: 'S', d: d || '2025-11-05', type: 'Sales', no, ref: '', party: 'Cash buyer', gstin: '', led: [{ n: 'Cash buyer', a: -(L.reduce((a, x) => a + x[1], 0) + 2 * tax), grp: 'Sundry Debtors', pg: '', h: '' }].concat(L.map(([n, a]) => ({ n, a, grp: 'Sales Accounts', pg: '', h: '' })), [{ n: tn || 'Output CGST', a: tax, grp: 'Duties & Taxes', pg: '', h: '' }, { n: 'Output SGST', a: tax, grp: 'Duties & Taxes', pg: '', h: '' }]), inv: [], nar: '' });
+const stale = V => { const p = H.load(); open(p, [g1(), g3(), rec('TANN', 't.json', { head: { from: '1-Apr-2025', to: '31-Mar-2026' }, L: {}, gstins: [G], vch: { list: V, bills: [], ledgers: { list: [] } } }, 1)]); return J(p, 'const x = bkRateChange(' + cur + '); return [x.stale.n, x.stale.val, x.untested]'); };
+test('a bill of 5% and 12% goods whose average looks like 6% is counted, for its 12% part only', () => {
+  assert.deepEqual(stale([sale('1', [['Sales @ 5%', 8600], ['Sales @ 12%', 1400]], 299, '', 'Output CGST @ 6%')]), [1, 1400, 0]); });
+test('the other bills are counted as before', () => {
+  assert.deepEqual(stale([sale('1', [['Sales @ 12%', 1000]], 60)]), [1, 1000, 0]); assert.deepEqual(stale([sale('1', [['Sales @ 12%', 1000], ['Freight', 500]], 90)]), [1, 1500, 0]); assert.deepEqual(stale([sale('1', [['Sales @ 5%', 8600], ['Sales @ 12%', 1400]], 299, '2025-08-05')]), [0, 0, 0]);
+  assert.deepEqual(stale([sale('1', [['Sales @ 5%', 1000], ['Sales @ 18%', 1000]], 115)]), [0, 0, 0]); });
+test('a ledger still called 12% but charged at 5% is not an old rate', () => { assert.deepEqual(stale([sale('1', [['Sales @ 12%', 1000], ['Sales @ 5%', 1000]], 50)]), [0, 0, 0]); });
