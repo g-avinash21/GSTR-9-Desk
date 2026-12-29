@@ -23,3 +23,7 @@ Page references are to publications of the GST & Indirect Taxes Committee of the
 - **playwright-core** (Microsoft, Apache-2.0): installed by `GSTR-9 Desk Auto.bat` from npm; drives the Microsoft Edge already on the PC.
 - **Node.js** (OpenJS Foundation, MIT): used if installed, or a private copy downloaded from nodejs.org by the .bat.
 - **tally-database-loader** (MIT License, Copyright (c) 2021 Dhananjay Gokhale): the method for reading Tally vouchers, i.e. a TDL report sent inside each XML request with rows returned as numbered fields, is adapted from it in `auto.cjs` (`tallyVouchers`). Nothing is installed in Tally and nothing is written to it. https://github.com/dhananjay1405/tally-database-loader
+
+## TeX Gyre Pagella (regular and bold, a small set of characters)
+
+Used in the PDF format "Annual return draft". By GUST e-foundry, based on URW Palladio L. GUST Font License (LPPL 1.3c or later), https://www.gust.org.pl/fonts/licenses/GUST-FONT-LICENSE.txt. Changed only by leaving out unused characters.
