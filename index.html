@@ -1509,7 +1509,7 @@ table.c9.g9 thead th:nth-child(n+2) { text-align: right; } table.c9.g9 td .mini 
     <div class="side-foot">
       <div class="rail-card" id="railClient"><b>No client open</b>Drop a folder on Files.</div>
       <div class="cd-wrap">
-        <span class="cd-date">Last updated 29 Dec 2026, 9:42 am IST</span>
+        <span class="cd-date">Last updated 29 Dec 2026, 10:35 am IST</span>
       </div>
       <span class="concept">Concept by Avinash G</span>
       <span class="live" id="offlineNote">Offline · nothing leaves this PC</span>
@@ -28740,6 +28740,7 @@ function xlsxSheetViews(bytes, names, views) {
       const setup = '<pageSetup paperSize="9" orientation="' + (v.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="' + (v.one ? 1 : 0) + '"/>' + (v.foot ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '');
       if (/<pageMargins[^>]*\/>/.test(x)) x = x.replace(/(<pageMargins[^>]*\/>)/, '$1' + setup);
       else x = x.replace(/<\/sheetData>((?:<mergeCells[\s\S]*?<\/mergeCells>)?)/, '</sheetData>$1<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' + setup);
+      { const ref = (x.match(/<dimension ref="([^"]+)"/) || [])[1] || 'A1:Z2000', ig = '<ignoredErrors><ignoredError sqref="' + ref + '" numberStoredAsText="1" formula="1" formulaRange="1"/></ignoredErrors>'; x = x.replace(/<ignoredErrors>[\s\S]*?<\/ignoredErrors>/, ''); x = /<\/headerFooter>/.test(x) ? x.replace('</headerFooter>', '</headerFooter>' + ig) : x.replace(setup, setup + ig); } /* Excel's green corners on a correct sum or an HSN code; #VALUE! and the like still show */
       z.FileIndex[k].content = enc.encode(x);
     });
     return CFB.write(z, { fileType: 'zip', type: 'array' });
@@ -34901,6 +34902,21 @@ function fmRead(sheets) {
     out[n] = rows; });
   return out;
 }
+/* 6B with its three kinds is 6B_i, 6B_c, 6B_s; every "other reversal" line of Table 7 is 7H; the turnover line under 13 is 10T */
+const fmKey = (n, k, sr) => n === 10 ? (sr || '10T') : n === 7 && /^H/.test(k) ? '7H' : n + k + (n === 6 && /^[BCDE]$/.test(k) ? '_i' : '');
+/* how each total of the form is made up: rows added, rows taken off */
+const fmRules = () => FM_SUMS.concat([['6A2', ['6A'], ['6A1']], ['6J', ['6I'], ['6A2']], ['8B', ['6B_i', '6B_c', '6B_s']], ['8I', ['8G'], ['8H', '8H1']], ['8K', ['8E', '8F', '8J']], ['10T', ['5N', '10'], ['11']]]);
+/* the live formula of a cell, or '' when the cell is not a total, or when the rows do not give the file's own figure (that figure then
+   stays as it is and Checks names it). at: key -> [{ r, t, c }] of the rows already written */
+function fmLive(x, h, t, r, at) {
+  const v = x.c[h]; if (v == null) return ''; const A = i => String.fromCharCode(65 + i), col = q => A(q.t.cols.indexOf(h) + 2), same = w => Math.abs(R2(w) - v) < 0.005;
+  if (t.n === 9) return h === 'paid' && same(['cash', 'cgst', 'sgst', 'igst', 'cess'].reduce((a, k) => a + (+x.c[k] || 0), 0)) ? 'SUM(D' + r + ':H' + r + ')' : '';
+  if (t.n === 14) return h === 'diff' && same((+x.c.payable || 0) - (+x.c.paid || 0)) ? 'C' + r + '-D' + r : '';
+  const u = fmRules().find(q => q[0] === x.key); if (!u) return ''; const get = L => (L || []).flatMap(k => at[k] || []).filter(q => q.t.cols.includes(h)), P = get(u[1]), M = get(u[2]); if (!P.length) return '';
+  if (!same(P.reduce((a, q) => a + (+q.c[h] || 0), 0) - M.reduce((a, q) => a + (+q.c[h] || 0), 0))) return '';
+  const run = L => { const o = []; L.forEach(q => { const z = o[o.length - 1]; if (z && z.c === col(q) && z.b + 1 === q.r) z.b = q.r; else o.push({ c: col(q), a: q.r, b: q.r }); }); return o.map(z => z.b - z.a > 1 ? 'SUM(' + z.c + z.a + ':' + z.c + z.b + ')' : z.b > z.a ? z.c + z.a + '+' + z.c + z.b : z.c + z.a); };
+  return 'ROUND(' + run(P).join('+') + (M.length ? '-' + run(M).join('-').replace(/\+/g, '-') : '') + ',2)';
+}
 /* the tables to print: from the file as it stands, or from the full working */
 function fmTables(C, R) {
   const X = C.mode === 'draft' ? C.FM.raw : null, out = [], v = (k, h) => (+((R.rows[k] || {})[h]) || 0);
@@ -34908,9 +34924,9 @@ function fmTables(C, R) {
     if (n >= 17) { const src = X ? X[n] || [] : ((n === 17 ? (R.S.HSN || {}).list : (R.S.HSNIN || {}).list) || []).map(x => ({ sr: String(x.hsn || ''), label: x.desc || '', uqc: x.uqc || '', c: Object.fromEntries(FM_C[17].map(h => [h, +x[h] || 0])) }));
       L = src.map(x => ({ sr: x.sr, label: [x.label, x.uqc ? 'Unit: ' + x.uqc : ''].filter(Boolean).join(' · ') + (x.conc && /^y/i.test(x.conc) ? ' · concessional rate' : ''), c: x.c }));
       if (L.length) { const sum = h => { const q = src.map(x => x.c[h]).filter(z => z != null); return q.length ? R2(q.reduce((a, z) => a + z, 0)) : null; }; L.push({ sr: '', label: 'Total', b: 1, sum: 1, c: Object.fromEntries(FM_C[17].map(h => [h, h === 'qty' || h === 'rate' ? null : sum(h)])) }); } }
-    else if (X) L = (X[n] || []).map(x => { const c = Object.assign({}, x.c); if (n === 9 && c.paid == null) { const q = ['cash', 'cgst', 'sgst', 'igst', 'cess'].map(h => c[h]).filter(z => z != null); if (q.length) { c.paid = R2(q.reduce((a, z) => a + z, 0)); x.added = 1; } } return { sr: x.sr, label: x.label, b: FM_BOLD.test(x.label), c, added: x.added }; });
-    else if (n === 14) { const a = (C.adj || {})['14'] || {}; L = [['A', 'igst', 'Integrated Tax'], ['B', 'cgst', 'Central Tax'], ['C', 'sgst', 'State/UT Tax'], ['D', 'cess', 'Cess'], ['E', 'int', 'Interest']].map(([sr, h, l]) => { const p = h === 'int' ? +a.intPay || 0 : Math.max(0, R2(v('10', h) - v('11', h))), d = +a[h] || 0; return { sr, label: l, c: { payable: p, paid: d, diff: R2(p - d) } }; }); }
-    else L = FM_FORM[n].map(([sr, l, k]) => { const c = {}; FM_C[n].forEach(h => { c[h] = n === 9 ? +(((R.t9 || {})[k] || {})[h]) || 0 : k === '10T' ? R2(v('5N', h) + v('10', h) - v('11', h)) : v(k, h); }); return { sr, label: l, b: FM_BOLD.test(l), c }; });
+    else if (X) L = (X[n] || []).map(x => { const c = Object.assign({}, x.c); if (n === 9 && c.paid == null) { const q = ['cash', 'cgst', 'sgst', 'igst', 'cess'].map(h => c[h]).filter(z => z != null); if (q.length) c.paid = R2(q.reduce((a, z) => a + z, 0)); } if (n === 14 && c.diff == null && c.payable != null && c.paid != null) c.diff = R2(c.payable - c.paid); return { sr: x.sr, label: x.label, b: FM_BOLD.test(x.label), c, key: fmKey(n, x.k, x.sr) }; });
+    else if (n === 14) { const a = (C.adj || {})['14'] || {}; L = [['A', 'igst', 'Integrated Tax'], ['B', 'cgst', 'Central Tax'], ['C', 'sgst', 'State/UT Tax'], ['D', 'cess', 'Cess'], ['E', 'int', 'Interest']].map(([sr, h, l]) => { const p = h === 'int' ? +a.intPay || 0 : Math.max(0, R2(v('10', h) - v('11', h))), d = +a[h] || 0; return { sr, label: l, key: '14' + sr, c: { payable: p, paid: d, diff: R2(p - d) } }; }); }
+    else L = FM_FORM[n].map(([sr, l, k]) => { const c = {}; FM_C[n].forEach(h => { c[h] = n === 9 ? +(((R.t9 || {})[k] || {})[h]) || 0 : k === '10T' ? R2(v('5N', h) + v('10', h) - v('11', h)) : v(k, h); }); return { sr, label: l, b: FM_BOLD.test(l), c, key: k }; });
     let cols = FM_C[n]; if (n === 14 && L.every(x => x.c.diff == null)) cols = cols.slice(0, 2);
     const nil = (n === 15 || n === 16 || n >= 17) && !L.some(x => cols.some(h => x.c[h])), blank = !L.some(x => cols.some(h => x.c[h] != null));
     out.push({ n, title: FM_T[n], cols, rows: nil && (n < 17 || !L.length) ? [] : L, say: nil && (n < 17 || !L.length) ? (n >= 17 || blank ? 'Not entered' : 'Nil') : '' }); });
@@ -34937,14 +34953,14 @@ function formPdf() { const R = APP.R, C = APP.clients[APP.cur]; if (!R || !C || 
   return busyRun('Making the PDF', ['tables', 'HSN summary', 'page numbers'], async () => { try { await fmPdfOut('GSTR-9_draft_' + safeName(C.name || C.gstin) + '_FY' + C.fy + '.pdf', formDoc(C, R)); } finally { _pdfBusy = false; } }); }
 const FM_FMT = '[>=10000000]##\\,##\\,##\\,##0.00;[>=100000]##\\,##\\,##0.00;#,##0.00', FM_NEG = '[<=-10000000]-##\\,##\\,##\\,##0.00;[<=-100000]-##\\,##\\,##0.00;#,##0.00';
 function formBook(C, R) {
-  const sh = new Sheet(), thin = { style: 'thin', color: { rgb: 'FF000000' } }, box = { top: thin, bottom: thin, left: thin, right: thin }, f = (b, z) => ({ name: 'Book Antiqua', sz: z || 10, bold: !!b, color: { rgb: 'FF000000' } }), A = i => String.fromCharCode(65 + i), H = [];
+  const at = {}, sh = new Sheet(), thin = { style: 'thin', color: { rgb: 'FF000000' } }, box = { top: thin, bottom: thin, left: thin, right: thin }, f = (b, z) => ({ name: 'Book Antiqua', sz: z || 10, bold: !!b, color: { rgb: 'FF000000' } }), A = i => String.fromCharCode(65 + i), H = [];
   const put = (a, v, st) => { if (v == null || v === '') sh.set(a, { t: 's', v: '', s: st }); else sh.set(a, typeof v === 'number' ? { t: 'n', v, s: st } : { t: 's', v: String(v), s: st }); };
   let r = 1; [[C.name || C.legal || C.gstin, 13], ['GSTIN ' + C.gstin, 10], ['Annual Return GSTR-9, FY ' + C.fy + ' (draft)', 10]].concat(fmMade(C) ? [[fmMade(C), 8]] : []).forEach(([t, z]) => put('A' + r++, t, { font: f(z !== 8, z) })); r++;
   fmTables(C, R).forEach(t => { put('A' + r, t.title + (t.say ? ': ' + t.say : ''), { font: f(1, 11) }); r++; if (!t.rows.length) { r++; return; }
     ['Row', 'Particulars'].concat(t.cols.map(k => fmHead(t.n, k))).forEach((h, i) => put(A(i) + r, h, { font: f(1), border: box, alignment: { horizontal: i ? 'center' : 'left', vertical: 'center', wrapText: true } })); r++;
     const r0 = r; t.rows.forEach(x => { put('A' + r, x.sr, { font: f(x.b), border: box, numFmt: '@', alignment: { horizontal: 'left', vertical: 'center' } }); put('B' + r, x.label, { font: f(x.b), border: box, alignment: { vertical: 'center', wrapText: true } });
       t.cols.forEach((k, i) => { const v = x.c[k], a = A(i + 2) + r, st = { font: f(x.b), border: box, numFmt: v < 0 ? FM_NEG : FM_FMT, alignment: { vertical: 'center' } };
-        if (v != null && x.sum) sh.set(a, { t: 'n', f: 'SUM(' + A(i + 2) + r0 + ':' + A(i + 2) + (r - 1) + ')', v, s: st }); else if (v != null && k === 'paid' && t.n === 9 && x.added) sh.set(a, { t: 'n', f: 'SUM(D' + r + ':H' + r + ')', v, s: st }); else put(a, v, st); });
+        if (v != null && x.sum) sh.set(a, { t: 'n', f: 'SUM(' + A(i + 2) + r0 + ':' + A(i + 2) + (r - 1) + ')', v, s: st }); else { const f1 = fmLive(x, k, t, r, at); if (f1) sh.set(a, { t: 'n', f: f1, v, s: st }); else put(a, v, st); } }); if (x.key) (at[x.key] = at[x.key] || []).push({ r, t, c: x.c });
       const lines = Math.ceil(String(x.label).length / 64); if (lines > 1) H[r - 1] = { hpt: 13.5 * lines }; r++; }); r++; });
   const ws = sh.done([t => t, 0].map((q, i) => i ? 62 : 9).concat(Array(7).fill(15.5))); ws['!rows'] = H; return ws;
 }
@@ -34964,9 +34980,9 @@ function fmWorkDoc(C, R) {
   return { info: { title: 'GSTR-9 working, ' + (C.name || C.gstin) + ', FY ' + C.fy, creator: 'GSTR-9 Desk' }, pageSize: 'A4', pageMargins: [34, 34, 34, 40], content: c, footer: (p, t) => ({ margin: [34, 10, 34, 0], fontSize: 7.4, color: '#333', columns: [(C.name || '') + ' · ' + C.gstin + ' · FY ' + C.fy, { text: 'Page ' + p + ' of ' + t, alignment: 'right' }] }), defaultStyle: { font: 'Geist', fontSize: 8.4, lineHeight: 1.12, fontFeatures: ['tnum', 'kern'] }, styles: { h: { fontSize: 10.5, bold: true, margin: [0, 11, 0, 4] }, th: { bold: true, fontSize: 7.6 } }, pageBreakBefore: (node, q) => node.headlineLevel === 1 && q.getFollowingNodesOnPage().length < 4 };
 }
 function fmWorkBook(C, R) {
-  const st = xlStyles(), T = fmTables(C, R), A = i => String.fromCharCode(65 + i), num = (v, b) => Object.assign({}, b ? st.calcB : st.inp, { numFmt: '#,##0.00;-#,##0.00' }), mk = (title, L) => { const sh = new Sheet(); for (let i = 0; i < 9; i++) { sh.v(A(i) + 1, i ? '' : title, st.title); sh.v(A(i) + 2, i ? '' : [C.name, C.gstin, 'FY ' + C.fy, fmMade(C)].filter(Boolean).join('  ·  '), st.titleSub); } let r = 4;
+  const st = xlStyles(), T = fmTables(C, R), A = i => String.fromCharCode(65 + i), num = (v, b) => Object.assign({}, b ? st.calcB : st.inp, { numFmt: '#,##0.00;-#,##0.00' }), mk = (title, L) => { const at = {}, sh = new Sheet(); for (let i = 0; i < 9; i++) { sh.v(A(i) + 1, i ? '' : title, st.title); sh.v(A(i) + 2, i ? '' : [C.name, C.gstin, 'FY ' + C.fy, fmMade(C)].filter(Boolean).join('  ·  '), st.titleSub); } let r = 4;
     L.forEach(t => { for (let i = 0; i < t.cols.length + 2 || i < 7; i++) sh.v(A(i) + r, i ? '' : t.title.replace(' - ', ' · ') + (t.say ? ': ' + t.say : ''), st.sec); r++; if (!t.rows.length) { r++; return; } [t.n >= 17 ? 'HSN' : 'Sr', 'Description'].concat(t.cols.map(k => fmHead(t.n, k))).forEach((h, i) => sh.v(A(i) + r, h, st.h)); r++; const r0 = r;
-      t.rows.forEach(x => { const s = x.b ? st.txtB : st.txt; sh.v('A' + r, x.sr, s); sh.v('B' + r, x.label, s); t.cols.forEach((k, i) => { const v = x.c[k], a = A(i + 2) + r; if (v == null) sh.v(a, '', s); else if (x.sum) sh.set(a, { t: 'n', f: 'SUM(' + A(i + 2) + r0 + ':' + A(i + 2) + (r - 1) + ')', v, s: num(v, 1) }); else sh.set(a, Object.assign({ t: 'n', v, s: num(v, x.b) }, k === 'paid' && x.added ? { f: 'SUM(D' + r + ':H' + r + ')' } : {})); }); r++; }); r++; });
+      t.rows.forEach(x => { const s = x.b ? st.txtB : st.txt; sh.v('A' + r, x.sr, s); sh.v('B' + r, x.label, s); t.cols.forEach((k, i) => { const v = x.c[k], a = A(i + 2) + r; if (v == null) sh.v(a, '', s); else if (x.sum) sh.set(a, { t: 'n', f: 'SUM(' + A(i + 2) + r0 + ':' + A(i + 2) + (r - 1) + ')', v, s: num(v, 1) }); else { const f1 = fmLive(x, k, t, r, at); sh.set(a, Object.assign({ t: 'n', v, s: num(v, x.b || f1) }, f1 ? { f: f1 } : {})); } }); if (x.key) (at[x.key] = at[x.key] || []).push({ r, t, c: x.c }); r++; }); r++; });
     return sh.done([9, 62].concat(Array(7).fill(16))); };
   return [['GSTR-9', mk('Form GSTR-9: Annual return', T.filter(t => t.n < 17))], ['HSN', mk('HSN summary', T.filter(t => t.n >= 17))]];
 }
@@ -35015,6 +35031,8 @@ function fmChecks(C) {
   const D = C.FM, L = [], g = (k, h) => +((D.rows[k] || {})[h]) || 0, add = (sev, id, title, detail, action, amt) => L.push({ sev, id, title, detail: detail || '', action: action || '', amt: amt == null ? null : amt, ref: null, tab: 2 }), X = D.raw, HD5 = ['val', 'cgst', 'sgst', 'igst', 'cess'], T4 = ['cgst', 'sgst', 'igst', 'cess'];
   const bad = []; FM_SUMS.forEach(([k, p, m]) => HD5.forEach(h => { if (h === 'val' && k > '6') return; const w = R2(p.reduce((a, q) => a + g(q, h), 0) - (m || []).reduce((a, q) => a + g(q, h), 0)), f = g(k, h); if (Math.abs(w - f) > 0.02) bad.push([k, h, f, w]); }));
   if (bad.length) add('fix', 'fm-sum', bad.length + ' total' + (bad.length > 1 ? 's do' : ' does') + ' not agree with ' + (bad.length > 1 ? 'their' : 'its') + ' own rows', bad.slice(0, 8).map(([k, h, f, w]) => k + ' ' + FM_N[h] + ': file ₹' + fmt(f) + ', rows give ₹' + fmt(w)).join('; ') + '.', 'Correct it in the GST Software and export the file again.', R2(bad.reduce((a, x) => a + Math.abs(x[2] - x[3]), 0))); else add('info', 'fm-sum', 'Totals in Tables 4 to 8 agree with their own rows', '4N, 5N, 6O, 7J, 8D and the sub-totals before them.');
+  { const T = fmTables(C, { rows: {}, S: {} }), at = {}, kept = []; T.filter(t => t.n < 14 && t.n !== 9).forEach(t => t.rows.forEach(x => { const u = fmRules().find(q => q[0] === x.key); if (u && !FM_SUMS.includes(u)) t.cols.forEach(h => { if (x.c[h] != null && !fmLive(x, h, t, 1, at) && u[1].some(k => at[k])) kept.push((x.key === '10T' ? 'Total turnover (5N + 10 - 11)' : x.key) + ' ' + FM_N[h] + ' ₹' + (x.c[h] ? fmt(x.c[h]) : '0.00') + ', rows give ₹' + fmt(R2(u[1].reduce((a, k) => a + (at[k] || []).reduce((b, q) => b + (+q.c[h] || 0), 0), 0) - (u[2] || []).reduce((a, k) => a + (at[k] || []).reduce((b, q) => b + (+q.c[h] || 0), 0), 0)))); }); if (x.key) (at[x.key] = at[x.key] || []).push({ r: 1, t, c: x.c }); }));
+    if (kept.length) add('check', 'fm-keep', kept.length + ' other total' + (kept.length > 1 ? 's' : '') + ' in the file do' + (kept.length > 1 ? '' : 'es') + ' not agree with ' + (kept.length > 1 ? 'their' : 'its') + ' rows', kept.join('; ') + '. In the papers it stands as in the file, without a formula.', 'See it in the GST Software. The portal works out its own totals.'); }
   const b9 = Object.keys(D.t9).filter(k => k <= '9H').map(k => { const x = D.t9[k]; return [k, +x.payable || 0, R2(['cash', 'cgst', 'sgst', 'igst', 'cess'].reduce((a, h) => a + (+x[h] || 0), 0))]; }).filter(x => Math.abs(x[1] - x[2]) > 1);
   if (b9.length) add('fix', 'fm-9', 'Table 9: tax payable and tax paid do not agree', b9.map(([k, a, b]) => k + ': payable ₹' + fmt(a) + ', paid ₹' + fmt(b)).join('; ') + '.', 'Table 9 follows the GSTR-3B already filed. Any tax still payable goes through DRC-03.', R2(b9.reduce((a, x) => a + Math.abs(x[1] - x[2]), 0))); else add('info', 'fm-9', 'Table 9: tax payable agrees with tax paid');
   const H17 = X[17] || [], any17 = H17.some(x => FM_C[17].some(h => x.c[h])), b2b = ['4B', '4C', '4D', '4E', '4I', '4J', '4K', '4L', '5A', '5B', '5C', '5C1'].some(k => HD5.some(h => Math.abs(g(k, h)) > 0.5));

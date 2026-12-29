@@ -22,7 +22,7 @@ test('figures as they are: blank stays blank, zero stays zero, totals come from 
   const p = await go({ n4: 1000.99 }); assert.equal(row(tb(p, 4), 'N').c.val, 1000.99); assert.equal(row(tb(p, 4), 'B').c.val, 0); assert.deepEqual(row(tb(p, 5), 'D').c, { val: 200, cgst: null, sgst: null, igst: null, cess: null }); assert.equal(row(tb(p, 7), 'H1').c.cgst, null);
   assert.deepEqual(chk(p).find(x => x[0] === 'fm-sum'), ['fm-sum', 'fix']); assert.equal(J(p, 'return APP.R.rows["4N"].val'), 1000.99); });
 test('Table 9: total paid is added only where the file leaves it blank; the note under the table ends it', async () => {
-  const t = tb(await go(), 9); assert.deepEqual(t.rows.map(x => [x.sr, x.c.paid, !!x.added]), [['A', 0, true], ['B', 90, true], ['E', 5, false]]); });
+  const t = tb(await go(), 9); assert.deepEqual(t.rows.map(x => [x.sr, x.c.paid]), [['A', 0], ['B', 90], ['E', 5]]); });
 test('Table 17: blank prints Not entered; lines print in full with their total', async () => {
   const p = await go(); assert.equal(tb(p, 17).say, 'Not entered'); assert.equal(tb(p, 17).rows.length, 0); assert.ok(chk(p).some(x => x[0] === 'fm-17' && x[1] === 'check'));
   const q = await go({ hsn: [['', '1006', 'Rice', 'KGS-KILOGRAMS', 10, 1000.55, 'No', 18, 0, 90.05, 90.05, 0], ['', '1001', '', 'KGS-KILOGRAMS', '', 200, 'No', 0, 0, 0, 0, 0]] }), t = tb(q, 17); assert.equal(t.rows.length, 3); assert.equal(t.rows[2].c.val, 1200.55); assert.equal(t.rows[1].c.qty, null); assert.deepEqual(chk(q).find(x => x[0] === 'fm-17'), ['fm-17', 'info']); });
@@ -41,3 +41,13 @@ test('the papers: one line for the source, no Checks, no file name; both formats
 test('the draft format from the full working has the same figures as the screen', () => {
   const p = H.load(); open(p, [g1({ b2cs: amt(1000, 90), b2b: amt(500, 45) }), g3({ '31a': amt(1500, 135), '4A5': amt(0, 60) })]); const R = J(p, 'return APP.R.rows'), t4 = tb(p, 4), t6 = tb(p, 6), t8 = tb(p, 8); for (const [t, L] of [[t4, ['A', 'B', 'H', 'N']], [t8, ['A', 'B', 'D']], [t6, ['A', 'O']]]) L.forEach(k => assert.equal(row(t, k).c.cgst, R[t.n + k].cgst || 0, t.n + k));
   assert.equal(tb(p, 10).rows.at(-1).c.val, R['5N'].val); assert.doesNotMatch(p.run('JSON.stringify(formDoc(APP.clients[APP.cur], APP.R))'), /Prepared from/); });
+
+/* ---- live formulas ---- */
+const books = p => [J(p, 'return formBook(APP.clients[APP.cur], APP.R)'), J(p, 'return fmWorkBook(APP.clients[APP.cur], APP.R)[0][1]')], find = (w, label, c) => { const k = Object.keys(w).find(a => a[0] === 'B' && w[a].v === label); return w[c + k.slice(1)]; };
+test('totals are live formulas in both Excel formats, with the file\'s figure behind them', async () => {
+  for (const w of books(await go())) { const n4 = find(w, 'Supplies and advances on which tax is to be paid', 'C'), h = find(w, 'Sub-total (A to G1 above)', 'C'); assert.match(n4.f, /^ROUND\(C\d+\+C\d+,2\)$/); assert.equal(n4.v, 1000.55); assert.match(h.f, /^ROUND\(/);
+    assert.match(find(w, 'Total Turnover', 'C').f, /^ROUND\(C\d+\+C\d+,2\)$/); assert.match(find(w, 'Sub-total (B to H above)', 'C').f, /^ROUND\(SUM\(C\d+:C\d+\),2\)$/); assert.match(find(w, 'Net ITC Available', 'C').f, /-C\d+,2\)$/); assert.match(find(w, 'Interest', 'I').f, /^SUM\(D\d+:H\d+\)$/); assert.equal(find(w, 'B2C', 'C').f, undefined); } });
+test('a total that its rows do not give stays as in the file, without a formula, and is told on Checks', async () => {
+  const p = await go({ n4: 1000.99 }); for (const w of books(p)) { const c = find(w, 'Supplies and advances on which tax is to be paid', 'C'); assert.equal(c.f, undefined); assert.equal(c.v, 1000.99); assert.match(find(w, 'Supplies and advances on which tax is to be paid', 'D').f, /ROUND/); }
+  const q = await go({ t10: 100 }); assert.ok(chk(q).some(x => x[0] === 'fm-keep')); assert.ok(!chk(await go()).some(x => x[0] === 'fm-keep')); });
+test('the full working in the draft format has live totals too', () => { const p = H.load(); open(p, [g1({ b2cs: amt(1000, 90), b2b: amt(500, 45) }), g3({ '31a': amt(1500, 135), '4A5': amt(0, 60) })]); const w = J(p, 'return formBook(APP.clients[APP.cur], APP.R)'); assert.ok(Object.values(w).filter(c => c && c.f && /ROUND/.test(c.f)).length > 40); });
