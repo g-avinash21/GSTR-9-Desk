@@ -108,13 +108,13 @@ From Tally, only above Rs 5 crore turnover: `GSTR-1 > HSN/SAC Summary` exported 
 - Credit taken above GSTR-2B (Table 8D negative), reverse-charge credit above RCM tax paid
 - 6A1 from last year's Table 13, the 6B / 6C / 6D and Table 7 splits, Table 9 payable against Table 4N
 - Liquor and fuel sales that belong in Non-GST (5F), late fee u/s 47(2), HSN digits above Rs 5 crore
-- GSTR-9C: turnover, taxable turnover, rate-wise tax and ITC reconciliations
+- GSTR-9C: turnover, taxable turnover, rate-wise tax and ITC reconciliations; Table 11 boxes for tax you accept as payable, carried to the DRC-03 list, the Excel and the upload file
 
 Tested on 46 real FY 2024-25 returns (client data not included here).
 
 ## Handbook and HSN finder
 
-- **Handbook** (tab, and `GSTR-9-Desk-Handbook.pdf`): GST basics and the logic of every GSTR-9 / 9C table in plain English, with black-and-white flowcharts and a worked example, for first-time preparers.
+- **Handbook** (tab, and `GSTR-9-Desk-Handbook.pdf`): every screen, button, table, check, paper and message with its reason, steps, limits and law, with 86 pictures of a made-up client (Sample Traders), a search box and *Open this screen*; then GST basics and every GSTR-9 / 9C table from the ground up with flowcharts and worked examples. It opens only when the tab is opened, so the start is not slower.
 - **HSN finder**: searches the official GSTN HSN / SAC master (21,790 goods and 681 service codes) on your PC. Type an item in trade words (atta, toor dal, rava, PVC pipe), choose the line of business, and it ranks the closest official descriptions. It can also check a client's Tally HSN summary line by line. It does not show GST rates: since 22 September 2025 the rate depends on the entry and its conditions in Notification 9/2025-CT(Rate), so check the notification.
 
 ## A whole year at once
