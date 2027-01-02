@@ -33,6 +33,7 @@ These apply to every change, whichever Claude model or plan is used.
 - The portal entry list shows only the cells to change, each with its rupee amount.
 - The 9C JSON follows the GSTN offline-utility format (FY 2024-25 onwards, self-certified).
 - Cite the table and the law (s.44 CGST Act, Rule 80 CGST Rules, and the relevant notifications) for every adjustment.
+- Year report of the GST software (`gswRead`, `gswG1`, `gswHold`): a 0% line needs rate 0 written and no tax; a blank rate is asked about, never taken as 0%. A change in how this report is read must not change a client sealed, marked filed or adjusted by hand before it: `gswHold` and `choices.gsr` keep the old reading for them. `tests/samples` is one made-up shop; `tests/make-samples.cjs` makes the files again.
 - The "Last updated" stamp in the app changes with every release.
 
 ## After every change
